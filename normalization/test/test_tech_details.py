@@ -237,6 +237,40 @@ def test_steps_and_controls_lists_the_reference_transaction_in_step_order(tmp_pa
     assert all(r[4] != "Noise" and r[6] != "Hidden click" for r in body)
 
 
+def test_a_step_only_another_transaction_did_is_listed_with_the_pdds_number(tmp_path):
+    """The PDD describes such a step in its place, so the sheets list its
+    controls, its information and its exceptions there: a step of the main
+    map, and a sub-step of another transaction's visit."""
+    annotations, stats, manifest, events = _fixture()
+    events += [_inter("g1", 65, "chrome.exe", SF, "value_changed", "Company name", value="Fabrikam"),
+               _inter("g2", 71, "saplogon.exe", SAP, "value_changed", "Priority", value="High")]
+    steps = {s["step_id"]: s for s in annotations["steps"]}
+    annotations["steps"].append(_step("n1", R2, "Create the account", 65, ["g1"],
+                                      key="chrome|New account|Button:save", only_when="it is new",
+                                      exceptions=[{"when": "The name exists", "then": "Use that one"}]))
+    steps["t2"]["evidence"]["interaction_event_ids"].insert(1, "g2")
+    steps["t2"]["sub_steps"] = [
+        _step("ts1", R2, "Enter Customer", 70, ["f3"], action_key="sap|order|enter:Customer"),
+        _step("ts2", R2, "Enter Priority", 71, ["g2"], action_key="sap|order|enter:Priority"),
+        _step("ts3", R2, "Click Save", 73, ["f6"], action_key="sap|order|click:Save")]
+    book = read_workbook(_write(tmp_path, fixture=(annotations, stats, manifest, events)))
+    # Each step once: transaction 2's own copies of Find, Customer and Save are not listed.
+    assert [(r[0], r[1], r[3]) for r in book["Steps and controls"]["rows"][1:]] == [
+        ("Step 1", "Find the account", "ACC-100"),
+        ("Step 1", "Find the account", ""),
+        ("Step 2", "Create the account", "Fabrikam"),
+        ("Step 3.1", "Enter Customer", "ACC-100"),
+        ("Step 3.3", "Enter Password", "typed (hidden)"),
+        ("Step 3.4", "Click Save", ""),
+        ("Step 3.2", "Enter Priority", "High"),
+        ("Step 4", "Approve the payment", ""),
+    ]
+    named = [(r[0], r[1]) for r in book["Information"]["rows"][1:]]
+    assert ("Step 2: Create the account", "Company name") in named
+    assert ("Step 3.2: Enter Priority", "Priority") in named
+    assert [r[0] for r in book["Exceptions"]["rows"][1:]] == ["Step 2: Create the account"]
+
+
 def test_steps_and_controls_say_who_does_each_step(tmp_path):
     """Contract C25: a Done by column (its own, else the recording's role)
     for the row's step (a sub-step its chapter prints is its own step). As

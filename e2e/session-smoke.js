@@ -1135,8 +1135,8 @@ async function unreadableAnnotationsPin() {
       "#ov-observations, #overview-content table.ov-rows").length,
     doc: !!document.getElementById("ov-doc"),
   })).catch((e) => ({ err: e.message }));
-  const ovOk = !!(ovGone && !ovGone.err && ovGone.format === 5 && ovGone.gone === 0 && ovGone.doc);
-  record("2.0.1: the Overview holds the document and no Observations (analysis.json format 5); no dot strip, total, editor or candidate cards",
+  const ovOk = !!(ovGone && !ovGone.err && ovGone.format === 6 && ovGone.gone === 0 && ovGone.doc);
+  record("2.0.1: the Overview holds the document and no Observations (analysis.json format 6); no dot strip, total, editor or candidate cards",
     ovOk, JSON.stringify(ovGone));
   if (!ovOk) await shot(page, "fail-overview-no-observations.png");
 
@@ -1641,7 +1641,7 @@ async function unreadableAnnotationsPin() {
     // on the process map with the new name, not the draft's. Lane MV: the
     // copy is kept at its first change.
     const RENAMED = "Look up the customer";
-    const OLD = "Salesforce - Account lookup: Search";
+    const OLD = "Search by Customer ID";
     const f1 = {};
     try {
       await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: STATE_TIMEOUT });

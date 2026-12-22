@@ -326,7 +326,7 @@ const lineFromRows = (st, runCount) => StepFacts.occurrencesLine(st.rows.map((r)
   const inRun1 = (name) => anno.steps.find((s) => s.case_id === run1 && s.name === name);
   const SAVE = inRun1("Salesforce" + SEP + "Order: Save order");
   const OPEN = inRun1("Salesforce" + SEP + "Account lookup: Open customer record");
-  const SEARCH = inRun1("Salesforce" + SEP + "Account lookup: Search");
+  const SEARCH = inRun1("Search by Customer ID");
   /* Play check: the panel's video is at the occurrence's start and plays. */
   const played = async (step) => {
     await wait(1500);

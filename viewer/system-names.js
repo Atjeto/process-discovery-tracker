@@ -126,6 +126,10 @@ function systemName(app, title, names) {
   if (!raw) return "";
   const key = appKey(raw);
   const text = typeof title === "string" ? title : "";
+  // A browser page its address named (app_names.page_systems, stats.json
+  // meta.app_names under "<application>|<window title>").
+  const page = text && names && typeof names === "object" ? names[key + "|" + _plain(text)] : "";
+  if (typeof page === "string" && page.trim()) return page.trim();
   for (const r of RULES) {
     if (!r.keys.has(key)) continue;
     if (r.drop) {

@@ -12,15 +12,15 @@
  * description is only the recorder's narration, the document's status,
  * whether the As-Is map is stale) is passed in.
  *
- * The steps looked at: the visible steps of the reference transaction, at
- * every level (a sub-process's steps too: the PDD prints them in chapters of
- * their own), in process order, a parent before its sub-steps. A hidden step
- * is left out with everything under it; the other transactions are not
- * looked at.
+ * The steps looked at: every step the PDD prints, once each: the reference
+ * transaction's and those done only in another transaction, each followed by
+ * the steps of its sub-process's chapter. A hidden step is left out with
+ * everything under it. Drafts are counted among the reference transaction's
+ * only: the other transactions are never confirmed (AD-28).
  */
 
 const RunsModel = require("./runs-model.js");
-const StepOrder = require("./step-order.js");
+const SPM = require("./sub-process-maps.js");
 const StepFlow = require("./step-flow.js");
 
 /* The name + Step and + Add step give a new step ("Step 12", steps-view.js
@@ -50,20 +50,15 @@ function hasNoOwnName(step) {
   return !name || NUMBERED_STEP.test(name);
 }
 
-/* The visible steps of the reference transaction, each followed by its own
-   visible sub-steps (C19) in process order, at every depth. The main level
-   keeps the transaction's own order (buildRuns: its process order). */
-function _visibleTree(run) {
-  const out = [];
-  const visible = (steps) => (Array.isArray(steps) ? steps : []).filter((s) => s && typeof s === "object" && s.state !== "hidden");
-  const walk = (ordered) => {
-    for (const s of ordered) {
-      out.push(s);
-      if (Array.isArray(s.sub_steps)) walk(StepOrder.processOrder(visible(s.sub_steps)));
-    }
-  };
-  walk(visible(Array.isArray(run.visible) ? run.visible : run.members));
-  return out;
+/* The steps the PDD prints, in its reading order (sub-process-maps.js
+   printedSteps), each with whether the reference transaction did it. */
+function _printed(runs, reference) {
+  const t = runs.indexOf(reference);
+  const steps = (r) => (Array.isArray(r.visible) ? r.visible : r.members) || [];
+  // A reference that is none of `runs` is read alone.
+  const list = t >= 0 ? runs.map(steps) : [steps(reference)];
+  const ref = Math.max(t, 0);
+  return SPM.printedSteps(list, ref).map((e) => ({ step: e.step, own: e.transaction === ref }));
 }
 
 /**
@@ -100,13 +95,14 @@ function missing(project, lookups) {
   const anno = p.annotations || {};
   const runs = Array.isArray(p.runs) ? p.runs : [];
   const reference = p.reference !== undefined ? p.reference : RunsModel.patternRun(anno, runs).run;
-  const steps = reference ? _visibleTree(reference) : [];
+  const printed = reference ? _printed(runs, reference) : [];
+  const steps = printed.map((e) => e.step);
   const shotCount = typeof look.shotCount === "function" ? look.shotCount : () => 0;
   const systemOf = typeof look.systemOf === "function" ? look.systemOf : () => "";
   const isNarration = typeof look.isNarration === "function" ? look.isNarration : () => false;
   const asked = (s) => s.group !== true;
 
-  const drafts = steps.filter((s) => RunsModel.DRAFT_STATES.has(s.state));
+  const drafts = printed.filter((e) => e.own).map((e) => e.step).filter((s) => RunsModel.DRAFT_STATES.has(s.state));
   const names = steps.filter(hasNoOwnName);
   const descriptions = steps.filter((s) => !_text(s.description) || !!isNarration(s));
   const pictures = steps.filter((s) => asked(s) && !(Number(shotCount(s)) > 0));

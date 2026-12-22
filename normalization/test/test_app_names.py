@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import app_names
-from app_names import build_app_names, display_name, system_name
+from app_names import build_app_names, display_name, page_systems, system_name
 
 SYSTEMS = Path(__file__).resolve().parent.parent.parent / "shared" / "system-names.json"
 
@@ -209,3 +209,35 @@ def test_lane_lf_pipe_the_windows_apps_read_by_their_names():
     for (app, title), system in cases.items():
         assert system_name(app, title) == system, (app, title)
     assert build_app_names([_inter("mspaint.exe", "Untitled - Paint")]) == {"mspaint.exe": "Paint"}
+
+
+def _address(value, title="Loading - Google Chrome"):
+    return {"type": "interaction", "data": {"kind": "value_changed", "process_name": "chrome.exe",
+            "window_title": title, "control_type": "Edit", "name": "Address and search bar",
+            "automation_id": "view_1012", "class_name": "OmniboxViewViews", "value": value}}
+
+
+def test_a_page_whose_title_names_no_system_is_named_by_its_address():
+    page = "Work list - Google Chrome"
+    names = page_systems([_address("https://acme.quickbase.com/nav/app/x"), _inter("chrome.exe", page)])
+    assert names == {"chrome|" + page: "Quickbase"}
+    assert system_name("Google Chrome", page, names) == "Quickbase"
+    assert system_name("chrome.exe", page, {}) == "Google Chrome"
+    # An address nobody listed names the page itself, after the title's own site.
+    other = page_systems([_address("tools.acme.com/list"), _inter("chrome.exe", page),
+                          _inter("chrome.exe", "Orders - Order Desk - Google Chrome")])
+    assert other == {"chrome|" + page: "tools.acme.com"}
+
+
+def test_an_address_that_names_nothing_and_a_title_a_rule_knows_are_left_alone():
+    page = "Work list - Google Chrome"
+    for address in ("how to filter a report", "127.0.0.1:8765/orders", "about:blank", ""):
+        assert page_systems([_address(address), _inter("chrome.exe", page)]) == {}
+    assert page_systems([_address("acme.quickbase.com"), _inter("chrome.exe", "Case | Salesforce - Google Chrome"),
+                         _inter("excel.exe", "Book1 - Excel")]) == {}
+
+
+def test_a_page_takes_the_address_shown_most_often_with_it():
+    page = _inter("chrome.exe", "Work list - Google Chrome")
+    names = page_systems([_address("zendesk.com"), page, _address("acme.quickbase.com"), page, page])
+    assert list(names.values()) == ["Quickbase"]

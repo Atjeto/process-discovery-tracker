@@ -793,8 +793,8 @@ test("lane B-V2: the reference transaction's drafts count on a recording once it
   sess.annotations.document = Object.assign({}, FULL_DOC);
   for (const s of sess.annotations.steps) s.description = "Clicked " + s.step_id + ".";
   const miss = missOf(overviewHtml(sess, null, null, Object.assign({}, ALL_THERE, { isNarration: () => true })));
-  assert.ok(miss.includes("2 steps have no description: Step a, Step b."), miss);
-  assert.ok(!miss.includes("Step c") && !miss.includes("still a draft"), "only the reference transaction, confirmed");
+  assert.ok(miss.includes("no description: Step a, Step b"), miss);
+  assert.ok(!miss.includes("still a draft") && !miss.includes("still drafts"), "only the reference transaction is confirmed");
 });
 
 /* ---- C24 (lane C): what the SME gives at the end ------------------------------ */

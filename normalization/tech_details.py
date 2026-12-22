@@ -12,8 +12,8 @@ library (xlsx_writer.py). Its sheets:
   About               the project, its version (handoff_versions), the
                       reference transaction, one line on each sheet and on
                       the recorder's words;
-  Steps and controls  one row per recorded interaction of the reference
-                      transaction, in step order: the PDD's step number and
+  Steps and controls  one row per recorded interaction of the steps the PDD
+                      describes, in its order: the PDD's step number and
                       name ("Step 3", and "Step 3.2" for a sub-step its
                       chapter prints), the action and its value, the control
                       (type, automation id, name, class name), how the
@@ -58,8 +58,8 @@ from typing import Any
 from _dt import parse_ts_or_none as _parse_ts
 from capture_detail import _WALL_FRAMEWORKS
 from handoff_versions import version_line
-from pdd_export import (DEFAULT_REQUEST_CODE, DEFAULT_REQUEST_NAME, SECRET_VALUE, _Session, _align_key,
-                        _entered, _members, _step_name, printed_steps, rekey_pairs)
+from pdd_export import (DEFAULT_REQUEST_CODE, DEFAULT_REQUEST_NAME, SECRET_VALUE, secret_label, _Session, _align_key,
+                        _entered, _members, _step_name, printed_roots, rekey_pairs)
 from recorder_noise import is_blank_value
 from step_context import step_exceptions, step_information, step_system
 from xlsx_writer import Sheet, write_workbook
@@ -94,10 +94,10 @@ _APPS_WIDTHS = (22, 22, 12, 19, 8)
 
 # One line on each sheet, and on the recorder's words, for the About sheet.
 SHEET_LINES = (
-    (STEPS, "Every recorded click, entry and choice of the reference transaction, in the order "
-            "of its steps, with the control it acted on, how the recorder identified it, the "
+    (STEPS, "Every recorded click, entry and choice of the steps the PDD describes, in their "
+            "order, with the control it acted on, how the recorder identified it, the "
             "library activity its step is, with the activity's code, and who does the step."),
-    (INFO, "The information each step of the reference transaction uses or enters: the fields "
+    (INFO, "The information each step the PDD describes uses or enters: the fields "
            "recorded in it, with the value typed as an example, and the lines the analyst typed."),
     (EXC, "The exceptions the analyst wrote on each step: when it happens, and what is done."),
     (DATA, "Every field typed or chosen in a step, with what was entered in it in each "
@@ -130,13 +130,12 @@ def _number(value: Any):
 # ---- Steps and controls --------------------------------------------------------
 
 def _sub_labels(s) -> dict[str, str]:
-    """{step_id: "Step 2.1"} of the sub-steps the PDD's chapters print (the
-    reference transaction's first visit of each numbered sub-process)."""
+    """{step_id: "Step 2.1"} of the sub-steps the PDD's chapters print."""
     labels: dict[str, str] = {}
     for lv in s.levels[1:]:
         if lv.number is None:
             continue
-        for i, st in enumerate(lv.first, start=1):
+        for i, st in enumerate(lv.steps, start=1):
             sid = st.get("step_id") if isinstance(st, dict) else None
             if isinstance(sid, str) and sid:
                 labels[sid] = f"Step {lv.number}.{i}"
@@ -214,8 +213,8 @@ def steps_rows(s) -> list[list[Any]]:
     labels = _sub_labels(s)
     rows: list[list[Any]] = []
     seen: set[str] = set()
-    for number, step in enumerate(printed_steps(s), start=1):
-        owner, hidden = _owners(step, f"Step {number}", labels)
+    for root, step in printed_roots(s):
+        owner, hidden = _owners(step, root, labels)
         ids = [eid for eid in owner if eid not in hidden and eid not in seen and eid in s.interactions]
         # In time order; ids of one moment keep the order the steps list them.
         for eid in sorted(ids, key=lambda e: _time(s, e)):
@@ -223,11 +222,12 @@ def steps_rows(s) -> list[list[Any]]:
             label, holder = owner[eid]
             data = s.interactions[eid]
             action, value = _action(data)
+            name = _text(data.get("name"))
             app, title = _text(data.get("process_name")), _text(data.get("window_title"))
             system = (step_system(holder) or step_system(step) or s.ctx.where_data(app, title)[0])
             activity = s.activity(holder)
             rows.append([label, _step_name(holder), action, value, _text(data.get("control_type")),
-                         _text(data.get("automation_id")), _text(data.get("name")),
+                         _text(data.get("automation_id")), secret_label(name) if value == SECRET else name,
                          _text(data.get("class_name")), _text(data.get("identity_source")),
                          _number(data.get("confidence")), title, app, system,
                          activity.name if activity is not None else "",
@@ -254,8 +254,8 @@ def information_rows(s) -> list[list[Any]]:
     labels = _sub_labels(s)
     rows: list[list[Any]] = []
     seen_ids: set[str] = set()
-    for number, step in enumerate(printed_steps(s), start=1):
-        owner, hidden = _owners(step, f"Step {number}", labels)
+    for root, step in printed_roots(s):
+        owner, hidden = _owners(step, root, labels)
         by_holder: dict[int, list[str]] = {}
         for eid, (_label, holder) in owner.items():
             if eid not in hidden and eid not in seen_ids and eid in s.interactions:
@@ -279,7 +279,7 @@ def information_rows(s) -> list[list[Any]]:
                 else:
                     walk(sub, lab, holder)
 
-        walk(step, f"Step {number}", step)
+        walk(step, root, step)
         for label, holder in holders:
             name = f"{label}: {_step_name(holder)}"
             fields: set[str] = set()
@@ -287,7 +287,7 @@ def information_rows(s) -> list[list[Any]]:
                 seen_ids.add(eid)
                 data = s.interactions[eid]
                 got = _entered(data)
-                if not got or got[0] in fields:
+                if not got or got[1] == SECRET or got[0] in fields:
                     continue
                 fields.add(got[0])
                 system, screen = s.entry_where(holder, data)
@@ -308,7 +308,7 @@ def exceptions_rows(s) -> list[list[Any]]:
     the Information sheet writes it ("Step 3: Enter the order")."""
     labels = _sub_labels(s)
     rows: list[list[Any]] = []
-    for number, step in enumerate(printed_steps(s), start=1):
+    for root, step in printed_roots(s):
         holders: list[tuple[str, dict]] = []
         entries: dict[int, list[dict]] = {}
 
@@ -327,7 +327,7 @@ def exceptions_rows(s) -> list[list[Any]]:
                 else:
                     walk(sub, lab, holder)
 
-        walk(step, f"Step {number}", step)
+        walk(step, root, step)
         for label, holder in holders:
             name = f"{label}: {_step_name(holder)}"
             seen: list[dict] = []
@@ -457,7 +457,8 @@ def project_name(s) -> str:
 def _reference_line(s) -> str:
     if s.pattern_index is not None and not s.implicit:
         return (f"The reference transaction is {s.run_label(s.pattern_index)}: Steps and "
-                "controls lists its steps, numbered as the PDD numbers them.")
+                "controls lists its steps and the steps done only in other transactions, numbered "
+                "as the PDD numbers them.")
     if s.pattern_index is not None:
         return "Transactions were not marked in this project, so every step is listed in order."
     return "No transaction has steps, so Steps and controls lists every step in time order."

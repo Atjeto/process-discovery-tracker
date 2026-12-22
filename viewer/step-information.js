@@ -166,6 +166,7 @@ function anyEntries(steps) {
 const TYPED = new Set(["value_changed", "text_changed"]);
 const NOISE = new Set(["null", "(null)", "undefined", "(undefined)"]);
 const VALUE_MAX = 200;
+const DATE_FORMAT = /^[dmy]{1,4}(?:[-/. ]+[dmy]{1,4}){2}$/i;
 
 function _t(v) { return typeof v === "string" ? v.trim() : ""; }
 
@@ -189,7 +190,12 @@ function entered(data) {
     return null;
   }
   if (value.length > VALUE_MAX) value = value.slice(0, VALUE_MAX - 1) + "…";
-  const field = _t(data.meaningful_name) || _t(data.name) || _t(data.automation_id) || "(unnamed field)";
+  let field = _t(data.meaningful_name) || _t(data.name) || _t(data.automation_id) || "(unnamed field)";
+  // A page that asks "Enter the password for ana@example.com" would show the
+  // login; a date field known only by its format ("MM-DD-YYYY") is a date
+  // (pdd_export.secret_label, _DATE_FORMAT).
+  if (value === SECRET_VALUE) { if (field.includes("@")) field = "Password"; }
+  else if (DATE_FORMAT.test(field)) field = "Date";
   return { field, value };
 }
 
@@ -202,7 +208,8 @@ function recordedRows(datas, whereOf) {
   const seen = new Set();
   for (const d of Array.isArray(datas) ? datas : []) {
     const got = entered(d);
-    if (!got || seen.has(got.field)) continue;
+    // A password is no information of the process (pdd_export.field_names).
+    if (!got || got.value === SECRET_VALUE || seen.has(got.field)) continue;
     seen.add(got.field);
     out.push({ name: got.field, example: got.value, goes_to: typeof whereOf === "function" ? (whereOf(d) || "") : "" });
   }

@@ -357,8 +357,7 @@ function setMapLevel(path) {
 /* ---- The Map's picker (contract C19) ----
    Shown when the project has a sub-process: "Map: <name>", and a list of
    every map depth first, indented, each sub-process's with its number (a map
-   without one is not in the reference transaction, so the PDD has no chapter
-   for it). Choosing one shows it. */
+   without one has no chapter in the PDD). Choosing one shows it. */
 function _renderMapPicker(lv) {
   const wrap = document.getElementById("map-picker");
   const popup = document.getElementById("map-picker-popup");
@@ -374,7 +373,7 @@ function _renderMapPicker(lv) {
   popup.innerHTML = lv.tree.map((m) => {
     const here = SPM.samePath(m.path, lv.path);
     const nm = _mapName(lv, m.path);
-    const tip = m.path.length && m.number == null ? "Not in the reference transaction" : "";
+    const tip = m.path.length && m.number == null ? "The PDD has no chapter for this sub-process." : "";
     return '<button type="button" class="project-menu-item map-pick' + (here ? " current" : "") + '"' +
       (here ? ' aria-current="true"' : "") + ' data-map="' + escapeAttr(JSON.stringify(m.path)) + '"' +
       ' style="--map-depth:' + m.path.length + '"' + (tip ? ' title="' + escapeAttr(tip) + '"' : "") + ">" +

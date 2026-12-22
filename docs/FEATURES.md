@@ -86,6 +86,7 @@ The Python pipeline the viewer runs by itself; see
 - **The step map.** A BPMN 2.0 file of the transactions' steps
   (`process_map_step.bpmn`) that prints legibly: left to right, wrapped into
   rows, each task carrying its description, system and transaction count,
+  a step done again right away its loop marker,
   the branches labelled "N of M transactions". It also carries the flow
   the analyst set on steps (a decision for a step that happens only under a
   condition, a loop back, a skip, an early end), the start named after the
@@ -109,7 +110,9 @@ The Python pipeline the viewer runs by itself; see
   analyst wrote, else the capture's; who recorded in full, "Maria Keller,
   sales assistant, Operations", from the capture profile's name, role and
   business unit, else the Windows login); purpose, scope, trigger, result and
-  contacts; the As-Is map and the reference transaction's steps (each with
+  contacts; the As-Is map and every step on it once, in the order of the process:
+  the reference transaction's, and each step only another transaction did in
+  the place it was done (each with
   its system, screen, who does it ("done by Sales assistant"), "in N of M
   transactions", "Transaction 1 at 0:19",
   "Only when" its condition, its description, the information it uses or
@@ -138,8 +141,8 @@ The Python pipeline the viewer runs by itself; see
   handed off yet"), with a Version history table once the project was
   handed off.
 - **The Technical details (.xlsx).** For the developers, beside the project
-  in the viewer: every recorded click, entry and choice of the reference transaction
-  in the PDD's step order (Step 3, Step 3.2), with its control type,
+  in the viewer: every recorded click, entry and choice of the steps the PDD describes,
+  in its order (Step 3, Step 3.2), with its control type,
   automation id, name, class name, how the recorder identified it and how
   far that can be trusted, the window, the program and the system, and who
   does its step; every
@@ -203,8 +206,9 @@ The viewer says *transaction* for one pass through the process and
 - **What a reader of the next version will miss**: once every act before
   the hand-off is done, or a version was handed off, one line under the
   Checklist ("A reader of the next version will miss 3 things") opens to
-  what the PDD of the next version leaves out: the reference transaction's
-  steps (at every level) that are still drafts, have no name of their own,
+  what the PDD of the next version leaves out: the reference
+  transaction's steps that are still drafts; the steps it describes (at
+  every level, those done only in another transaction too) that have no name of their own,
   no description, no picture or no system, decisions that do not say when,
   the empty document fields, an As-Is map made before the steps changed.
   Each line opens the place where it is fixed. Nothing shows while the list
@@ -531,6 +535,10 @@ The viewer says *transaction* for one pass through the process and
   made before the step map had its systems, notes and attachments offers
   the same for them). *Delete* takes a copy out with its file, and Ctrl+Z
   brings both back.
+- **One row on the screen**: the Map draws the process map in one row, its
+  names readable, and it is dragged along when it is wider than the window;
+  *Fit* shows all of it (`process_map_screen.bpmn`). The PDD, the exported map and an edited copy
+  keep the rows made for a page.
 - **Boxes moved by hand**: on how the transactions ran, a dragged box stays
   where it was put (per map, on this computer), and *Reset layout*, beside
   *Fit*, puts the boxes back.

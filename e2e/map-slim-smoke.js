@@ -11,6 +11,8 @@
  *       it, and each exclusive gateway with its marker as the editor draws
  *       it; the link shows how the transactions ran and its way back the
  *       map again;
+ *   (m8) the picture is the one row of process_map_screen.bpmn, its names
+ *       readable from the start, and Fit shows the whole map;
  *   (a) how the transactions ran (the live map, the second view) is ONE
  *       diagram: the Flow diagram built from the runs'
  *       steps, a node per drafted step name (the node rule), time-weighted
@@ -327,6 +329,32 @@ const lockProbe = () => {
       r1.toMap === "Show the process map" && !r1.toRuns && b1.shown && !b1.live && b1.title === "Process map"),
     JSON.stringify({ err: m1.err, runs: { shown: r1.shown, live: r1.live, title: r1.title, note: r1.note, toMap: r1.toMap }, back: { shown: b1.shown, title: b1.title } }));
 
+  // (m8) One row on the screen: the picture is process_map_screen.bpmn, its
+  // names readable from the start; Fit shows the whole map.
+  const row = await page.evaluate(async () => {
+    const read = () => {
+      const bv = document.getElementById("map-asis-canvas").__bpmnViewer;
+      const vb = bv.get("canvas").viewbox();
+      const root = bv.get("canvas").getRootElement();
+      const tasks = bv.get("elementRegistry").filter((e) => /Task|SubProcess/.test(e.type) && !e.labelTarget && e.parent === root);
+      return { scale: vb.scale, whole: vb.inner.x >= vb.x - 1 && vb.inner.x + vb.inner.width <= vb.x + vb.width + 1,
+        at: tasks.map((e) => [e.id, Math.round(e.x), Math.round(e.y)]) };
+    };
+    const folder = require("./state.js").getSession().sessionFolder;
+    const file = (n) => require("node:fs").readFileSync(require("node:path").join(folder, n), "utf-8");
+    const inFile = (xml, [id, x, y]) => new RegExp('bpmnElement="' + id + '"[^>]*>\\s*<[a-z]+:Bounds x="' + x + '(\\.\\d+)?" y="' + y + '(\\.\\d+)?"').test(xml);
+    const first = read(), screen = file("process_map_screen.bpmn"), printed = file("process_map_step.bpmn");
+    const fit = document.getElementById("btn-session-map-zoom-fit");
+    fit.click();
+    await new Promise((r) => setTimeout(r, 200));
+    const after = read();
+    return { scale: first.scale, tasks: first.at.length, fromScreen: first.at.every((t) => inFile(screen, t)),
+      fromPrinted: first.at.every((t) => inFile(printed, t)), whole: after.whole, wholeScale: after.scale, title: fit.title };
+  }).catch((e) => ({ err: e.message }));
+  record("(m8) the Map draws the process map in one row (process_map_screen.bpmn), its names readable from the start (scale 0.8 or more), and Fit shows the whole map",
+    !!(!row.err && row.tasks > 1 && row.fromScreen && !row.fromPrinted && row.scale >= 0.799 && row.whole && row.title === "Show the whole map in the window."),
+    JSON.stringify(row));
+
   // The checks below read the live map: how the transactions ran.
   await showRuns(page);
 
@@ -497,7 +525,7 @@ const lockProbe = () => {
   try {
     await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: 20000 });
     await page.waitForSelector("#step-list .run-group.open .step-row", { state: "visible", timeout: 20000 });
-    await page.locator("#step-list .run-group.open .step-row", { hasText: "Salesforce - Account lookup: Search" })
+    await page.locator("#step-list .run-group.open .step-row", { hasText: "Search by Customer ID" })
       .first().click({ timeout: 20000 });
     await page.locator("#step-name").fill(RENAMED, { timeout: 20000 });
     await page.locator("#step-name").press("Enter");   // no Save button: Enter saves the name
@@ -517,7 +545,7 @@ const lockProbe = () => {
   const rn = renamed.map || {};
   record("(e2) node rule: a draft renamed to a name the value rules would cut stays one node (its name) across the runs, and its grouping label is the name as typed",
     !!(!renamed.err && rn.drawn && rn.nodes.includes(RENAMED) && !rn.nodes.includes("Salesforce") &&
-      !rn.nodes.includes("Salesforce - Account lookup: Search") && JSON.stringify(renamed.starts) === JSON.stringify([RENAMED]) &&
+      !rn.nodes.includes("Search by Customer ID") && JSON.stringify(renamed.starts) === JSON.stringify([RENAMED]) &&
       Array.isArray(renamed.stamped) && renamed.stamped.length >= 4 && renamed.stamped.every((x) => x.endsWith(":" + RENAMED))),
     JSON.stringify({ stamped: renamed.stamped, nodes: rn.nodes, starts: renamed.starts, err: renamed.err }));
 

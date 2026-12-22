@@ -244,7 +244,8 @@ STAGED_SUFFIX = ".pdt-staged"
 # says the project is analyzed (its `format`), comes last. library.json is
 # the project's copy of the app's library (contract C21), staged by the
 # project's first analysis only.
-_COMMIT_ORDER = ("library.json", "stats.json", "process_map_step.bpmn", "annotations.json",
+_COMMIT_ORDER = ("library.json", "stats.json", "process_map_step.bpmn",
+                 "process_map_screen.bpmn", "annotations.json",
                  "analysis.json")
 
 
@@ -257,7 +258,8 @@ class Staging:
     analysis.json last). The pipeline commits as its very last act, so a run
     that fails, or that the viewer stops (it kills the process: on Windows
     nothing runs after that), leaves every output as it was: annotations.json,
-    stats.json, analysis.json, process_map_step.bpmn and the project's first
+    stats.json, analysis.json, process_map_step.bpmn, process_map_screen.bpmn
+    and the project's first
     copy of the library, library.json (contract C21). discard() removes
     the staged files of a run that failed; clear_staged() removes the ones a
     stopped run left, before the next run stages its own."""

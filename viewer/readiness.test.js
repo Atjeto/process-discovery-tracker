@@ -1,7 +1,7 @@
 "use strict";
 /*
  * readiness.js (lane B-V2): what a reader of the next version will miss. The
- * rule is pure: the steps of the reference transaction at every level, the
+ * rule is pure: the steps the PDD prints at every level, the
  * lookups the view passes in (screenshots, systems, the recorder's
  * narration, the document's status, the As-Is map), and an ordered list of
  * entries with their texts and where each leads.
@@ -152,9 +152,12 @@ test("hidden steps are not looked at: at the main level, and a hidden sub-step o
   assert.deepEqual(miss(steps), []);
 });
 
-test("only the reference transaction is looked at: the other transactions' steps ask nothing", () => {
+test("a step done only in another transaction is looked at, as the PDD describes it; its draft is not counted (only the reference transaction is confirmed)", () => {
   const steps = [step("a", "c1", 1), step("b", "c2", 21, { description: "", state: "auto_suggested" })];
-  assert.deepEqual(miss(steps), []);
+  assert.deepEqual(miss(steps), [{ key: "descriptions", count: 1, text: "1 step has no description: Do b.",
+    lead: { kind: "step", stepId: "b" } }]);
+  // Another transaction's copy of a step the reference did asks nothing.
+  assert.deepEqual(miss([step("a", "c1", 1), step("a2", "c2", 21, { name: "Do a", description: "" })]), []);
   // With transaction 2 as the reference, it is its steps that are read.
   const other = miss(steps, {}, { pattern_run: { case_id: "c2" } });
   assert.deepEqual(keys(other), ["drafts", "descriptions"]);

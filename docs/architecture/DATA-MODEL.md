@@ -32,6 +32,7 @@ video/                  an attached video, copied into the folder         viewer
 stats.json              statistics, the runs, draft_summary               pipeline
 analysis.json           the transaction check, the capture detail          pipeline
 process_map_step.bpmn   the step-level map (--mine)                       pipeline
+process_map_screen.bpmn the same map in one row, for the Map level        pipeline
 library.json            the project's activity library (C21)              pipeline
 normalize.log           the pipeline's log                                pipeline
 transcript/             an imported transcript file, byte for byte        transcript_import.py

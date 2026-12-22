@@ -1,5 +1,5 @@
 {
-  "about": "Contract C19 (sub-processes): the maps a project holds and what each one is drawn from. Pinned for both sides: the viewer (viewer/sub-process-maps.js mapTree, which feeds the Steps breadcrumb, the Map picker and the live map at each level) and the pipeline (normalization/sub_process_maps.py map_tree, which feeds the step BPMN planes and the PDD chapters). A fixture step is named by its map node, as in shared/flow-links-golden.json; a link names a step of the same sub_steps list (or of the same transaction at the main level), or end. A step is a sub-process when it carries sub_steps, even an empty list. The main map (path []) is drawn from one trace per transaction: its visible steps in order. A level below is reached through visits: consecutive visible steps with one node are one visit, and a visit of a sub-process node gives one trace, the visible sub_steps of its steps in order (a visit whose steps carry no sub_steps gives none, and an empty trace is left out, so a sub-process with no visible sub-steps has a map with no traces). The map of a sub-process node at path P is drawn from the traces of every visit of that node at level P, in transaction order; its path is P plus the node. Its edges follow contract C17 on those traces, so an end inside a sub-process ends the sub-process only. A hidden step is left out with everything under it. number: the position of the node's first visit among the visible steps of the reference transaction's first trace at that level (steps are counted, not visits), after the parent's number and a dot; null when the node is not in that trace, and a map without a number gets no PDD chapter. Maps are listed depth first; at each level the sub-process nodes come in the order their node first appears at that level (at any visit, with or without sub_steps, so chapters follow their numbers), the reference transaction's traces first, then the others in transaction order. reference is the index of the reference transaction (default 0).",
+  "about": "Contract C19 (sub-processes): the maps a project holds and what each one is drawn from. Pinned for both sides: the viewer (viewer/sub-process-maps.js mapTree, which feeds the Steps breadcrumb, the Map picker and the live map at each level) and the pipeline (normalization/sub_process_maps.py map_tree, which feeds the step BPMN planes and the PDD chapters). A fixture step is named by its map node, as in shared/flow-links-golden.json; a link names a step of the same sub_steps list (or of the same transaction at the main level), or end. A step is a sub-process when it carries sub_steps, even an empty list. The main map (path []) is drawn from one trace per transaction: its visible steps in order. A level below is reached through visits: consecutive visible steps with one node are one visit, and a visit of a sub-process node gives one trace, the visible sub_steps of its steps in order (a visit whose steps carry no sub_steps gives none, and an empty trace is left out, so a sub-process with no visible sub-steps has a map with no traces). The map of a sub-process node at path P is drawn from the traces of every visit of that node at level P, in transaction order; its path is P plus the node. Its edges follow contract C17 on those traces, so an end inside a sub-process ends the sub-process only. A hidden step is left out with everything under it. steps: the steps the PDD describes at that level, in the order of the process: the reference transaction's first trace (else the first trace), its steps as they are, and each step done only in another trace, once, right after the step before it there, after the added steps already standing there and before the next step of its trace that is listed further on (a step that opens its trace comes first; one that opens a trace with no step listed comes last). number: the position of the node's first step among those steps, after the parent's number and a dot; null when no step there has the node, and a map without a number gets no PDD chapter. Maps are listed depth first; at each level the sub-process nodes come in the order of those steps, so chapters follow their numbers, then any without a number in the order their node first appears. reference is the index of the reference transaction (default 0).",
   "cases": [
     {
       "name": "no step is a sub-process: one map",
@@ -7,7 +7,7 @@
         [{"name": "A"}, {"name": "B"}, {"name": "C"}]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["A", "B", "C"]], "edges": [
+        {"path": [], "number": null, "steps": ["A", "B", "C"], "traces": [["A", "B", "C"]], "edges": [
           {"from": "start", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "C", "label": null, "observed": true},
@@ -22,13 +22,13 @@
         [{"name": "A"}, {"name": "B", "sub_steps": [{"name": "b1"}, {"name": "b3"}]}, {"name": "C"}]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["A", "B", "C"], ["A", "B", "C"]], "edges": [
+        {"path": [], "number": null, "steps": ["A", "B", "C"], "traces": [["A", "B", "C"], ["A", "B", "C"]], "edges": [
           {"from": "start", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "C", "label": null, "observed": true},
           {"from": "C", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["B"], "number": "2", "traces": [["b1", "b2", "b3"], ["b1", "b3"]], "edges": [
+        {"path": ["B"], "number": "2", "steps": ["b1", "b2", "b3"], "traces": [["b1", "b2", "b3"], ["b1", "b3"]], "edges": [
           {"from": "start", "to": "b1", "label": null, "observed": true},
           {"from": "b1", "to": "b2", "label": null, "observed": true},
           {"from": "b2", "to": "b3", "label": null, "observed": true},
@@ -38,42 +38,42 @@
       ]
     },
     {
-      "name": "a sub-process only in another transaction has no number",
+      "name": "a sub-process only in another transaction takes its place among the steps and is numbered there",
       "transactions": [
         [{"name": "A"}, {"name": "C"}],
         [{"name": "A"}, {"name": "B", "sub_steps": [{"name": "x"}]}, {"name": "C"}]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["A", "C"], ["A", "B", "C"]], "edges": [
+        {"path": [], "number": null, "steps": ["A", "B", "C"], "traces": [["A", "C"], ["A", "B", "C"]], "edges": [
           {"from": "start", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "C", "label": null, "observed": true},
           {"from": "A", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "C", "label": null, "observed": true},
           {"from": "C", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["B"], "number": null, "traces": [["x"]], "edges": [
+        {"path": ["B"], "number": "2", "steps": ["x"], "traces": [["x"]], "edges": [
           {"from": "start", "to": "x", "label": null, "observed": true},
           {"from": "x", "to": "end", "label": null, "observed": true}
         ]}
       ]
     },
     {
-      "name": "sub-processes nest and are numbered through the reference transaction",
+      "name": "sub-processes nest and are numbered through the steps of the level above",
       "transactions": [
         [{"name": "A", "sub_steps": [{"name": "a1", "sub_steps": [{"name": "q1"}, {"name": "q2"}]}, {"name": "a2"}]}, {"name": "B"}]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["A", "B"]], "edges": [
+        {"path": [], "number": null, "steps": ["A", "B"], "traces": [["A", "B"]], "edges": [
           {"from": "start", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["A"], "number": "1", "traces": [["a1", "a2"]], "edges": [
+        {"path": ["A"], "number": "1", "steps": ["a1", "a2"], "traces": [["a1", "a2"]], "edges": [
           {"from": "start", "to": "a1", "label": null, "observed": true},
           {"from": "a1", "to": "a2", "label": null, "observed": true},
           {"from": "a2", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["A", "a1"], "number": "1.1", "traces": [["q1", "q2"]], "edges": [
+        {"path": ["A", "a1"], "number": "1.1", "steps": ["q1", "q2"], "traces": [["q1", "q2"]], "edges": [
           {"from": "start", "to": "q1", "label": null, "observed": true},
           {"from": "q1", "to": "q2", "label": null, "observed": true},
           {"from": "q2", "to": "end", "label": null, "observed": true}
@@ -90,12 +90,12 @@
         ]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["A", "C"]], "edges": [
+        {"path": [], "number": null, "steps": ["A", "C"], "traces": [["A", "C"]], "edges": [
           {"from": "start", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "C", "label": null, "observed": true},
           {"from": "C", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["C"], "number": "2", "traces": [["c1", "c3"]], "edges": [
+        {"path": ["C"], "number": "2", "steps": ["c1", "c3"], "traces": [["c1", "c3"]], "edges": [
           {"from": "start", "to": "c1", "label": null, "observed": true},
           {"from": "c1", "to": "c3", "label": null, "observed": true},
           {"from": "c3", "to": "end", "label": null, "observed": true}
@@ -108,14 +108,14 @@
         [{"name": "A"}, {"name": "B", "sub_steps": [{"name": "b1"}]}, {"name": "C"}, {"name": "B", "sub_steps": [{"name": "b2"}]}]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["A", "B", "C", "B"]], "edges": [
+        {"path": [], "number": null, "steps": ["A", "B", "C", "B"], "traces": [["A", "B", "C", "B"]], "edges": [
           {"from": "start", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "C", "label": null, "observed": true},
           {"from": "C", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["B"], "number": "2", "traces": [["b1"], ["b2"]], "edges": [
+        {"path": ["B"], "number": "2", "steps": ["b1", "b2"], "traces": [["b1"], ["b2"]], "edges": [
           {"from": "start", "to": "b1", "label": null, "observed": true},
           {"from": "b1", "to": "end", "label": null, "observed": true},
           {"from": "start", "to": "b2", "label": null, "observed": true},
@@ -129,13 +129,13 @@
         [{"name": "A"}, {"name": "B", "sub_steps": [{"name": "b1"}]}, {"name": "B", "sub_steps": [{"name": "b2"}]}, {"name": "C"}]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["A", "B", "B", "C"]], "edges": [
+        {"path": [], "number": null, "steps": ["A", "B", "B", "C"], "traces": [["A", "B", "B", "C"]], "edges": [
           {"from": "start", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "C", "label": null, "observed": true},
           {"from": "C", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["B"], "number": "2", "traces": [["b1", "b2"]], "edges": [
+        {"path": ["B"], "number": "2", "steps": ["b1", "b2"], "traces": [["b1", "b2"]], "edges": [
           {"from": "start", "to": "b1", "label": null, "observed": true},
           {"from": "b1", "to": "b2", "label": null, "observed": true},
           {"from": "b2", "to": "end", "label": null, "observed": true}
@@ -149,13 +149,13 @@
         [{"name": "A"}, {"name": "B"}, {"name": "C"}]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["A", "B", "C"], ["A", "B", "C"]], "edges": [
+        {"path": [], "number": null, "steps": ["A", "B", "C"], "traces": [["A", "B", "C"], ["A", "B", "C"]], "edges": [
           {"from": "start", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "C", "label": null, "observed": true},
           {"from": "C", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["B"], "number": "2", "traces": [["b1", "b2"]], "edges": [
+        {"path": ["B"], "number": "2", "steps": ["b1", "b2"], "traces": [["b1", "b2"]], "edges": [
           {"from": "start", "to": "b1", "label": null, "observed": true},
           {"from": "b1", "to": "b2", "label": null, "observed": true},
           {"from": "b2", "to": "end", "label": null, "observed": true}
@@ -177,13 +177,13 @@
         ]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["A", "B", "C"]], "edges": [
+        {"path": [], "number": null, "steps": ["A", "B", "C"], "traces": [["A", "B", "C"]], "edges": [
           {"from": "start", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "C", "label": null, "observed": true},
           {"from": "C", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["B"], "number": "2", "traces": [["b1", "b2", "b3", "b4"]], "edges": [
+        {"path": ["B"], "number": "2", "steps": ["b1", "b2", "b3", "b4"], "traces": [["b1", "b2", "b3", "b4"]], "edges": [
           {"from": "start", "to": "b1", "label": null, "observed": true},
           {"from": "b1", "to": "b2", "label": "new product", "observed": true},
           {"from": "b1", "to": "b3", "label": "otherwise", "observed": false},
@@ -201,24 +201,24 @@
         [{"name": "A"}, {"name": "B", "sub_steps": []}, {"name": "C"}]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["A", "B", "C"]], "edges": [
+        {"path": [], "number": null, "steps": ["A", "B", "C"], "traces": [["A", "B", "C"]], "edges": [
           {"from": "start", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "C", "label": null, "observed": true},
           {"from": "C", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["B"], "number": "2", "traces": [], "edges": []}
+        {"path": ["B"], "number": "2", "steps": [], "traces": [], "edges": []}
       ]
     },
     {
-      "name": "maps are listed depth first, the reference transaction's steps first, and the reference need not be the first transaction",
+      "name": "maps are listed depth first, in the order of the steps, and the reference need not be the first transaction",
       "reference": 1,
       "transactions": [
         [{"name": "C", "sub_steps": [{"name": "c1"}]}, {"name": "A", "sub_steps": [{"name": "a1"}]}],
         [{"name": "A", "sub_steps": [{"name": "a2"}]}, {"name": "B", "sub_steps": [{"name": "b1", "sub_steps": [{"name": "z"}]}]}]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["C", "A"], ["A", "B"]], "edges": [
+        {"path": [], "number": null, "steps": ["C", "A", "B"], "traces": [["C", "A"], ["A", "B"]], "edges": [
           {"from": "start", "to": "C", "label": null, "observed": true},
           {"from": "C", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "end", "label": null, "observed": true},
@@ -226,45 +226,45 @@
           {"from": "A", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["A"], "number": "1", "traces": [["a1"], ["a2"]], "edges": [
+        {"path": ["C"], "number": "1", "steps": ["c1"], "traces": [["c1"]], "edges": [
+          {"from": "start", "to": "c1", "label": null, "observed": true},
+          {"from": "c1", "to": "end", "label": null, "observed": true}
+        ]},
+        {"path": ["A"], "number": "2", "steps": ["a2", "a1"], "traces": [["a1"], ["a2"]], "edges": [
           {"from": "start", "to": "a1", "label": null, "observed": true},
           {"from": "a1", "to": "end", "label": null, "observed": true},
           {"from": "start", "to": "a2", "label": null, "observed": true},
           {"from": "a2", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["B"], "number": "2", "traces": [["b1"]], "edges": [
+        {"path": ["B"], "number": "3", "steps": ["b1"], "traces": [["b1"]], "edges": [
           {"from": "start", "to": "b1", "label": null, "observed": true},
           {"from": "b1", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["B", "b1"], "number": "2.1", "traces": [["z"]], "edges": [
+        {"path": ["B", "b1"], "number": "3.1", "steps": ["z"], "traces": [["z"]], "edges": [
           {"from": "start", "to": "z", "label": null, "observed": true},
           {"from": "z", "to": "end", "label": null, "observed": true}
-        ]},
-        {"path": ["C"], "number": null, "traces": [["c1"]], "edges": [
-          {"from": "start", "to": "c1", "label": null, "observed": true},
-          {"from": "c1", "to": "end", "label": null, "observed": true}
         ]}
       ]
     },
     {
-      "name": "a nested sub-process only in a later visit of its parent has no number",
+      "name": "a nested sub-process only in a later visit of its parent is numbered after the first visit's steps",
       "transactions": [
         [{"name": "A", "sub_steps": [{"name": "a1"}]}, {"name": "B"}, {"name": "A", "sub_steps": [{"name": "a2", "sub_steps": [{"name": "z"}]}]}]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["A", "B", "A"]], "edges": [
+        {"path": [], "number": null, "steps": ["A", "B", "A"], "traces": [["A", "B", "A"]], "edges": [
           {"from": "start", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["A"], "number": "1", "traces": [["a1"], ["a2"]], "edges": [
+        {"path": ["A"], "number": "1", "steps": ["a1", "a2"], "traces": [["a1"], ["a2"]], "edges": [
           {"from": "start", "to": "a1", "label": null, "observed": true},
           {"from": "a1", "to": "end", "label": null, "observed": true},
           {"from": "start", "to": "a2", "label": null, "observed": true},
           {"from": "a2", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["A", "a2"], "number": null, "traces": [["z"]], "edges": [
+        {"path": ["A", "a2"], "number": "1.2", "steps": ["z"], "traces": [["z"]], "edges": [
           {"from": "start", "to": "z", "label": null, "observed": true},
           {"from": "z", "to": "end", "label": null, "observed": true}
         ]}
@@ -276,19 +276,43 @@
         [{"name": "B"}, {"name": "A", "sub_steps": [{"name": "a1"}]}, {"name": "B", "sub_steps": [{"name": "b1"}]}]
       ],
       "expected_maps": [
-        {"path": [], "number": null, "traces": [["B", "A", "B"]], "edges": [
+        {"path": [], "number": null, "steps": ["B", "A", "B"], "traces": [["B", "A", "B"]], "edges": [
           {"from": "start", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "A", "label": null, "observed": true},
           {"from": "A", "to": "B", "label": null, "observed": true},
           {"from": "B", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["B"], "number": "1", "traces": [["b1"]], "edges": [
+        {"path": ["B"], "number": "1", "steps": ["b1"], "traces": [["b1"]], "edges": [
           {"from": "start", "to": "b1", "label": null, "observed": true},
           {"from": "b1", "to": "end", "label": null, "observed": true}
         ]},
-        {"path": ["A"], "number": "2", "traces": [["a1"]], "edges": [
+        {"path": ["A"], "number": "2", "steps": ["a1"], "traces": [["a1"]], "edges": [
           {"from": "start", "to": "a1", "label": null, "observed": true},
           {"from": "a1", "to": "end", "label": null, "observed": true}
+        ]}
+      ]
+    },
+    {
+      "name": "steps done only in other transactions stand where they were done, each once, a run of them in its order",
+      "transactions": [
+        [{"name": "A"}, {"name": "D"}],
+        [{"name": "A"}, {"name": "B"}, {"name": "C"}, {"name": "D"}, {"name": "E"}],
+        [{"name": "S"}, {"name": "A"}, {"name": "X"}, {"name": "C"}, {"name": "D"}]
+      ],
+      "expected_maps": [
+        {"path": [], "number": null, "steps": ["S", "A", "B", "X", "C", "D", "E"], "traces": [["A", "D"], ["A", "B", "C", "D", "E"], ["S", "A", "X", "C", "D"]], "edges": [
+          {"from": "A", "to": "B", "label": null, "observed": true},
+          {"from": "A", "to": "D", "label": null, "observed": true},
+          {"from": "A", "to": "X", "label": null, "observed": true},
+          {"from": "B", "to": "C", "label": null, "observed": true},
+          {"from": "C", "to": "D", "label": null, "observed": true},
+          {"from": "D", "to": "E", "label": null, "observed": true},
+          {"from": "D", "to": "end", "label": null, "observed": true},
+          {"from": "E", "to": "end", "label": null, "observed": true},
+          {"from": "S", "to": "A", "label": null, "observed": true},
+          {"from": "X", "to": "C", "label": null, "observed": true},
+          {"from": "start", "to": "A", "label": null, "observed": true},
+          {"from": "start", "to": "S", "label": null, "observed": true}
         ]}
       ]
     }

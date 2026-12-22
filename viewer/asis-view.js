@@ -150,14 +150,29 @@ function drawnIn(host) {
   return !!(_viewer && _host && _host === host);
 }
 
-/* The plane on screen in view. */
-function fit() {
+/* The smallest scale a fitted map is shown at: its 12 px names stay readable
+   (about 10 px). A map wider than that starts at its left end and is dragged
+   along, as the one row of process_map_screen.bpmn is laid out for. */
+const READABLE_SCALE = 0.8;
+
+/* The plane on screen in view, its names readable; `whole` (the Fit button)
+   shows all of it, however small. */
+function fit(whole) {
   if (!_viewer || !_host || !_host.clientWidth) return;
   try {
     const canvas = _viewer.get("canvas");
     canvas.zoom("fit-viewport", "auto");
-    const vb = canvas.viewbox();
-    _fitted.set(canvas.getRootElement(), { x: vb.x, y: vb.y, scale: vb.scale });
+    let vb = canvas.viewbox();
+    if (whole !== true && vb.scale < READABLE_SCALE) {
+      const w = _host.clientWidth / READABLE_SCALE, h = _host.clientHeight / READABLE_SCALE;
+      const pad = 24 / READABLE_SCALE, i = vb.inner;
+      canvas.viewbox({
+        x: i.width + 2 * pad <= w ? i.x - (w - i.width) / 2 : i.x - pad,
+        y: i.height + 2 * pad <= h ? i.y - (h - i.height) / 2 : i.y - pad,
+        width: w, height: h });
+      vb = canvas.viewbox();
+    }
+    _fitted.set(canvas.getRootElement(), { x: vb.x, y: vb.y, scale: vb.scale, whole: whole === true });
   } catch (_) { /* no diagram yet */ }
 }
 
@@ -176,7 +191,7 @@ function _resized() {
   } catch (_) { return; }
   const f = _fitted.get(root);
   const still = f && Math.abs(vb.x - f.x) < 0.5 && Math.abs(vb.y - f.y) < 0.5 && Math.abs(vb.scale - f.scale) < 1e-6;
-  if (!f || still) fit();
+  if (!f || still) fit(!!f && f.whole);
 }
 
 /* ---- The planes (C19) -------------------------------------------------------- */

@@ -154,7 +154,7 @@ const KEY_NOTEPAD = "notepad|Notepad - Internal mappings.txt|(visit)";
 const NAME_SEARCH = "Look up the customer";
 // A window title's separator, built so the added lines hold no dash punctuation.
 const TITLE_SEP = " " + String.fromCharCode(45) + " ";
-const SEARCH_DRAFTED = "Salesforce" + TITLE_SEP + "Account lookup: Search";
+const SEARCH_DRAFTED = "Search by Customer ID";
 const NAME_EXCEL = "Update the order tracker";
 const NAME_NOTEPAD = "Look up the plant code";
 const MERGED = "va01: Check document + va01: Create sales order";
@@ -348,7 +348,7 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     let err = null;
     try {
       await openRun(R1);
-      await rowByName(R1, "Salesforce - Account lookup: Search").click({ timeout: T });
+      await rowByName(R1, "Search by Customer ID").click({ timeout: T });
       // No Save button: Enter saves the name.
       await page.locator("#step-name").fill(NAME_SEARCH, { timeout: T });
       await page.locator("#step-name").press("Enter");

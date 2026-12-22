@@ -19,14 +19,17 @@
  *     process-map-levels.buildAnnotationDfg), so an end inside a sub-process
  *     ends the sub-process only; its path is P plus the node;
  *   - a hidden step is left out with everything under it;
- *   - its number is the position of the node's first visit among the visible
- *     steps of the reference transaction's first trace at P (steps counted,
- *     not visits), after the parent's number and a dot ("2", "2.4"); null when
- *     the node is not in that trace (it then gets no PDD chapter);
+ *   - its steps are the ones the PDD describes at that level, in the order of
+ *     the process (processSteps): the reference transaction's first trace
+ *     (else the first trace), and each step done only in another trace, once,
+ *     in the place it was done;
+ *   - its number is the position of the node's first step among the steps of
+ *     the level above, after the parent's number and a dot ("2", "2.4"); null
+ *     when no step there has the node (it then gets no PDD chapter);
  *   - maps are listed depth first; at each level the sub-process nodes come
- *     in the order the node first appears (at any visit, with sub_steps or
- *     not, so maps follow their numbers), the reference transaction's traces
- *     first, then the others in transaction order.
+ *     in the order of those steps, so maps follow their numbers, then any
+ *     without a number in the order the node first appears, the reference
+ *     transaction's traces first.
  * The node of a step is the map's node rule (process-map-levels.mapNodeLabel),
  * at every level: a drafted sub-step (action_key) is its name.
  *
@@ -104,11 +107,64 @@ function samePath(a, b) {
   return x.length === y.length && x.every((n, i) => n === y[i]);
 }
 
+function _nameKey(step) { return String(step.name || "").split(/\s+/).filter(Boolean).join(" ").toLowerCase(); }
+
+/* The draft keys a step carries: its draft_key, or the ones of the drafts
+   merged in it (draft_keys). */
+function _keysOf(step) {
+  if (Array.isArray(step.draft_keys) && step.draft_keys.length) return step.draft_keys.filter((k) => typeof k === "string");
+  return typeof step.draft_key === "string" && step.draft_key ? [step.draft_key] : [];
+}
+
+/* Whether `b`, a step of another transaction, is the process step `a`: one map
+   node, one name (case and spacing aside), or a draft that `a`, a merged step,
+   holds (unless `b` was opened as a sub-process of its own).
+   sub_process_maps.py same_process_step. */
+function sameProcessStep(a, b) {
+  if (mapNodeLabel(a) === mapNodeLabel(b) || (_nameKey(a) && _nameKey(a) === _nameKey(b))) return true;
+  const own = _keysOf(b);
+  if (!Array.isArray(a.draft_keys) || a.draft_keys.length < 2 || !own.length || isSubProcess(b)) return false;
+  const held = new Set(_keysOf(a));
+  return own.every((k) => held.has(k));
+}
+
+/* The steps of a process at one level, each done step once, in the order of
+   the process: [{ step, transaction, extra }], from [{ t, steps }] (a trace's
+   visible steps in order). The reference transaction's first trace gives the
+   order (without one, the first trace), its steps as they are. A step of
+   another trace that is none of the steps listed is `extra`: it goes right
+   after the step before it in its trace, after the extra steps already
+   standing there, and before the next step of its trace that is listed
+   further on. A step that opens its trace comes first; one that opens a trace
+   with no step listed comes last, since nothing says where it belongs.
+   sub_process_maps.py process_steps. */
+function processSteps(traces, reference) {
+  const list = (traces || []).filter((x) => x.steps.length);
+  const first = list.find((x) => x.t === reference) || list[0];
+  if (!first) return [];
+  const out = first.steps.map((step) => ({ step, transaction: first.t, extra: false }));
+  const at = (step) => out.findIndex((e) => e.step === step || sameProcessStep(e.step, step));
+  for (const tr of list) {
+    if (tr === first) continue;
+    tr.steps.forEach((step, i) => {
+      if (at(step) >= 0) return;
+      const after = tr.steps.slice(i + 1).map(at).find((k) => k >= 0);
+      const before = i ? at(tr.steps[i - 1]) : after !== undefined ? -1 : out.length - 1;
+      const end = after !== undefined && after > before ? after : out.length;
+      let place = before + 1;
+      while (place < end && out[place].extra) place++;
+      out.splice(place, 0, { step, transaction: tr.t, extra: true });
+    });
+  }
+  return out;
+}
+
 /**
  * The maps of a project (the golden's rule, see the header).
  * @param {Array<Array>} transactions  each transaction's main-level steps
  * @param {{reference?: number}} opts  the reference transaction's index (0 by default)
- * @returns {Array<{path: string[], number: (string|null), traces: Array<Array>, transactions: number[]}>}
+ * @returns {Array<{path: string[], number: (string|null), traces: Array<Array>, transactions: number[],
+ *   steps: Array<{step: object, transaction: number, extra: boolean}>}>}
  *   depth first; each trace is a list of step objects, and `transactions`
  *   names the transaction (its index) each trace came from.
  */
@@ -127,20 +183,20 @@ function mapTree(transactions, opts) {
         if (v.length) { traces.push(v); from.push(t); }
       }
     });
-    maps.push({ path: path.slice(), number, traces, transactions: from });
-    // The sub-process nodes of this level, in the order the node first
-    // appears (at any visit, with sub_steps or not), so maps follow numbers.
-    const nodes = [];
+    const steps = processSteps(traces.map((v, i) => ({ t: from[i], steps: v })), ref);
+    maps.push({ path: path.slice(), number, traces, transactions: from, steps });
+    // The sub-process nodes of this level, in the order of its steps, so maps
+    // follow numbers; then those no listed step has.
+    const nodes = [...new Set(steps.map((e) => mapNodeLabel(e.step)))];
     const sub = new Set();
     for (const t of order) for (const pl of places[t]) for (const st of visibleOf(pl.steps)) {
       const node = mapNodeLabel(st);
       if (!nodes.includes(node)) nodes.push(node);
       if (isSubProcess(st)) sub.add(node);
     }
-    const refTrace = (places[ref] || []).map((pl) => visibleOf(pl.steps)).find((v) => v.length) || [];
     for (const node of nodes) {
       if (!sub.has(node)) continue;
-      const i = refTrace.findIndex((s) => mapNodeLabel(s) === node);
+      const i = steps.findIndex((e) => mapNodeLabel(e.step) === node);
       const num = i < 0 || (path.length && number == null) ? null : (path.length ? number + "." : "") + (i + 1);
       build(path.concat([node]), num);
     }
@@ -149,8 +205,28 @@ function mapTree(transactions, opts) {
   return maps;
 }
 
-/* The number of the map at `path` ("2.4"), or null (the main map, a map
-   the reference transaction does not reach, or no such map). */
+/* The steps the PDD prints, in its reading order: the main map's
+   (processSteps), each followed by the steps of its sub-process's chapter;
+   [{ step, transaction }]. A chapter is a map with a number, and it is read
+   once, where the document first points at it. */
+function printedSteps(transactions, reference) {
+  const maps = new Map(mapTree(transactions, { reference }).map((m) => [JSON.stringify(m.path), m]));
+  const out = [], read = new Set();
+  const walk = (path) => {
+    const key = JSON.stringify(path), m = maps.get(key);
+    if (!m || read.has(key) || (path.length && m.number == null)) return;
+    read.add(key);
+    for (const e of m.steps) {
+      out.push({ step: e.step, transaction: e.transaction });
+      walk(path.concat([mapNodeLabel(e.step)]));
+    }
+  };
+  walk([]);
+  return out;
+}
+
+/* The number of the map at `path` ("2.4"), or null (the main map, or no such
+   map). */
 function numberOf(transactions, path, reference) {
   if (!path || !path.length) return null;
   const m = mapTree(transactions, { reference }).find((x) => samePath(x.path, path));
@@ -321,7 +397,7 @@ function validPath(transactions, path) {
 
 module.exports = {
   mapNodeLabel, isSubProcess, inOrder, visitsOf, placesAt, samePath,
-  mapTree, numberOf,
+  mapTree, processSteps, sameProcessStep, printedSteps, numberOf,
   eachStep, allSteps, descendants, findStep, removeSteps,
   levelVisits, placeOf, nodeVisits, levelStepsOfNode, isSubProcessNode, nodeName, mainMapName, validPath,
 };

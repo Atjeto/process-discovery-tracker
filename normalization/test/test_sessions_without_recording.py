@@ -433,17 +433,17 @@ def test_inserted_markers_replace_the_implicit_run(tmp_path):
 
     blocks = _pdd(pdd)
     assert [t for k, t in blocks if k == "Heading 3"] == [
-        "Step 1: Open the order", "Step 2: Check the stock"]
+        "Step 1: Open the order", "Step 2: Check the stock", "Step 3: Confirm the order"]
     assert _under(blocks, "Step 2: Check the stock")[0] == (
         "SAP · in 1 of 2 transactions · Transaction 1 at 1:00")
     # Marked transactions print as a recording's do; section 5 still names
-    # the reference transaction's steps, since nothing was recorded.
+    # the printed steps, since nothing was recorded.
     control = _section(blocks, "1. Document control")
     assert "Transactions recorded | 2" in control
     assert not any(r.startswith("Recorded by | ") for r in control), control
     assert "4. Variations, rules and exceptions" in [t for k, t in blocks if k == "Heading 1"]
     assert _section(blocks, "5. Systems and information used") == [
-        "System | Steps", "SAP | Check the stock", "Not in a system | Open the order"]
+        "System | Steps", "SAP | Check the stock", "Not in a system | Open the order, Confirm the order"]
     # The document prints no recorded time (the analyst states the effort).
     assert _section(blocks, "6. Volume and effort") == [
         "[To be completed: how often the process is done, and how long one takes]"]
@@ -533,11 +533,13 @@ def test_marking_the_transactions_keeps_every_step_in_a_transaction(tmp_path):
     bpmn = session / "process_map_step.bpmn"
     assert _reaches(bpmn, "Open the order email", "Check the customer")
     assert _reaches(bpmn, "Check the customer", "Send the confirmation")
-    # In the PDD: transaction 1 is the reference transaction; all its steps print.
+    # In the PDD: transaction 1 is the reference transaction; all its steps
+    # print, then the one only transaction 2 did.
     blocks = _pdd(pdd)
     assert [t for k, t in blocks if k == "Heading 3"] == [
         "Step 1: Open the order", "Step 2: Check the stock", "Step 3: Open the order email",
-        "Step 4: Check the customer", "Step 5: Send the confirmation"]
+        "Step 4: Check the customer", "Step 5: Send the confirmation",
+        "Step 6: Confirm the order"]                    # transaction 2's own step
 
 
 # ---- the blank session: steps without times ------------------------------------

@@ -6,7 +6,54 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **The PDD describes every step on the map.** Section 3.2 described the
+  reference transaction only: a step done only in another transaction, such
+  as *Create the new customer* in the demo, was on the map and in one line
+  under 4.1.
+  - Each such step now stands in 3.2 in the place it was done, with its
+    condition, description, information, exceptions and picture, and in how
+    many transactions it was done. The section says which steps they are. A
+    sub-process's section follows the same rule.
+  - The steps and the sub-processes are numbered in that order, so a step
+    can have another number than in an earlier version, and a sub-process
+    only another transaction opened gets its section.
+  - 4.1 names the step's number in place of repeating what was done.
+    Section 5, the exceptions and the Technical details cover the same steps.
+  - The list of what a reader of the next version will miss looks at these
+    steps too, and so does *Write the steps* in a project without a recording.
+- **The map says the work, not the button** (the full pass review of
+  2026-12-22, its first item; the owner's Quickbase recording gave "Sign
+  in", "Work list: Apply" and "Work list: Save" in "Google Chrome").
+  - A drafted step whose button only says Save, Apply, Search or the like
+    is named by the fields filled in before it: "Enter Status and
+    date", "Filter by Owner", "Search by Customer ID". One kind of step keeps
+    one name in every transaction. A name you gave or confirmed stays.
+  - A web page whose title does not name its system is named by its
+    address: "Quickbase" for a page on quickbase.com. The list of
+    addresses is `sites` in `shared/system-names.json`.
+  - Signing in is left out of the process: the step is hidden, its
+    transaction's *Show hidden steps* lists it, and *Unhide* brings it back
+    for good.
+  - A step done again right away carries BPMN's loop marker, and its
+    documentation says in how many transactions.
+  - The Map draws the process in one row, its names readable, and is
+    dragged along when it is wider than the window; *Fit* shows all of it.
+    The PDD, the exported
+    map and an edited copy keep the rows made for a page.
+  - A recording made before this is analyzed again when it opens
+    (`analysis.json` `format` 6).
+
 ### Fixed
+
+- **A password is no longer listed as information entered.** The PDD, the
+  step's *Information* and the Technical details' Information listed the
+  password field by its label, which on a Microsoft sign-in holds the
+  user's login. The password itself was never recorded. Where the Technical
+  details still list the control, such a label reads "Password".
+- **A date field known only by its format** ("MM-DD-YYYY") reads "Date" in
+  the information of a step.
 
 - **A field's placeholder is no longer read as a typed value** (the
   owner's Quickbase recording, 2026-12-21). Once a developer was picked in

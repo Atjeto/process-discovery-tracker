@@ -149,6 +149,28 @@ def _collapse(labels):
     return out
 
 
+def _repeats(traces: list[list[dict[str, Any]]]) -> dict[str, int]:
+    """{task label: in how many transactions the step is done again right
+    away}, over `traces` (steps in process order): what _collapse draws as
+    one box, which then carries the loop marker."""
+    cases: dict[str, set] = {}
+    for trace in traces:
+        for a, b in zip(trace, trace[1:]):
+            if _step_label(a) == _step_label(b):
+                cases.setdefault(_step_label(a), set()).add(a.get("case_id"))
+    return {label: len(ids) for label, ids in cases.items()}
+
+
+def _say_repeats(docs: dict[str, str], repeats: dict[str, int], runs: int) -> dict[str, str]:
+    """`docs` ({task label: documentation}) with, for each repeated step, in
+    how many of the `runs` transactions it is done again right away."""
+    out = dict(docs)
+    for label, n in repeats.items():
+        said = f"Done again right away in {n} of {runs} transaction{'' if runs == 1 else 's'}."
+        out[label] = f"{out[label]}\n{said}" if out.get(label) else said
+    return out
+
+
 def build_annotation_log(anno: dict[str, Any]) -> EventLog:
     """One trace per case, events labelled by step name, time-ordered,
     consecutive duplicates collapsed. Steps outside every run are left out.
@@ -705,6 +727,13 @@ def _map_extras(anno: dict[str, Any], model: Any, context: Any, *,
                       set() if used is None else used)
 
 
+def _repeated_tasks(model: Any, repeats: dict[str, int]) -> set[int]:
+    """The id() of each task of `model` whose step is repeated (_repeats)."""
+    from pm4py.objects.bpmn.obj import BPMN
+    return {id(node) for node in model.get_nodes()
+            if isinstance(node, BPMN.Activity) and node.get_name() in repeats}
+
+
 def _wasted(steps: list[dict[str, Any]]) -> bool:
     """True when a visible step of `steps` is flagged as waste: the rule of
     the live map's boxes (viewer/process-map-levels.js wasteNodes, lane FX2):
@@ -873,7 +902,9 @@ def _sub_process_planes(anno: dict[str, Any], task_tags: dict[int, str], model: 
         for c, trace in zip(cases, traces):
             for s in trace:
                 groups.setdefault(_step_label(s), []).append((c, s))
-        docs = _documented(groups, len(set(tx)), pattern, implicit, context)
+        repeats = _repeats(traces)
+        docs = _say_repeats(_documented(groups, len(set(tx)), pattern, implicit, context),
+                            repeats, len(set(tx)))
         for node in model.get_nodes():
             if isinstance(node, BPMN.StartEvent):
                 node.set_name("")
@@ -887,6 +918,7 @@ def _sub_process_planes(anno: dict[str, Any], task_tags: dict[int, str], model: 
                     for label, pairs in groups.items()}
         node_system = {label: _system_of(steps[0], context) for label, steps in by_label.items()}
         extras = _extras_of(anno, model, by_label, node_system, context, used)
+        extras["repeats"] = _repeated_tasks(model, repeats)
         spec = {"model": model, "prefix": f"Sub{index}_", "documentation": documentation,
                 "flow_names": flow_names, "label_room": label_room, **extras}
         nested = attach(model, extras["task_tags"], tuple(m["path"]))
@@ -905,8 +937,10 @@ def write_observed_bpmn(
     implicit_runs: Any = (),
     run_order: Any = None,
     run_spans: Any = None,
+    screen_path: str | None = None,
 ) -> bool:
-    """Draw the observed step flow as BPMN and write it (with layout).
+    """Draw the observed step flow as BPMN and write it (with layout), and
+    at `screen_path` the same map in one row for the screen.
 
     Returns True if a model was written, False when there is nothing to mine
     (no visible step in a run).
@@ -986,7 +1020,9 @@ def write_observed_bpmn(
         bpmn = _linear_bpmn(session_sequence(anno))
     trigger = _first_line(_document_field(anno, "trigger"))
     result = _first_line(_document_field(anno, "result")) or _MAIN_END
-    docs_by_label = task_documentation(anno, context, implicit_runs)
+    repeats = _repeats([process_order(steps) for steps in transactions])
+    docs_by_label = _say_repeats(task_documentation(anno, context, implicit_runs),
+                                 repeats, len(transactions))
     for node in bpmn.get_nodes():
         if isinstance(node, BPMN.StartEvent):
             node.set_name(trigger)
@@ -1001,9 +1037,10 @@ def write_observed_bpmn(
     # One set of data object keys for every map of the file.
     used: set = set()
     extras = _map_extras(anno, bpmn, context, used=used)
+    extras["repeats"] = _repeated_tasks(bpmn, repeats)
     planes = _sub_process_planes(anno, extras["task_tags"], bpmn, transactions,
                                  context=context, implicit_runs=implicit_runs, used=used)
     mining.export_bpmn(bpmn, out_path, documentation=documentation,
                        flow_names=flow_names, label_room=declared,
-                       sub_planes=planes or None, **extras)
+                       sub_planes=planes or None, screen_path=screen_path, **extras)
     return True

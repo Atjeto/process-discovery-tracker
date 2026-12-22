@@ -1562,3 +1562,40 @@ def test_done_by_labels_on_a_mined_map_with_files_stay_clear():
     _assert_valid_bpmn(root)
     _well_formed(root)
     _assert_readable(root, min_label_w=84)
+
+
+def test_a_step_done_again_right_away_carries_the_loop_marker_and_says_so():
+    anno = {"steps": [
+        _step("A", "Filter", "2026-05-18T09:00:00Z"), _step("A", "Save", "2026-05-18T09:00:10Z"),
+        _step("A", "Save", "2026-05-18T09:00:20Z"),
+        _step("B", "Filter", "2026-05-18T10:00:00Z"), _step("B", "Save", "2026-05-18T10:00:10Z"),
+    ]}
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, "m.bpmn")
+        assert write_observed_bpmn(anno, out) is True
+        root = ET.parse(out).getroot()
+    ns = {"b": "http://www.omg.org/spec/BPMN/20100524/MODEL"}
+    tasks = {t.get("name"): t for t in root.iterfind(".//b:task", ns)}
+    assert [n for n, t in tasks.items() if t.find("b:standardLoopCharacteristics", ns) is not None] == ["Save"]
+    assert "Done again right away in 1 of 2 transactions." in tasks["Save"].find("b:documentation", ns).text
+
+
+def test_the_screen_file_is_the_same_map_in_one_row():
+    names = [f"Step number {i} of a long process" for i in range(16)]
+    anno = {"steps": [_step("A", n, f"2026-05-18T09:{i:02d}:00Z") for i, n in enumerate(names)]}
+    with tempfile.TemporaryDirectory() as d:
+        page, screen = os.path.join(d, "page.bpmn"), os.path.join(d, "screen.bpmn")
+        assert write_observed_bpmn(anno, page, screen_path=screen) is True
+        roots = [ET.parse(p).getroot() for p in (page, screen)]
+    model = "{http://www.omg.org/spec/BPMN/20100524/MODEL}process"
+    processes = [ET.tostring(r.find(model)).split() for r in roots]
+    assert processes[0] == processes[1], "the elements and their ids are the same"
+    rows = [len({b.get("y") for s in r.iter("{http://www.omg.org/spec/BPMN/20100524/DI}BPMNShape")
+                 for b in s.iter("{http://www.omg.org/spec/DD/20100524/DC}Bounds")
+                 if b.get("height") == str(_task_height())}) for r in roots]
+    assert rows[0] > 1 and rows[1] == 1, rows
+
+
+def _task_height():
+    import mining
+    return mining._shape_size("Task")[1]

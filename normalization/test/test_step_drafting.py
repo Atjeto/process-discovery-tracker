@@ -225,7 +225,7 @@ def test_draft_key_and_default_name_of_a_commit_step():
     step = auto_suggest_steps(events)[0]
     # app lowercased and .exe stripped; screen value-free; commit = type:aid
     assert step["draft_key"] == "crm|Order - CRM|Button:find-btn"
-    assert step["name"] == "Order - CRM: Find"
+    assert step["name"] == "Search by Customer"
     assert step["name_source"] == "draft"
     assert step["state"] == "auto_suggested"
 
@@ -691,3 +691,97 @@ def test_a_link_one_transaction_opened_and_links_to_other_screens_keep_their_nam
     assert sorted(d["draft_key"] for d in auto_suggest_steps(menu) if d["end_reason"] == "commit") == [
         "crm|" + home + "|Hyperlink:Reports", "crm|" + home + "|Hyperlink:Settings",
         "crm|" + home + "|Hyperlink:lnk-help"]
+
+
+# --- a draft named by the work done in it ------------------------------------
+
+def _saved(eid, sec, fields, button="Save", *, case="run-1", proc="crm.exe", window="CRM - Orders", **btn):
+    """Fields filled in, then a button: [(name, value)] as Edit changes."""
+    events = [_ev(f"{eid}-{n}", sec + n, "value_changed", aid=f"f{n}", name=name, value=value,
+                  case=case, proc=proc, window=window) for n, (name, value) in enumerate(fields)]
+    return events + [_ev(f"{eid}-b", sec + len(fields), "invoked", ct="Button", name=button,
+                         case=case, proc=proc, window=window, **btn)]
+
+
+def _names(events):
+    return [s["name"] for s in auto_suggest_steps(events)]
+
+
+def test_a_button_that_only_says_save_gives_the_name_to_the_fields():
+    assert _names(_saved("a", 0, [("Status", "Open"), ("MM-DD-YYYY", "12-31-2026")])) == ["Enter Status and date"]
+    assert _names(_saved("a", 0, [("A", "1"), ("B", "2"), ("C", "3"), ("D", "4")])) == ["Enter A, B and more"]
+    assert _names(_saved("a", 0, [("Customer ID field", "C-1")], "Search")) == ["Search by Customer ID"]
+
+
+def test_apply_filters_a_web_page_and_takes_over_a_dialog():
+    assert _names(_saved("a", 0, [("Owner", "Ana")], "Apply", proc="chrome.exe")) == ["Filter by Owner"]
+    assert _names(_saved("a", 0, [("Font size", "12 pt")], "Apply")) == ["Enter Font size"]
+
+
+def test_a_button_that_names_the_work_and_one_with_no_field_keep_the_name():
+    assert _names(_saved("a", 0, [("Quantity", "2")], "Save order")) == ["CRM - Orders: Save order"]
+    assert _names(_saved("a", 0, [("To", "ana")], "Send")) == ["CRM - Orders: Send"]
+    assert _names(_saved("a", 0, [])) == ["CRM - Orders: Save"]
+    # A cell, a hint of help and a choice named by its option name no field.
+    help_text = "Search box. Suggestions appear as you type your words"
+    assert _names(_saved("a", 0, [("A2", "x"), (help_text, "x"), ("Open", "Open")])) == ["CRM - Orders: Save"]
+
+
+def test_one_key_has_one_name_in_every_transaction():
+    events = (_saved("a", 0, [("Status", "Open")], case="run-1")
+              + _saved("b", 100, [("Owner", "Ana")], case="run-2") + _saved("c", 200, [], case="run-3"))
+    assert _names(events) == ["Enter Status and Owner"] * 3
+
+
+def test_two_screens_with_the_same_work_say_their_screen():
+    events = (_saved("a", 0, [("Status", "Open")], window="CRM - Orders")
+              + _saved("b", 100, [("Status", "Open")], window="CRM - Claims"))
+    assert _names(events) == ["Enter Status on CRM - Orders", "Enter Status on CRM - Claims"]
+    same_screen = (_saved("a", 0, [("Status", "Open")]) + _saved("b", 100, [("Status", "Open")], "OK"))
+    assert _names(same_screen) == ["CRM - Orders: Save", "CRM - Orders: OK"]
+
+
+# --- a sign-in is no step of the process --------------------------------------
+
+def _sign_in(sec=0, case="run-1", button="Sign in"):
+    events = [_ev("s1", sec, "value_changed", aid="user", name="User", value="ana", window="Sign in", case=case),
+              _ev("s2", sec + 1, "invoked", ct="Button", name="Next", window="Sign in", case=case),
+              _ev("s3", sec + 2, "value_changed", aid="pw", name="Password for ana@example.com",
+                  window="Sign in", case=case, value_redacted=True),
+              _ev("s4", sec + 3, "invoked", ct="Button", name=button, window="Sign in", case=case)]
+    return events
+
+
+def test_a_sign_in_is_left_out_and_stays_once_brought_back():
+    events = _sign_in() + _saved("a", 10, [("Status", "Open")])
+    drafts = auto_suggest_steps(events)
+    assert [(d["name"], d.get("sign_in")) for d in drafts] == [
+        ("Enter User", True), ("Sign in", True), ("Enter Status", None)]
+    first = _merge_steps([], drafts)
+    assert sorted((s["name"], s["state"]) for s in first) == [
+        ("Enter Status", "auto_suggested"), ("Enter User", "hidden"), ("Sign in", "hidden")]
+    # Left out once, it stays out; Unhide (the viewer's) brings it back for good.
+    again = _merge_steps(first, auto_suggest_steps(events))
+    assert [s["state"] for s in again if s["name"] == "Sign in"] == ["hidden"]
+    for s in again:
+        if s["name"] == "Sign in":
+            s["state"] = s.pop("_prev_state")
+    kept = _merge_steps(again, auto_suggest_steps(events))
+    assert [s["state"] for s in kept if s["name"] == "Sign in"] == ["auto_suggested"]
+
+
+def test_a_password_in_other_work_and_a_transaction_of_a_sign_in_alone_stay():
+    approve = _sign_in(button="Approve payment") + _saved("a", 10, [("Status", "Open")])
+    assert not any(d.get("sign_in") for d in auto_suggest_steps(approve))
+    alone = _merge_steps([], auto_suggest_steps(_sign_in()))
+    assert {s["state"] for s in alone} == {"auto_suggested"}
+
+
+def test_the_work_after_a_sign_in_on_a_screen_of_the_same_name_stays():
+    later = [_ev("w1", 20, "value_changed", aid="n", name="Order number", value="7", window="Sign in"),
+             _ev("w2", 21, "invoked", ct="Button", name="Continue", window="Sign in"),
+             _ev("w3", 22, "invoked", ct="Button", name="Continue", window="Sign in")]
+    drafts = auto_suggest_steps(_sign_in() + later)
+    assert [d.get("sign_in") for d in drafts] == [True, True, None, None]
+    asked = auto_suggest_steps(_sign_in() + [_ev("y", 20, "invoked", ct="Button", name="Yes", window="Sign in")])
+    assert [d.get("sign_in") for d in asked] == [True, True, True]

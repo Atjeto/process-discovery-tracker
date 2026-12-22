@@ -248,7 +248,7 @@ def test_analysis_json_holds_what_the_viewer_and_the_pdd_read(tmp_path):
     analysis = _read(session, "analysis.json")
     assert set(analysis) == {"meta", "case_quality", "coverage_caveat",
                              "library_version", "stage_errors", "format"}
-    assert analysis["format"] == pipeline_stages.ANALYSIS_FORMAT == 5
+    assert analysis["format"] == pipeline_stages.ANALYSIS_FORMAT == 6
     assert analysis["coverage_caveat"] is None and analysis["stage_errors"] == []
     assert analysis["library_version"] is None
 
@@ -293,7 +293,8 @@ def test_a_failed_case_check_is_null_and_named_in_stage_errors(tmp_path, monkeyp
 
 # ---- Lane FX1 (report 3, F4): a run that does not finish changes nothing ------
 
-OUTPUTS = ("annotations.json", "stats.json", "analysis.json", "process_map_step.bpmn")
+OUTPUTS = ("annotations.json", "stats.json", "analysis.json", "process_map_step.bpmn",
+           "process_map_screen.bpmn")
 
 
 def _snapshot(folder: Path) -> dict:
@@ -488,12 +489,12 @@ def test_confirmed_run_1_survives_re_analysis_while_run_2_is_re_drafted(tmp_path
     assert sorted(s["step_id"] for s in run2) == run2_ids_before
     assert all(s["state"] == "auto_suggested" for s in run2)
     find2 = [s for s in run2 if s["draft_key"] == FIND_KEY]
-    assert [s["name"] for s in find2] == ["CRM - Orders: Find"]
+    assert [s["name"] for s in find2] == ["Search by Customer"]
     assert [s["name_source"] for s in find2] == ["remembered"]
     # The confirmed Find step kept its confirmed name: re-drafting run 2
     # never reaches into run 1.
     assert [s["name"] for s in run1_after if s["draft_key"] == FIND_KEY] == [
-        "CRM - Orders: Find"]
+        "Search by Customer"]
     assert len(steps) == 6
 
 

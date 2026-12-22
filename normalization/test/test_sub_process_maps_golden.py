@@ -71,9 +71,10 @@ def _expected_edges(edges):
 @pytest.mark.parametrize("case", GOLDEN["cases"], ids=[c["name"] for c in GOLDEN["cases"]])
 def test_golden_case(case):
     maps = sub_process_maps.map_tree(_transactions(case), case.get("reference", 0))
-    got = [(m["path"], m["number"], [[step_flow.node_of(s) for s in t] for t in m["traces"]])
+    got = [(m["path"], m["number"], [step_flow.node_of(e["step"]) for e in m["steps"]],
+            [[step_flow.node_of(s) for s in t] for t in m["traces"]])
            for m in maps]
-    want = [(m["path"], m["number"], m["traces"]) for m in case["expected_maps"]]
+    want = [(m["path"], m["number"], m["steps"], m["traces"]) for m in case["expected_maps"]]
     assert got == want
     for m, expected in zip(maps, case["expected_maps"]):
         edges = step_flow.flow_edges(m["traces"])
@@ -88,7 +89,9 @@ def test_the_golden_covers_every_rule():
     cases = GOLDEN["cases"]
     maps = [m for c in cases for m in c["expected_maps"]]
     assert any(len(m["path"]) >= 2 for m in maps)                    # nested
-    assert any(m["path"] and m["number"] is None for m in maps)      # no chapter
+    # A step done only in another transaction, and a sub-process first met there.
+    assert any(len(m["steps"]) > max(len(t) for t in m["traces"]) for m in maps if m["traces"])
+    assert "in another transaction takes its place" in " ".join(c["name"] for c in cases)
     assert any(m["path"] and not m["traces"] for m in maps)          # empty sub-process
     assert any(len(m["traces"]) >= 2 for m in maps if m["path"])     # several visits
     assert any(c.get("reference", 0) != 0 for c in cases)

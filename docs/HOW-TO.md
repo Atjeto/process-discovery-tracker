@@ -151,7 +151,9 @@ On the Timeline, Steps and the Map, the top bar shows the next act, such as
    reads *Not done* instead, which is no difference. The Checklist asks you
    to open only the transactions that differ. Transaction 2 has two
    extra steps: the printed confirmation and the Notepad lookup.
-   Transaction 3 has one: *Create the new customer*. Transaction 4 has no
+   Transaction 3 has one: *Create the new customer*. The PDD describes an
+   extra step in the place it was done, so write its description too.
+   Transaction 4 has no
    differences, and a line says that part of it was left out of the
    analysis (the stretch where the SME started on the wrong customer). Where
    the recorder drafted the same work as another step, give it the name of the
@@ -519,7 +521,7 @@ app.
 | SME | The subject matter expert who does the process and records it. |
 | Transaction | One pass through the process, for example one order. |
 | Step | One piece of work in a transaction, for example *Enter the order*. |
-| Reference transaction | The transaction you name, fix and confirm; the PDD is built around it. |
+| Reference transaction | The transaction you name, fix and confirm. The PDD describes its steps, and each step only another transaction did in the place it was done. |
 | Sub-process | A step with steps of its own. |
 | Placed | A step you put elsewhere in the process than its time on the Timeline, for example a correction the SME gave later in the video. |
 | Process map | The map PDT draws from the steps. |

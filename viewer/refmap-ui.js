@@ -220,6 +220,19 @@ function _source(key, file) {
   return { key, file, mtime: _fileMtime(file) };
 }
 
+/* The file that draws the step map on the screen: process_map_screen.bpmn,
+   the same map in one row, beside process_map_step.bpmn, whose rows are for
+   a page. A folder last analyzed by an older viewer has none, or one of
+   other steps: the page's file then draws. The key and time stay the step
+   map's, which says when to draw again. */
+function _forScreen(src) {
+  if (src.mtime == null) return src.file;
+  const screen = require("node:path").join(require("node:path").dirname(src.file), "process_map_screen.bpmn");
+  const marks = _fileMtime(screen) == null ? null : RefStore.sourceMarks(screen);
+  const same = marks && JSON.stringify(marks.sig) === JSON.stringify((RefStore.sourceMarks(src.file) || {}).sig);
+  return same ? screen : src.file;
+}
+
 /* Whether `src` has a map for the level at `path`: true for the main map;
    true or false once the file has been drawn at this time; else null. */
 function _planeOf(src, path) {
@@ -317,6 +330,10 @@ function syncMapView() {
   _setWhy(p.why);
   const showMap = p.view === "bpmn";
   if (box) box.hidden = !showMap;
+  // On the picture Fit shows the whole map; on how the transactions ran it
+  // stops where the names would no longer read (dfg-viewer.js).
+  const fitBtn = $("btn-session-map-zoom-fit");
+  if (fitBtn) fitBtn.title = showMap ? "Show the whole map in the window." : "Fit the map in view, with its names still readable.";
   if (host) host.style.display = showMap ? "none" : "";
   // The Map's fit fits the picture while it shows (initRefmapUI); the live
   // map's controller shows it or not with its own drawing.
@@ -339,7 +356,7 @@ function syncMapView() {
   if (current) { AsIsView.showLevel(path); return; }
   _drawn = { key: src.key, mtime: src.mtime };
   let xml = null;
-  try { xml = require("node:fs").readFileSync(src.file, "utf-8"); } catch (e) { console.error("[refmap-ui] the map file could not be read:", e); }
+  try { xml = require("node:fs").readFileSync(p.source === "copy" ? src.file : _forScreen(src), "utf-8"); } catch (e) { console.error("[refmap-ui] the map file could not be read:", e); }
   // Once drawn, the planes it has (or lacks) decide what shows.
   AsIsView.draw(canvas, xml, path).then((ok) => {
     if (!ok) return;
@@ -928,7 +945,7 @@ function initRefmapUI(deps) {
   // The Map's fit fits the picture while it shows (map-controller.js fits
   // the live map).
   const fitBtn = $("btn-session-map-zoom-fit");
-  if (fitBtn) fitBtn.addEventListener("click", () => { const box = $("session-map-asis"); if (box && !box.hidden) AsIsView.fit(); });
+  if (fitBtn) fitBtn.addEventListener("click", () => { const box = $("session-map-asis"); if (box && !box.hidden) AsIsView.fit(true); });
   const nameInput = $("refmap-editor-name");
   if (nameInput) nameInput.addEventListener("change", () => onEditorField("name"));
   const pddSel = $("refmap-editor-pdd");

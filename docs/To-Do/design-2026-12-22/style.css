@@ -1,0 +1,14 @@
+@font-face{font-family:PJ;src:url(../../../viewer/fonts/plus-jakarta-sans.woff2);font-weight:200 800}
+@font-face{font-family:JB;src:url(../../../viewer/fonts/jetbrains-mono.woff2)}
+*{box-sizing:border-box}body{margin:0;width:1366px;height:768px;overflow:hidden;background:#faf8f4;color:#2c2418;font:13px/1.45 PJ}
+.top{height:40px;background:#fff;border-bottom:1px solid #e5ddd0;display:flex;align-items:center;gap:8px;padding:0 16px}
+.btn{border:1px solid #e0d6c6;border-radius:4px;background:#fff;padding:5px 12px;display:inline-block;white-space:nowrap}
+.pri{background:#99591c;border-color:#99591c;color:#fff8f0;font-weight:600}.tab{padding:6px 14px;border-radius:4px}.next{border-color:#c07830;background:#fbf1e6}
+.sp{flex:1}.m{color:#6b5f4e}.l{color:#99591c;text-decoration:underline;text-underline-offset:2px}
+.card{background:#fff;border:1px solid #e5ddd0;border-radius:5px}.t{font-family:JB;font-size:12px;color:#6b5f4e}
+.chip{border:1px solid #e0d6c6;border-radius:12px;padding:2px 11px;background:#fff}.chip.on{border-color:#c07830;background:#f6e9da;font-weight:600}
+h1{font-size:20px;line-height:1.2;margin:0;font-weight:700}h2{font-size:13px;margin:14px 0 5px;font-weight:700}
+.box{border:1px solid #cfc4b2;border-radius:4px;padding:9px 11px;background:#fdfcfa}
+table{border-collapse:collapse;width:100%}td{padding:6px 12px 6px 0;border-top:1px solid #ede7dc;vertical-align:top}
+.gap{border:1.5px dashed #c07830;border-radius:4px;padding:8px 11px;color:#99591c;background:#fdf6ee}
+svg text{font-family:PJ;fill:#2c2418}

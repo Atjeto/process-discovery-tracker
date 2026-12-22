@@ -19,8 +19,11 @@ application work), and it reads in the reader's order:
   2. Purpose and scope: the analyst's document fields (annotations.document,
      contract C6): purpose, scope, trigger, result and key contacts.
   3. As-Is process: the systems the process runs through, the As-Is map on
-     a page of its own, and the steps of the reference transaction (the
-     pattern run, contract C3). Each step says its system and screen, who
+     a page of its own, and every step on that map once, in the order of
+     the process: the steps of the reference transaction (the pattern run,
+     contract C3) as it did them, and each step done only in another
+     transaction in the place it was done there
+     (sub_process_maps.process_steps). Each step says its system and screen, who
      does it (contract C25), in how many transactions it happened and where
      it is in the recording
      ("Transaction 1 at 0:19", on the project's one clock, never a time in a
@@ -31,11 +34,12 @@ application work), and it reads in the reader's order:
      section's (lane FX1). Contract C19: a step that is a sub-process points
      at its chapter ("Sub-process: see section 3.3."), and after 3.2 each
      sub-process with a number has one (3.3 on, depth first): its map on a
-     page of its own, then the steps of the reference transaction's first
-     visit, "Step 2.1", "Step 2.2", pointing at deeper chapters in turn.
+     page of its own, then its steps by the same rule, "Step 2.1",
+     "Step 2.2", pointing at deeper chapters in turn.
   4. Variations, rules and exceptions: how each other transaction differed
      from the reference transaction, in plain sentences (aligned by draft
-     key: extra steps, another order, skipped steps, steps done more often
+     key: extra steps, by the number 3.2 describes them under,
+     another order, skipped steps, steps done more often
      than the reference did them, and a conditional step not done; the rule
      is pinned with the viewer's Steps by shared/run-differences-golden.json,
      the wording is the document's own), then the business rules and the
@@ -48,7 +52,7 @@ application work), and it reads in the reader's order:
      chapter), after its "Information:" line, one line per exception
      ("Exception: <when>: <then>.").
   5. Systems and information used: each system the process uses, with the
-     information the reference transaction entered in it, named for the
+     information entered in it in the printed steps, named for the
      reader (a workbook's cells as one entry), and the information the
      analyst typed on its steps (contract C26, under the step's system); no
      values and no examples. A project without a recording (C16) and without
@@ -139,7 +143,7 @@ from step_flow import (END, START, condition_of, cut_positions, left_out_stretch
 from recognition import is_browser_chrome
 from recorder_noise import is_blank_value
 from step_suggest import is_drafted_description, step_identity
-from sub_process_maps import map_tree
+from sub_process_maps import map_tree, same_process_step
 
 logger = logging.getLogger(__name__)
 
@@ -448,8 +452,9 @@ class _Level:
     map of sub_process_maps.map_tree): its path of nodes, its number ("2",
     "2.1"; None for the main map and for a map with no chapter), its traces
     with the transaction of each, per map node the transactions that ran it,
-    and `first`, the reference transaction's first trace: the steps its
-    chapter prints."""
+    and `steps`, the steps the document prints for it in the order of the
+    process (sub_process_maps.process_steps): the reference transaction's
+    first trace, each step done only in another transaction in its place."""
 
     def __init__(self, m, reference):
         self.path = list(m["path"])
@@ -467,7 +472,19 @@ class _Level:
                 sid = st.get("step_id")
                 if isinstance(sid, str) and sid:
                     self.node_by_id.setdefault(sid, node)
-        self.first = next((trace for t, trace in zip(self.tx, self.traces) if t == reference), [])
+        self.steps = [entry["step"] for entry in m["steps"]]
+        self._done_in = {id(entry["step"]): entry["transaction"] for entry in m["steps"]}
+
+    def transaction_of(self, step):
+        """The index of the transaction a printed step is taken from: the
+        reference transaction, or for a step it did not do the first that
+        did; None for a step the document does not print here."""
+        return self._done_in.get(id(step))
+
+    def elsewhere(self) -> list[int]:
+        """The numbers of the printed steps the reference transaction did
+        not do."""
+        return [n for n, st in enumerate(self.steps, start=1) if self.transaction_of(st) != self.reference]
 
 
 class _Session:
@@ -564,15 +581,14 @@ class _Session:
                 self.key_runs[key] += 1
 
         # C19: the maps of the project (sub_process_maps.map_tree) over the
-        # transactions 3.2 prints from, the reference one numbering them;
+        # transactions 3.2 prints from, the reference one giving the order;
         # without a reference transaction, the steps 3.2 lists are the one
         # trace. Each map with a number is a chapter, 3.3 on, depth first.
         if self.pattern_index is not None:
             transactions = [self.run_steps(i) for i in range(len(self.runs))]
             reference = self.pattern_index
-            self.reference_case = self.runs[reference]["case_id"]
         else:
-            transactions, reference, self.reference_case = [self.steps], 0, None
+            transactions, reference = [self.steps], 0
         self.levels = [_Level(m, reference) for m in map_tree(transactions, reference)]
         self.level_at = {tuple(lv.path): lv for lv in self.levels}
         self.chapters: dict[tuple[str, ...], int] = {}
@@ -725,7 +741,8 @@ class _Session:
         the analyst writes it. The implicit run (transactions not marked) is
         not counted. Contract C19: a sub-step of a chapter (`level`, its map)
         is counted over its map's traces, out of the transactions that ran
-        its sub-process, and placed in the reference transaction."""
+        its sub-process, and placed in the transaction it is taken from
+        (the reference transaction, when it did the step)."""
         parts = []
         activity = self.activity(step)
         if activity is not None and activity.code:
@@ -741,12 +758,28 @@ class _Session:
             parts.append(f"in {len(level.node_runs.get(node_of(step)) or ()) or 1} of "
                          f"{_plural(level.runs, 'transaction')}")
         elif not self.implicit and not sub and self.runs:
-            parts.append(f"in {self.key_runs.get(_align_key(step)) or 1} of "
-                         f"{_plural(len(self.runs), 'transaction')}")
-        position = self.position(step, self.reference_case if sub else None)
+            done = self.key_runs.get(_align_key(step)) or 1
+            if level is not None and level.transaction_of(step) not in (None, level.reference):
+                # A step the reference transaction did not do is counted as
+                # the map draws it: by its box.
+                done = len(level.node_runs.get(node_of(step)) or ()) or 1
+            parts.append(f"in {done} of {_plural(len(self.runs), 'transaction')}")
+        case_id = None
+        if sub and self.pattern_index is not None:
+            done_in = level.transaction_of(step)
+            case_id = self.runs[level.reference if done_in is None else done_in]["case_id"]
+        position = self.position(step, case_id)
         if position:
             parts.append(position)
         return _SEP.join(parts)
+
+    def printed_number(self, step) -> int | None:
+        """The number 3.2 prints a transaction's step (or unit) with, or
+        None when it prints none for it."""
+        member = _members(step)[0]
+        steps = self.levels[0].steps
+        return next((n for n, st in enumerate(steps, start=1) if st is member), None) or next(
+            (n for n, st in enumerate(steps, start=1) if same_process_step(st, member)), None)
 
     def analyst_description(self, step) -> str:
         """The step's description when the analyst wrote it. A draft's
@@ -765,29 +798,6 @@ class _Session:
         if not self.have_events or not ids or any(d is None for d in datas):
             return desc
         return "" if is_drafted_description(desc, [{"data": d} for d in datas]) else desc
-
-    def what_was_done(self, step) -> str:
-        """For a step outside the reference run: the analyst's description,
-        else its library activity's (description); else the fields it
-        entered; else the drafting's narration of what was done (its
-        clicks), each sentence once."""
-        for member in _members(step):
-            desc = self.description(member) if isinstance(member, dict) else ""
-            if desc:
-                return " ".join(desc.split())
-        fields = self.field_names(step)
-        if fields:
-            return "Fields: " + ", ".join(fields) + "."
-        for member in _members(step):
-            desc = member.get("description") if isinstance(member, dict) else None
-            desc = desc.strip() if isinstance(desc, str) else ""
-            if desc:
-                seen: dict[str, None] = {}
-                for sentence in re.split(r"(?<=\.)\s+", desc):
-                    if sentence.strip():
-                        seen.setdefault(sentence.strip(), None)
-                return " ".join(seen)
-        return ""
 
     def entries(self, step) -> list[tuple[str, str, dict, str, dict]]:
         """(field, value, interaction data, timestamp, step) of every field
@@ -812,8 +822,8 @@ class _Session:
 
     def field_names(self, step) -> list[str]:
         """The distinct fields entered in a step, in the order first entered,
-        named for the reader (business_names)."""
-        return self.business_names(self.entries(step))
+        named for the reader (business_names); a password is none."""
+        return self.business_names([e for e in self.entries(step) if e[1] != SECRET_VALUE])
 
     def typed_information(self, step) -> list[tuple[dict, dict]]:
         """(line, member) of every line of information the analyst typed on a
@@ -939,6 +949,16 @@ class _Session:
         return [a for a in self.attachments if a.get("step_id") == sid]
 
 
+# A date field whose only name is the format it asks for ("MM-DD-YYYY").
+_DATE_FORMAT = re.compile(r"^[dmy]{1,4}(?:[-/. ]+[dmy]{1,4}){2}$", re.IGNORECASE)
+
+
+def secret_label(name: str) -> str:
+    """A password field's name without the user it is for: a page that asks
+    "Enter the password for ana@example.com" would print the login."""
+    return "Password" if "@" in name else name
+
+
 def _entered(data) -> tuple[str, str] | None:
     """(field, value) when this interaction entered a value into a field.
     Lane LF-PIPE: a secret the recorder redacted reads SECRET_VALUE ("typed
@@ -971,7 +991,10 @@ def _entered(data) -> tuple[str, str] | None:
     for key in ("meaningful_name", "name", "automation_id"):
         name = data.get(key)
         if isinstance(name, str) and name.strip():
-            return name.strip(), value
+            name = name.strip()
+            if value == SECRET_VALUE:
+                return secret_label(name), value
+            return ("Date" if _DATE_FORMAT.match(name) else name), value
     return "(unnamed field)", value
 
 
@@ -1333,31 +1356,58 @@ def _write_steps(doc, s):
     else:
         # C16: one implicit run holds every step (the order is the time, then
         # `order` for the steps added without a time): nothing to say of it.
-        if not s.implicit:
-            doc.add_paragraph(f"The steps as done in {s.run_label(s.pattern_index)}, "
-                              "the reference transaction.")
-        _drafts_line(doc, steps)
+        reference = s.run_label(s.pattern_index)
+        others = s.levels[0].elsewhere()
+        if others and len(others) == len(steps):
+            doc.add_paragraph(f"{reference}, the reference transaction, has no steps. "
+                              f"The steps are shown as done in {_done_in(s, s.levels[0])}.")
+        elif others:
+            doc.add_paragraph(f"The steps of the process, in order. {reference} is the reference "
+                              f"transaction. {_only_elsewhere(others)}")
+        elif not s.implicit:
+            doc.add_paragraph(f"The steps as done in {reference}, the reference transaction.")
+        _drafts_line(doc, s.levels[0])
     if not steps:
         if not s.recorded:
             doc.add_paragraph("No steps have been added to this project yet.")
         else:
-            doc.add_paragraph("No steps have been recorded for this transaction yet."
-                              if s.pattern_index is not None
-                              else "No steps have been recorded for this project yet.")
+            doc.add_paragraph("No steps have been recorded for this project yet.")
         return
     for number, step in enumerate(steps, start=1):
         _write_step(doc, s, step, number, steps, s.levels[0])
 
 
-def _drafts_line(doc, steps) -> None:
+def _done_in(s, level) -> str:
+    """The transactions the printed steps of a map are taken from, by name."""
+    return _joined(s.run_label(t) for t in sorted({level.transaction_of(st) for st in level.steps}))
+
+
+def _only_elsewhere(numbers, level=None) -> str:
+    """The sentence that names the printed steps the reference transaction
+    did not do: "Step 2 is done only in another transaction.", "Steps 2, 4
+    and 5 are done only in other transactions."."""
+    labels = [_step_number(n, level) for n in numbers]
+    if len(labels) == 1:
+        return f"Step {labels[0]} is done only in another transaction."
+    return f"Steps {_joined(labels)} are done only in other transactions."
+
+
+def _drafts_line(doc, level) -> None:
     """How many of the printed steps the analyst has not confirmed yet, when
     any: in the reader's words (the SME reads it), not the app's. "2 of these
     3 steps", and when none is confirmed "these 3 steps" or "this step"
-    (never "1 of these 1 step", seen on a one-step recording)."""
+    (never "1 of these 1 step", seen on a one-step recording). Only the
+    reference transaction is confirmed (AD-28), so beside steps done only in
+    other transactions the line says whose steps it counts: "2 of the
+    reference transaction's 3 steps"."""
+    steps = [st for st in level.steps if level.transaction_of(st) == level.reference]
     drafts = sum(1 for st in steps if st.get("state") == "auto_suggested")
     if not drafts:
         return
-    if drafts < len(steps):
+    if len(steps) < len(level.steps):
+        whose = f"the reference transaction's {_plural(len(steps), 'step')}"
+        which = f"{drafts} of {whose}" if drafts < len(steps) else whose
+    elif drafts < len(steps):
         which = f"{drafts} of these {_plural(len(steps), 'step')}"
     else:
         which = "this step" if drafts == 1 else f"these {drafts} steps"
@@ -1405,7 +1455,8 @@ def _write_sub_processes(doc, s):
     step it is numbered by has. Its map sits on a page of its own (its
     picture from the map pictures' manifest, else its steps and the steps
     that followed them as a table, as 3.1 falls back to), then the steps of
-    the reference transaction's first visit, numbered "<number>.<i>" and
+    the reference transaction's first visit, with those done only in other
+    visits in their place (process_steps), numbered "<number>.<i>" and
     printed like 3.2's (_write_step), each pointing at a deeper chapter in
     turn."""
     for lv in s.levels[1:]:
@@ -1413,7 +1464,7 @@ def _write_sub_processes(doc, s):
         if k is None:
             continue
         parent = s.level_at.get(tuple(lv.path[:-1]))
-        numbered_by = next((st for st in (parent.first if parent else [])
+        numbered_by = next((st for st in (parent.steps if parent else [])
                             if node_of(st) == lv.path[-1]), None)
         name = _step_name(numbered_by) if numbered_by is not None else lv.path[-1]
         heading = f"3.{k} Sub-process {lv.number}: {name}"
@@ -1429,13 +1480,17 @@ def _write_sub_processes(doc, s):
             doc.add_paragraph("Each step and the steps that followed it in the transactions:"
                               if counted else "Each step and the step that followed it:")
             _table(doc, ("Step", "Followed by"), rows, widths=(2.4, 3.6))
-        steps = lv.first
+        steps = lv.steps
         if not steps:
-            doc.add_paragraph("No steps have been added to this sub-process yet."
-                              if not lv.traces
-                              else "The reference transaction has no steps in this sub-process.")
+            doc.add_paragraph("No steps have been added to this sub-process yet.")
             continue
-        _drafts_line(doc, steps)
+        others = lv.elsewhere()
+        if len(others) == len(steps):
+            doc.add_paragraph("The reference transaction did none of these steps. They are shown as "
+                              f"done in {_done_in(s, lv)}.")
+        elif others:
+            doc.add_paragraph(_only_elsewhere(others, lv))
+        _drafts_line(doc, lv)
         for number, step in enumerate(steps, start=1):
             _write_step(doc, s, step, number, steps, lv)
 
@@ -1907,8 +1962,8 @@ def _variation_lines(s, run_index) -> list[str]:
     analysis (annotations.excluded_ranges, cut to its span), then its
     differences from the reference transaction (_difference_items, the rule
     the Steps level follows; the viewer words the same items its own way,
-    _differences): each extra step with its system, in how many
-    transactions it happened and what was done; each step in another order;
+    _differences): each extra step with the number 3.2 describes it under
+    and in how many transactions it happened; each step in another order;
     each step not done here with how many transactions did it; a step that
     happens only under a condition the transaction did not meet (no
     difference); each step done more often than the reference transaction
@@ -1926,12 +1981,10 @@ def _variation_lines(s, run_index) -> list[str]:
         name = _step_name(step)
         if kind == "extra":
             where = f"after {_step_name(prev)}" if prev is not None else "first"
-            system = s.system_of(step)
-            shown = f"{name} ({system})" if system and system.lower() not in name.lower() else name
-            line = (f"{shown} is done {where}, in {s.key_runs.get(key) or 1} "
-                    f"of {m} transactions.")
-            done = s.what_was_done(step)
-            lines.append(f"{line} {done}" if done else line)
+            number = s.printed_number(step)
+            shown = f"{name} (step {number})" if number is not None else name
+            lines.append(f"{shown} is done {where}, in {s.key_runs.get(key) or 1} "
+                         f"of {m} transactions.")
         elif kind == "order":
             after = f"after {_step_name(prev)}" if prev is not None else "first"
             lines.append(f"Here {name} is done {after}.")
@@ -2000,7 +2053,7 @@ def exception_paragraphs(s) -> list[str]:
                     out.append(head + _sentence(when))
             path = tuple((level.path if level is not None else []) + [node_of(step)])
             if path in s.chapters and path in s.level_at:
-                walk(s.level_at[path].first, s.level_at[path])
+                walk(s.level_at[path].steps, s.level_at[path])
 
     walk(printed_steps(s), s.levels[0] if s.levels else None)
     return out
@@ -2139,11 +2192,12 @@ def information_section(s) -> dict:
     or None, "rows": [system, the information entered in it]}: one row per
     system the process uses, in the order the reference transaction first
     uses it, then the systems only the other transactions use (without a
-    reference transaction, the steps' own order), with the information the
-    reference transaction entered in it (business_names), else, for a
-    system only the other transactions entered information in, what the
-    first of them entered there ("none" when no transaction entered
-    anything there). Contract C26: the names of the lines of information the
+    reference transaction, the steps' own order), with the
+    information entered in it (business_names) in the steps the document
+    prints: the reference transaction's, and those done only in other
+    transactions; else, for a system where they entered none, what the
+    first other transaction that did entered there ("none" when no
+    transaction entered anything there). Contract C26: the names of the lines of information the
     analyst typed on those steps (and their sub-steps) are listed too, after
     the recorded fields, under their step's system (NO_SYSTEM, "Not in a
     system", for a step with none), each name once. No values and no
@@ -2171,7 +2225,9 @@ def information_section(s) -> dict:
         found: dict[str, tuple[list, list]] = {}
         for unit in of_units:
             for entry in s.entries(unit):
-                _field, _value, data, _ts, member = entry
+                _field, value, data, _ts, member = entry
+                if value == SECRET_VALUE:
+                    continue        # a password is no information of the process
                 system = s.entry_where(member, data)[0] or s.system_of(unit) or NO_SYSTEM
                 found.setdefault(system, ([], []))[0].append(entry)
             # C26: a typed line's system is its step's.
@@ -2180,7 +2236,7 @@ def information_section(s) -> dict:
                 found.setdefault(system, ([], []))[1].append(line["name"])
         return found
 
-    for system, (entries, typed) in found_by_system(reference).items():
+    for system, (entries, typed) in found_by_system(list(reference) + steps_elsewhere(s)).items():
         got = systems.setdefault(system, ([], []))
         got[0].extend(entries)
         got[1].extend(typed)
@@ -2211,12 +2267,12 @@ def _steps_by_system(s, out: dict) -> dict:
     3.2 prints that are done in it (main level only, "System | Steps"). The
     systems come in the order they first appear there, the steps with no
     system last, under NO_SYSTEM."""
-    steps = s.run_steps(s.pattern_index) if s.pattern_index is not None else s.steps
+    steps = printed_steps(s)
     if not steps:
         out["note"] = "No steps have been added to this project yet."
         return out
     typed: dict[str, list] = {}
-    for step in steps:
+    for step in steps + [st for st in steps_elsewhere(s) if not any(st is p for p in steps)]:
         typed.setdefault(s.system_of(step) or "", [])
         for line, member in s.typed_information_deep(step):
             typed.setdefault(s.ctx.where(member)[0] or s.system_of(step) or "", []).append(line["name"])
@@ -2262,9 +2318,47 @@ def _write_effort(doc, s):
 # ---- 7. Improvement and automation scope, 8. Notes ---------------------------------
 
 def printed_steps(s) -> list:
-    """The steps 3.2 prints, in its order: the reference transaction's, else
+    """The steps 3.2 prints, in its order: every step of the process once
+    (sub_process_maps.process_steps), the reference transaction's as it did
+    them and each step done only in another transaction in its place; else
     (no transaction with steps) every step in time order."""
-    return s.run_steps(s.pattern_index) if s.pattern_index is not None else list(s.steps)
+    return s.levels[0].steps
+
+
+def steps_elsewhere(s) -> list:
+    """The printed steps the reference transaction did not do: 3.2's, then
+    each sub-process chapter's."""
+    return [lv.steps[n - 1] for lv in s.levels if lv.number is not None or not lv.path
+            for n in lv.elsewhere()]
+
+
+def printed_roots(s) -> list[tuple[str, dict]]:
+    """("Step 3", step) of every printed step no other printed step holds:
+    3.2's, each followed by the sub-steps its chapter prints from another
+    transaction or another visit ("Step 3.2"), which the step 3.2 prints does
+    not hold itself. The Technical details list what each one holds."""
+    out: list[tuple[str, dict]] = []
+    held: set[int] = set()
+
+    def hold(step):
+        held.add(id(step))
+        for sub in step.get("sub_steps") or []:
+            if isinstance(sub, dict):
+                hold(sub)
+
+    def walk(level):
+        for n, step in enumerate(level.steps, start=1):
+            if id(step) not in held:
+                out.append((f"Step {_step_number(n, level)}", step))
+                hold(step)
+            path = tuple(level.path + [node_of(step)])
+            if path in s.chapters and path not in seen:
+                seen.add(path)
+                walk(s.level_at[path])
+
+    seen: set[tuple] = set()
+    walk(s.levels[0])
+    return out
 
 
 def _write_improvement(doc, s, tobe_map_image, notes_follow):

@@ -39,7 +39,7 @@ python normalize.py <session_folder> [--taxonomy <taxonomy.yaml>] [--mine]
 | `--pdd-map-images` | Contract C19: a manifest of the maps' pictures, `{"maps": [{"path": [<node>, ...], "png": "<file>"}]}` (a relative file is read from the manifest's folder). Path `[]` is the main map's picture and wins over `--pdd-map-image`; any other path is a sub-process's map, printed in its chapter. An entry whose file is missing is left out, and that map prints as a table; an unreadable manifest gives a warning and no pictures. The viewer renders one picture per numbered map. |
 | `--pdd-tobe-image` | A picture of the To-Be map, printed as section 7.1. The viewer passes the copy chosen as To-Be. |
 | `--library` | Contract C21: the app's activity library, `library/activities.json` (`resources/library/activities.json` in the packaged viewer). A project folder without its own `library.json` gets a copy of it with this analysis (staged with the other outputs, so only a run that succeeds leaves it); from then on the project's copy is used, with or without the flag, and never replaced, so a newer app library never changes an existing project. A file that is missing or fails a check prints one warning, is not copied, and the run uses no library (the drafting below is then unchanged). The viewer passes it on every run. It replaced `--names`, the remembered-names store of contract C4, which is removed: `--names` is now a usage error. |
-| `--tech-out` | Contract C20: write the Technical details workbook (`.xlsx`) to this path (`tech_details.py`, below): the reference transaction's recorded controls, the data fields per transaction, the re-keyed values and the applications. A requested export like the PDD: a failure exits 3 and changes nothing. The viewer passes it for Export, Technical details (.xlsx) and for a hand-off. |
+| `--tech-out` | Contract C20: write the Technical details workbook (`.xlsx`) to this path (`tech_details.py`, below): the recorded controls of the steps the PDD describes, the data fields per transaction, the re-keyed values and the applications. A requested export like the PDD: a failure exits 3 and changes nothing. The viewer passes it for Export, Technical details (.xlsx) and for a hand-off. |
 | `--pdd-attachments` | 2.0.1: the folder beside the PDD its attachments travel in, relative to the PDD. Each attachment's name, under its step and in the last section, becomes a link to `<dir>/<file>` (the path encoded), and the section says where the files are. The viewer passes `Attachments` when it exports the PDD of a project with attachments as a zip (`pdd-zip.js`), and `<project folder>/attachments` for a hand-off, whose zip holds the project folder beside the PDD. A value that leaves the PDD's folder (absolute, or `..`) is ignored; without it the names are plain text. |
 | `--handoff` | Contract C20: the hand-off version (an entry of `annotations.handoffs`) the PDD and the Technical details are made for: they read "Version N, handed off <date> by <name>". Without it (or for a version the project does not hold) they are a working copy: "Working copy after version N", or "Working copy, not handed off yet". A value below 1 is a usage error. The viewer passes it only for Export, Hand off... |
 
@@ -201,8 +201,13 @@ helpers in `pipeline_stages.py`, in this order:
    program or `(app)`, never a word of a title. A draft's name comes from a step the analyst named in this
    session with the same key (`step_suggest.session_names`: typed names
    before accepted ones, the pattern run's first), with `name_source:
-   "remembered"`, else from the rule's default name. So names travel with
-   the session folder. `draft_summary()` counts the fresh drafts for the P1
+   "remembered"`, else from the work done in it (`_work_name`: "Enter Status
+    and date" where the button only says Save, "Filter by Owner",
+   "Search by Customer ID"; the fields of every draft with the key), else
+   from the rule's default name, the screen and the button. So names travel
+   with the session folder. A draft that only signs the user in
+   (`_mark_sign_ins`) is left out by the merge: hidden
+   (`_leave_out_sign_ins`), and Unhide brings it back for good. `draft_summary()` counts the fresh drafts for the P1
    probe; `_merge_steps()` keeps every analyst-owned step (`confirmed`,
    `edited`, `manually_authored`, `hidden`), drops a fresh draft that
    overlaps one, names runs of the drafts left from the project's activity
@@ -273,11 +278,13 @@ helpers in `pipeline_stages.py`, in this order:
    measured from (`steps_signature`): the PDD's sections are the
    document's alone. `library_version` is the version of the activity
    library the run used (C21), `null` without one. `format` is
-   `pipeline_stages.ANALYSIS_FORMAT`, 5: the viewer analyzes a project again
+   `pipeline_stages.ANALYSIS_FORMAT`, 6: the viewer analyzes a project again
    as it opens when its `analysis.json` carries a lower one.
 8. **Step map, PDD and Technical details** (`_run_mining_exports`). With
    `--mine`, `bpmn_observed.py` writes `process_map_step.bpmn` from the
-   visible steps that belong to a run (below). With `--pdd-out`,
+   visible steps that belong to a run (below), and
+   `process_map_screen.bpmn`, the same map in one row for the Map level
+   (`mining._layout_full` `one_row`). With `--pdd-out`,
    `pdd_export.write_pdd` renders the PDD, and with `--tech-out`,
    `tech_details.write_tech_details` writes the workbook (only when a sheet
    after About holds a row: a project without a recording gets one once a
@@ -418,8 +425,11 @@ and the viewer: the main map from one trace per transaction; below it,
 consecutive visible steps with one map node are one visit, a visit of a
 sub-process node (a step that carries `sub_steps`) gives one trace, its
 visible sub-steps, and a sub-process's map is drawn from every visit of its
-node at its level; each map has a path of nodes and a number (the step
-number through the reference transaction, "2", "2.4", or none). Every map
+node at its level; each map has a path of nodes and a number (the
+step number, "2", "2.4", or none) and `steps`, the steps the PDD describes
+there in the order of the process (`process_steps`: the reference
+transaction's first trace, and each step done only in another trace once,
+right after the step before it there). Every map
 is a plane of the one file (`bpmn_observed._sub_process_planes`, written by
 `mining.export_bpmn`, one `_Plane` per map, recursively):
 
@@ -480,11 +490,17 @@ gaps. The sections, in the reader's order:
 3. **As-Is process.** 3.1 the As-Is map: the picture passed with
    `--pdd-map-image`, else the map from the runs as a table (each step and
    the steps that followed it, with the number of runs) and a line naming
-   `process_map_step.bpmn`. 3.2 the steps of the reference run: first the
-   systems the process runs through, then, while any printed step is a
-   draft, "The analyst has not yet confirmed N of these M steps." (or
-   "these M steps", "this step", when none is confirmed; a
-   chapter says it too), then one heading per step with its
+   `process_map_step.bpmn`. 3.2 every step of the main map once, in the
+   order of the process (`process_steps`): the steps of the reference run as
+   it did them, and each step done only in another run in the place it was
+   done there. First the systems the process runs through; then whose steps
+   they are ("The steps as done in Transaction 1, the reference
+   transaction.", or "The steps of the process, in order. Transaction 1 is
+   the reference transaction. Steps 2 and 4 are done only in other
+   transactions."); then, while a step of the reference run is a draft, "The analyst has not yet confirmed N of these M steps." (or
+   "these M steps", "this step", when none is confirmed; "N of the reference
+   transaction's M steps" beside steps done only in others, which nobody
+   confirms, AD-28; a chapter says it too), then one heading per step with its
    context line (the heading reads "Step N: <name>": lane FX1, so a step's
    number never reads as a section's), "Only when ..." when the step has a
    condition (C17), its
@@ -511,9 +527,9 @@ gaps. The sections, in the reader's order:
    Sub-process <number>: <name>", its map on a page of its own (its picture
    from `--pdd-map-images`, alternative text "As-Is process map,
    sub-process <number>", else the table 3.1 falls back to, counted over
-   the transactions that ran it), then the steps of the reference
-   transaction's first visit, headed "Step <number>.<i>: <name>" and printed like
-   3.2's, a link numbered as the chapter numbers it and an end reading
+   the transactions that ran it), then its steps by 3.2's rule (the
+   reference transaction's first visit, and those done only in other visits
+   in their place), headed "Step <number>.<i>: <name>" and printed like 3.2's, a link numbered as the chapter numbers it and an end reading
    "The sub-process ends here ...". A group of steps (C19) prints its name,
    its line, its condition, its description when written, its attachments,
    its flow and the pointer, but not the fields or the screenshots its
@@ -521,9 +537,9 @@ gaps. The sections, in the reader's order:
 4. **Variations, rules and exceptions** (sections 4 to 9 read the main
    level only). 4.1 how each other run differed
    from the reference run, in plain sentences under the transaction's name
-   (2.0.1, `_variation_lines`): an extra step with its system, where and in
-   how many transactions ("Check the stock is done after Save order, in 1
-   of 3 transactions."); a different order; a skipped step ("Send the
+   (2.0.1, `_variation_lines`): an extra step with the number 3.2 describes
+   it under, where and in how many transactions ("Check the stock (step 3)
+   is done after Save order, in 1 of 3 transactions."); a different order; a skipped step ("Send the
    confirmation is not done here (it is done in 2 of 3 transactions).");
    a step that happens only under a condition (C17) and was not done ("...
    is not done here: it is done only when <condition>."), which is no
@@ -546,7 +562,7 @@ gaps. The sections, in the reader's order:
    4.2 Business rules, 4.3 Exceptions (application errors included).
 5. **Systems and information used.** One table, a row per system the
    process uses (the reference transaction's first, else the steps'): the
-   information the reference transaction entered in it, named for the
+   information entered in it in the printed steps, named for the
    reader (a field's name; a workbook's cells as one entry, "cells A2 to F5
    of orders.xlsx"), else the first other transaction's entries in it, else
    "none"; no values (`information_section`). Contract C26: the names of
@@ -602,9 +618,10 @@ Its sheets:
 - **About**: the project, the version line (the PDD's), the reference
   transaction, one line on each sheet and on the recorder's words (identity
   source, confidence, coverage).
-- **Steps and controls**: one row per recorded interaction of the reference
-  transaction (the steps 3.2 prints, hidden ones and the interactions of a
-  hidden sub-step left out), in step order: the PDD's step number and name
+- **Steps and controls**: one row per recorded interaction of the steps
+  the PDD describes (`pdd_export.printed_roots`; hidden ones and the
+  interactions of a hidden sub-step left out), in its order, a sub-step done
+  only in another visit after the step that holds the others: the PDD's step number and name
   ("Step 3", and "Step 3.2" for a sub-step its chapter prints), the action
   (Click, Type, Select, Toggle, Focus) and its value (a password field reads
   "typed (hidden)"), the control type, automation id, name and
@@ -617,8 +634,8 @@ Its sheets:
 - **Information** (contract C26, `information_rows`): for each step 3.2
   prints, in its order, and each sub-step its chapter prints (a hidden one
   left out), first the fields recorded in it (once per field in the order
-  first entered, pdd_export's entry rule: the value typed as its example, a
-  password "typed (hidden)", the system and screen as where it goes), then
+  first entered, pdd_export's entry rule: the value typed as its example,
+  the system and screen as where it goes; a password is none), then
   the lines the analyst typed on it: Step ("Step 3: Enter the order"),
   Information, Example, Where it goes, From ("Recorded" or "Typed by the
   analyst").
@@ -680,6 +697,13 @@ Timeline names a system as its steps do.
 - `system_name(app, title, names)` names the system of one application and
   window title: the first matching rule (a site rule through `site_name`),
   else the readable name.
+- `page_systems` names the browser pages whose title does not name their
+  system by their address (the file's `sites`: "Quickbase" for
+  acme.quickbase.com), from the address bar's recorded values; its names
+  join `meta.app_names` under `"<application>|<window title>"`, and
+  `system_name` reads them first. With two windows of one browser open, a
+  page takes the address shown last, the most frequent one when it was seen
+  under several.
 
 The PDD and the step map name systems through `step_context.py`, which also
 derives a step's value-free screen from its window title and prefers a

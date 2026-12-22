@@ -439,6 +439,10 @@ def test_the_document_says_transaction_and_project_never_run_or_session():
     for sentence in (
             "Transactions recorded | 2", "Project folder | ",
             "The steps as done in Transaction 1: Order 1, the reference transaction.",
+            "The steps of the process, in order. Transaction 1: Order 1 is the reference transaction. "
+            "Step 2 is done only in another transaction.",
+            "Transaction 2: Order 2, the reference transaction, has no steps. The steps are shown as done in "
+            "Transaction 1: Order 1.",
             "in 2 of 2 transactions", "Transaction 1 at 0:01",
             "Each step and the steps that followed it in the transactions:",
             "The map file is process_map_step.bpmn in the project folder.",
@@ -447,7 +451,6 @@ def test_the_document_says_transaction_and_project_never_run_or_session():
             "Only one transaction was recorded.",
             "None of the recorded transactions has steps, so the transactions cannot be compared.",
             "No steps have been recorded for this project yet.",
-            "No steps have been recorded for this transaction yet.",
             "No steps have been added to this project yet.",
             "Transactions were not marked in this recording, so there is no map.",
             "None of the transactions has steps, so there is no map.",
@@ -610,9 +613,11 @@ def test_the_reference_run_is_the_detailed_process():
         return
     blocks, steps = _steps_section()
     assert steps[:2] == ["The process runs through Contoso CRM, Outlook and Excel.",
-                         "The steps as done in Transaction 1: Order 1, the reference transaction."]
+                         "The steps of the process, in order. Transaction 1: Order 1 is the reference transaction. "
+                         "Step 2 is done only in another transaction."]
     assert [t for k, t in blocks if k == "Heading 3"] == [
-        "Step 1: Look up the order", "Step 2: CRM - Orders: Save", "Step 3: Mail - Compose: Send"]
+        "Step 1: Look up the order", "Step 2: Sheet - Log: Save", "Step 3: CRM - Orders: Save",
+        "Step 4: Mail - Compose: Send"]
     assert not any("not yet confirmed" in t for t in steps)
 
 
@@ -622,10 +627,13 @@ def test_a_chosen_reference_run_and_its_draft_status_line():
     def choose_run_2(a):
         a["pattern_run"] = {"case_id": R2}
     blocks, steps = _steps_section(choose_run_2)
-    assert steps[1] == "The steps as done in Transaction 2: Order 2, the reference transaction."
-    assert steps[2] == "The analyst has not yet confirmed these 3 steps."
+    assert steps[1] == ("The steps of the process, in order. Transaction 2: Order 2 is the reference "
+                        "transaction. Step 4 is done only in another transaction.")
+    # Only the reference transaction is confirmed, so the line counts its steps.
+    assert steps[2] == "The analyst has not yet confirmed the reference transaction's 3 steps."
     assert [t for k, t in blocks if k == "Heading 3"] == [
-        "Step 1: Look up the order", "Step 2: Sheet - Log: Save", "Step 3: CRM - Orders: Save"]
+        "Step 1: Look up the order", "Step 2: Sheet - Log: Save", "Step 3: CRM - Orders: Save",
+        "Step 4: Mail - Compose: Send"]
     # The time is counted from the start of the recording, not of the run:
     # run 2's first step is 1:01 in, not 0:01.
     assert steps[steps.index("Step 1: Look up the order") + 1].endswith("Transaction 2 at 1:01")
@@ -637,7 +645,7 @@ def test_without_a_valid_choice_the_first_run_with_steps_is_the_reference():
     def unknown_run(a):
         a["pattern_run"] = {"case_id": "no-such-run"}
     blocks, steps = _steps_section(unknown_run)
-    assert steps[1] == "The steps as done in Transaction 1: Order 1, the reference transaction."
+    assert steps[1].startswith("The steps of the process, in order. Transaction 1: Order 1 is the reference")
 
     def run_1_all_hidden(a):
         del a["pattern_run"]
@@ -673,7 +681,7 @@ def test_without_runs_every_visible_step_is_listed_in_time_order():
         "to compare."]
     # Without transactions, every step's system and information count.
     assert _section(blocks, "5. Systems and information used")[1:] == [
-        "Contoso CRM | Order number", "Outlook | To, Subject, Password", "Excel | Status"]
+        "Contoso CRM | Order number", "Outlook | To, Subject", "Excel | Status"]
 
 
 def test_each_step_carries_its_system_runs_and_place_in_the_recording_never_a_time():
@@ -686,7 +694,7 @@ def test_each_step_carries_its_system_runs_and_place_in_the_recording_never_a_ti
     line = lambda heading: steps[steps.index(heading) + 1]  # noqa: E731
     assert line("Step 1: Look up the order") == (
         "Contoso CRM, Orders \u00b7 in 2 of 2 transactions \u00b7 Transaction 1 at 0:01")
-    assert line("Step 3: Mail - Compose: Send") == (
+    assert line("Step 4: Mail - Compose: Send") == (
         "Outlook, Order confirmation \u00b7 in 1 of 2 transactions \u00b7 Transaction 1 at 0:10")
     assert not any("on average" in t for t in steps)
 
@@ -717,8 +725,8 @@ def test_a_step_shows_its_description_field_names_and_waste_flag():
     steps = _section(_rendered(), "3.2 Process steps")
     i = steps.index("Step 1: Look up the order")
     assert steps[i + 2:i + 4] == ["Search the order by its number.", "Information: Order number."]
-    j = steps.index("Step 3: Mail - Compose: Send")
-    assert steps[j + 2:j + 4] == ["Information: To, Subject, Password.", "No longer needed."]
+    j = steps.index("Step 4: Mail - Compose: Send")
+    assert steps[j + 2:j + 4] == ["Information: To, Subject.", "No longer needed."]
     # The values live in the data table, not under the steps.
     assert not any("customer@example.com" in t for t in steps)
 
@@ -745,13 +753,13 @@ def test_a_step_description_shows_only_when_the_analyst_wrote_it():
     steps["a3"]["description"] = narration("a3") + " Ana: then I send it."  # edited
     body = _section(_blocks_of(manifest, annotations, stats, analysis, events),
                     "3.2 Process steps")
-    assert body[body.index("Step 2: CRM - Orders: Save") + 2] == "Step 3: Mail - Compose: Send"
+    assert body[body.index("Step 3: CRM - Orders: Save") + 2] == "Step 4: Mail - Compose: Send"
     assert "Clicked Save." not in body
-    assert body[body.index("Step 3: Mail - Compose: Send") + 2] == (
+    assert body[body.index("Step 4: Mail - Compose: Send") + 2] == (
         narration("a3") + " Ana: then I send it.")
     no_events = _section(_blocks_of(manifest, annotations, stats, analysis, None),
                          "3.2 Process steps")
-    assert no_events[no_events.index("Step 2: CRM - Orders: Save") + 2] == "Clicked Save."
+    assert no_events[no_events.index("Step 3: CRM - Orders: Save") + 2] == "Clicked Save."
 
 
 def test_hidden_steps_never_appear():
@@ -789,27 +797,28 @@ def test_a_step_prints_the_flow_set_on_it():
     if not _HAVE_DOCX:
         return
     _blocks_, steps = _steps_section(_with_flow)
-    one, two, three = (steps.index(h) for h in (
-        "Step 1: Look up the order", "Step 2: CRM - Orders: Save", "Step 3: Mail - Compose: Send"))
-    assert steps[one + 2:two] == [
+    one, extra, two, three = (steps.index(h) for h in (
+        "Step 1: Look up the order", "Step 2: Sheet - Log: Save", "Step 3: CRM - Orders: Save",
+        "Step 4: Mail - Compose: Send"))
+    assert steps[one + 2:extra] == [
         "Search the order by its number.", "Information: Order number.",
-        "Then skips to step 3, Mail - Compose: Send, when the order is a repeat."]
+        "Then skips to step 4, Mail - Compose: Send, when the order is a repeat."]
     assert steps[two + 2:three] == [
         "Only when the order is new.",
-        "Then goes on to step 3, Mail - Compose: Send, when the mail is ready.",
+        "Then goes on to step 4, Mail - Compose: Send, when the mail is ready.",
         "Then goes back to step 1, Look up the order."]
     assert steps[three + 2:] == [
-        "Information: To, Subject, Password.", "No longer needed.",
+        "Information: To, Subject.", "No longer needed.",
         "Then goes back to step 1, Look up the order, when the customer changes the order.",
         "The process ends here when the customer cancels.",
         "The process ends here."]
     assert not any("never printed" in t for t in steps)
 
 
-def test_a_decision_to_a_step_only_another_transaction_did_reads_its_name():
+def test_a_decision_to_a_step_only_another_transaction_did_reads_its_number():
     """2.0.1: a Decision may point at a step of the process the reference
-    transaction did not do (the other side of a choice); the document prints
-    no number for it, so the line names it."""
+    transaction did not do (the other side of a choice): 3.2 describes that
+    step in its place, so the line gives its number."""
     if not _HAVE_DOCX:
         return
 
@@ -817,7 +826,7 @@ def test_a_decision_to_a_step_only_another_transaction_did_reads_its_name():
         steps = {s["step_id"]: s for s in a["steps"]}
         steps["a1"]["links"] = [{"to": "b2", "when": "the order needs logging"}]
     _blocks_, steps = _steps_section(link)
-    assert "Then goes to Sheet - Log: Save, when the order needs logging." in steps
+    assert "Then goes on to step 2, Sheet - Log: Save, when the order needs logging." in steps
 
 
 def test_a_step_without_flow_prints_no_flow_line():
@@ -829,7 +838,7 @@ def test_a_step_without_flow_prints_no_flow_line():
 
 # ---- 4. Variations -------------------------------------------------------------------
 
-def test_the_differences_carry_the_system_the_runs_and_what_was_done():
+def test_the_differences_name_the_step_3_2_describes_and_its_runs():
     if not _HAVE_DOCX:
         return
     diffs = _section(_rendered(), "4.1 Differences between transactions")
@@ -837,13 +846,16 @@ def test_the_differences_carry_the_system_the_runs_and_what_was_done():
     # transaction's name: "here" is that transaction.
     assert diffs == [
         "Transaction 2: Order 2",
-        "Sheet - Log: Save (Excel) is done after Look up the order, in 1 of 2 "
-        "transactions. Fields: Status.",
+        "Sheet - Log: Save (step 2) is done after Look up the order, in 1 of 2 "
+        "transactions.",
         "Mail - Compose: Send is not done here (it is done in 1 of 2 transactions).",
     ]
 
 
-def test_an_extra_step_prints_the_analysts_description():
+def test_a_step_done_only_in_another_transaction_is_described_in_its_place():
+    """What the analyst wrote on it, and what was entered in it, print under
+    the step in 3.2, where the map has it; 4.1 points there and repeats
+    neither."""
     if not _HAVE_DOCX:
         return
     manifest, annotations, stats, analysis, events = _session()
@@ -852,10 +864,22 @@ def test_an_extra_step_prints_the_analysts_description():
             st["name"] = "Log the order"
             st["description"] = "Only for orders from new customers."
             st["state"] = "edited"
-    diffs = _section(_blocks_of(manifest, annotations, stats, analysis, events),
-                     "4.1 Differences between transactions")
-    assert diffs[1] == ("Log the order (Excel) is done after Look up the order, "
-                        "in 1 of 2 transactions. Only for orders from new customers.")
+            st["only_when"] = "the customer is new"
+            st["exceptions"] = [{"when": "The sheet is locked", "then": "Log it later"}]
+    blocks = _blocks_of(manifest, annotations, stats, analysis, events)
+    steps = _section(blocks, "3.2 Process steps")
+    at, after = steps.index("Step 2: Log the order"), steps.index("Step 3: CRM - Orders: Save")
+    assert steps[at + 1:after] == [
+        "Excel, Order log.xlsx \u00b7 in 1 of 2 transactions \u00b7 Transaction 2 at 1:05",
+        "Only when the customer is new.",
+        "Only for orders from new customers.",
+        "Information: Status.",
+        "Exception: The sheet is locked: Log it later."]
+    diffs = _section(blocks, "4.1 Differences between transactions")
+    assert diffs[1] == "Log the order (step 2) is done after Look up the order, in 1 of 2 transactions."
+    assert _section(blocks, "4.3 Exceptions")[-1] == (
+        "Step 2, Log the order: when the sheet is locked, log it later.")
+    assert "Excel | Status" in _section(blocks, "5. Systems and information used")
 
 
 def test_an_order_change_a_repeat_and_a_run_without_differences():
@@ -880,8 +904,8 @@ def test_an_order_change_a_repeat_and_a_run_without_differences():
     assert _section(blocks, "4.1 Differences between transactions") == [
         "Transaction 2: Order 2",
         "Here Look up the order is done after CRM - Orders: Save.",
-        "Sheet - Log: Save (Excel) is done after Look up the order, in 1 of 3 "
-        "transactions. Fields: Status.",
+        "Sheet - Log: Save (step 2) is done after Look up the order, in 1 of 3 "
+        "transactions.",
         "Mail - Compose: Send is not done here (it is done in 2 of 3 transactions).",
         "CRM - Orders: Save is done 2 times here.",
         "No differences from the reference transaction: Transaction 3: Order 3.",
@@ -948,8 +972,8 @@ def test_a_merged_reference_step_matches_the_same_drafts_in_another_run():
     blocks = _blocks_of(manifest, annotations, stats, analysis, events)
     assert _section(blocks, "4.1 Differences between transactions") == [
         "Transaction 2: Order 2",
-        "Sheet - Log: Save (Excel) is done after Look up and save the order, "
-        "in 1 of 2 transactions. Fields: Status.",
+        "Sheet - Log: Save (step 2) is done after Look up and save the order, "
+        "in 1 of 2 transactions.",
         "Mail - Compose: Send is not done here (it is done in 1 of 2 transactions).",
     ]
     steps_text = _section(blocks, "3.2 Process steps")
@@ -983,7 +1007,7 @@ def test_section_5_names_each_system_and_the_information_entered_in_it():
     assert _section(blocks, "5. Systems and information used") == [
         "System | Information entered",
         "Contoso CRM | Order number",
-        "Outlook | To, Subject, Password",
+        "Outlook | To, Subject",
         "Excel | Status",
     ]
     assert "customer@example.com" not in _all_text(blocks)
@@ -1002,7 +1026,8 @@ def test_a_workbooks_cells_are_one_entry_for_the_reader():
     annotations["steps"].append(_step("a5", R1, "Log the order", LOG, 20, [c[0] for c in cells],
                                       state="confirmed"))
     blocks = _blocks_of(manifest, annotations, stats, analysis, events)
-    assert "Excel | cells A2 to F5 of Order log.xlsx" in _section(blocks, "5. Systems and information used")
+    # Status is what transaction 2 entered, in the step only it did.
+    assert "Excel | cells A2 to F5 of Order log.xlsx, Status" in _section(blocks, "5. Systems and information used")
     assert "Information: cells A2 to F5 of Order log.xlsx." in _section(blocks, "3.2 Process steps")
 
 
@@ -1053,13 +1078,15 @@ def test_a_label_that_only_repeats_the_transactions_name_is_not_printed():
     stats["case_stats"][1]["label"] = "transaction 2"
     blocks = _blocks_of(manifest, annotations, stats, analysis, events)
     assert _section(blocks, "3.2 Process steps")[1] == (
-        "The steps as done in Transaction 1, the reference transaction.")
+        "The steps of the process, in order. Transaction 1 is the reference transaction. "
+        "Step 2 is done only in another transaction.")
     assert _section(blocks, "4.1 Differences between transactions")[0] == "Transaction 2"
     stats["case_stats"][0]["label"] = "Transaction 2"
     stats["case_stats"][1]["label"] = "Run 1"
     blocks = _blocks_of(manifest, annotations, stats, analysis, events)
     assert _section(blocks, "3.2 Process steps")[1] == (
-        "The steps as done in Transaction 1: Transaction 2, the reference transaction.")
+        "The steps of the process, in order. Transaction 1: Transaction 2 is the reference transaction. "
+        "Step 2 is done only in another transaction.")
     assert _section(blocks, "4.1 Differences between transactions")[0] == "Transaction 2: Run 1"
 
 
@@ -1162,7 +1189,7 @@ def test_a_steps_screenshots_carry_its_number_and_name_as_their_alternative_text
         annotations["steps"][3]["evidence"]["screenshot_refs"] = ["screenshots/s2.png"]
         doc = _render(tmp, manifest, annotations, stats, analysis, events)
         assert _descr(doc) == ["Screenshot of step 1: Look up the order",
-                               "Screenshot of step 3: Mail - Compose: Send"]
+                               "Screenshot of step 4: Mail - Compose: Send"]
 
 
 def test_without_a_map_picture_the_map_from_the_runs_is_a_table():
@@ -1265,7 +1292,8 @@ def test_legacy_keys_neither_group_nor_drop_steps():
     text = _all_text(blocks)
     assert "Legacy work item" not in text and "Legacy phase" not in text
     assert [t for k, t in blocks if k == "Heading 3"] == [
-        "Step 1: Look up the order", "Step 2: CRM - Orders: Save", "Step 3: Mail - Compose: Send"]
+        "Step 1: Look up the order", "Step 2: Sheet - Log: Save", "Step 3: CRM - Orders: Save",
+        "Step 4: Mail - Compose: Send"]
 
 
 def test_write_pdd_works_without_analysis_or_events():
@@ -1382,8 +1410,8 @@ def test_a_step_without_a_time_says_no_time():
     blocks = _blocks_of(manifest, annotations, stats, analysis, events)
     steps = _section(blocks, "3.2 Process steps")
     # After the timed steps of its run.
-    assert [t for k, t in blocks if k == "Heading 3"][-1] == "Step 4: Phone the customer"
-    assert steps[steps.index("Step 4: Phone the customer") + 1] == (
+    assert [t for k, t in blocks if k == "Heading 3"][-1] == "Step 5: Phone the customer"
+    assert steps[steps.index("Step 5: Phone the customer") + 1] == (
         "Phone \u00b7 in 1 of 2 transactions")
     # Its system is listed, with nothing entered in it; no time anywhere.
     assert "Phone | none" in _section(blocks, "5. Systems and information used")
@@ -1551,8 +1579,8 @@ def _sub_session(open_run_1=True):
     return manifest, annotations, stats, analysis, events
 
 
-_CHAPTERS = ["3.3 Sub-process 2: CRM - Orders: Save", "3.4 Sub-process 2.2: Check stock",
-             "3.5 Sub-process 3: Tell the customer"]
+_CHAPTERS = ["3.3 Sub-process 3: CRM - Orders: Save", "3.4 Sub-process 3.2: Check stock",
+             "3.5 Sub-process 4: Tell the customer"]
 _CHAPTERS_AT = OUTLINE.index("3.2 Process steps") + 1
 
 
@@ -1562,10 +1590,11 @@ def test_each_numbered_sub_process_has_a_chapter_after_the_steps_depth_first():
     blocks = _blocks_of(*_sub_session())
     assert _numbered(blocks) == OUTLINE[:_CHAPTERS_AT] + _CHAPTERS + OUTLINE[_CHAPTERS_AT:]
     assert [t for k, t in blocks if k == "Heading 3"] == [
-        "Step 1: Look up the order", "Step 2: CRM - Orders: Save", "Step 3: Tell the customer",
-        "Step 2.1: Enter the order number", "Step 2.2: Check stock", "Step 2.3: Click Save",
-        "Step 2.2.1: Open the stock list", "Step 2.2.2: Read the stock",
-        "Step 3.1: Mail - Compose: Send"]
+        "Step 1: Look up the order", "Step 2: Sheet - Log: Save", "Step 3: CRM - Orders: Save",
+        "Step 4: Tell the customer",
+        "Step 3.1: Enter the order number", "Step 3.2: Check stock", "Step 3.3: Click Save",
+        "Step 3.2.1: Open the stock list", "Step 3.2.2: Read the stock",
+        "Step 4.1: Mail - Compose: Send"]
 
 
 def test_no_step_number_reads_as_a_section_number():
@@ -1586,7 +1615,7 @@ def test_no_step_number_reads_as_a_section_number():
     steps = [t for k, t in blocks if k == "Heading 3"]
     assert steps and all(t.startswith("Step ") for t in steps), steps
     assert not any(t.split(" ", 1)[0].rstrip(".") in sections for t in steps)
-    assert "Step 3.1: Mail - Compose: Send" in steps       # the step 3.1 beside section 3.1
+    assert "Step 4.1: Mail - Compose: Send" in steps       # the step 3.1 beside section 3.1
     pointers = [t for _k, t in blocks if t.startswith("Sub-process: see")]
     assert pointers and all(re.fullmatch(r"Sub-process: see section 3\.\d+\.", t) for t in pointers)
     flows = [t for _k, t in blocks if t.startswith("Then ")]
@@ -1598,14 +1627,14 @@ def test_a_step_that_is_a_sub_process_points_at_its_chapter():
         return
     blocks = _blocks_of(*_sub_session())
     steps = _section(blocks, "3.2 Process steps")
-    two, three = steps.index("Step 2: CRM - Orders: Save"), steps.index("Step 3: Tell the customer")
+    two, three = steps.index("Step 3: CRM - Orders: Save"), steps.index("Step 4: Tell the customer")
     assert steps[three - 1] == "Sub-process: see section 3.3."
     assert steps[-1] == "Sub-process: see section 3.5."
     assert sum(t.startswith("Sub-process:") for t in steps) == 2
     # The rest of step 2's block is as before: its context line.
     assert steps[two + 1].startswith("Contoso CRM, Orders")
     chapter = _section(blocks, _CHAPTERS[0])
-    check, save = chapter.index("Step 2.2: Check stock"), chapter.index("Step 2.3: Click Save")
+    check, save = chapter.index("Step 3.2: Check stock"), chapter.index("Step 3.3: Click Save")
     assert chapter[check + 1:save] == [
         "in 1 of 2 transactions · Transaction 1 at 0:04",
         "Sub-process: see section 3.4."]
@@ -1630,11 +1659,11 @@ def test_a_chapter_prints_its_map_then_the_reference_transactions_first_visit():
         "Check stock | Click Save (1 of 2 transactions)",
         "Click Save | End (2 of 2 transactions)",
         "The analyst has not yet confirmed 2 of these 3 steps."]
-    one = chapter.index("Step 2.1: Enter the order number")
+    one = chapter.index("Step 3.1: Enter the order number")
     assert chapter[one + 1:one + 3] == [
         "Contoso CRM, Orders · in 2 of 2 transactions · Transaction 1 at 0:04",
         "Information: Order number."]
-    save = chapter.index("Step 2.3: Click Save")
+    save = chapter.index("Step 3.3: Click Save")
     assert chapter[save + 1].startswith("Contoso CRM, Orders · ")
     assert chapter[save + 2:] == ["The sub-process ends here when the order is on hold."]
     deeper = _section(blocks, _CHAPTERS[1])
@@ -1644,7 +1673,7 @@ def test_a_chapter_prints_its_map_then_the_reference_transactions_first_visit():
                           "Open the stock list | Read the stock (1 of 1 transaction)",
                           "Read the stock | End (1 of 1 transaction)"]
     # A step added by hand without a time prints no time and no place.
-    first = deeper.index("Step 2.2.1: Open the stock list")
+    first = deeper.index("Step 3.2.1: Open the stock list")
     assert deeper[first + 1] == "in 1 of 1 transaction"
 
 
@@ -1658,9 +1687,9 @@ def test_a_link_inside_a_chapter_is_numbered_as_the_chapter_numbers_it():
     a2["sub_steps"][0]["links"] = [{"to": "s3", "when": "nothing to check"}]
     chapter = _section(_blocks_of(manifest, annotations, stats, analysis, events),
                        _CHAPTERS[0])
-    check = chapter.index("Step 2.2: Check stock")
-    assert chapter[check - 1] == "Then skips to step 2.3, Click Save, when nothing to check."
-    assert chapter[-2:] == ["Then goes back to step 2.1, Enter the order number, "
+    check = chapter.index("Step 3.2: Check stock")
+    assert chapter[check - 1] == "Then skips to step 3.3, Click Save, when nothing to check."
+    assert chapter[-2:] == ["Then goes back to step 3.1, Enter the order number, "
                             "when the number is wrong.", "The sub-process ends here."]
 
 
@@ -1682,7 +1711,7 @@ def test_a_group_prints_its_name_line_description_flow_and_pointer_not_its_membe
         blocks = _blocks(doc)
         pictures = len(doc.inline_shapes)
     steps = _section(blocks, "3.2 Process steps")
-    at = steps.index("Step 3: Tell the customer")
+    at = steps.index("Step 4: Tell the customer")
     assert steps[at + 1:] == [
         "Outlook, Order confirmation · in 1 of 2 transactions · Transaction 1 at 0:10",
         "Only when the customer asked for a mail.",
@@ -1691,31 +1720,37 @@ def test_a_group_prints_its_name_line_description_flow_and_pointer_not_its_membe
         "Sub-process: see section 3.5."]
     # Its member prints in its chapter, the screenshot with it: one picture.
     chapter = _section(blocks, _CHAPTERS[2])
-    send = chapter.index("Step 3.1: Mail - Compose: Send")
+    send = chapter.index("Step 4.1: Mail - Compose: Send")
     assert chapter[send + 1:] == [
         "Outlook, Order confirmation · in 1 of 1 transaction · Transaction 1 at 0:10",
-        "Information: To, Subject, Password.", "No longer needed."]
+        "Information: To, Subject.", "No longer needed."]
     assert pictures == 1
 
 
-def test_a_sub_process_the_reference_did_not_open_points_at_a_chapter_without_its_steps():
+def test_a_sub_process_the_reference_did_not_open_prints_the_steps_of_the_one_that_did():
     """Run 2 opened Save, run 1 (the reference) did not: the node is a
     sub-process, numbered by run 1's step, so that step points at the
-    chapter, which draws run 2's steps and says the reference has none."""
+    chapter, which prints run 2's steps and says whose they are."""
     if not _HAVE_DOCX:
         return
     blocks = _blocks_of(*_sub_session(open_run_1=False))
     steps = _section(blocks, "3.2 Process steps")
-    assert steps[steps.index("Step 3: Tell the customer") - 1] == "Sub-process: see section 3.3."
-    assert _section(blocks, "3.3 Sub-process 2: CRM - Orders: Save") == [
+    assert steps[steps.index("Step 4: Tell the customer") - 1] == "Sub-process: see section 3.3."
+    assert _section(blocks, "3.3 Sub-process 3: CRM - Orders: Save") == [
         "Each step and the steps that followed it in the transactions:",
         "Step | Followed by",
         "Start | Enter the order number (1 of 1 transaction)",
         "Enter the order number | Click Save (1 of 1 transaction)",
         "Click Save | End (1 of 1 transaction)",
-        "The reference transaction has no steps in this sub-process."]
+        "The reference transaction did none of these steps. They are shown as done in "
+        "Transaction 2: Order 2.",
+        "Step 3.1: Enter the order number",
+        "Contoso CRM, Orders \u00b7 in 1 of 1 transaction \u00b7 Transaction 2 at 1:09",
+        "Information: Order number.",
+        "Step 3.2: Click Save",
+        "Contoso CRM, Orders \u00b7 in 1 of 1 transaction \u00b7 Transaction 2 at 1:10"]
     assert _numbered(blocks)[_CHAPTERS_AT:_CHAPTERS_AT + 2] == [
-        "3.3 Sub-process 2: CRM - Orders: Save", "3.4 Sub-process 3: Tell the customer"]
+        "3.3 Sub-process 3: CRM - Orders: Save", "3.4 Sub-process 4: Tell the customer"]
 
 
 def test_what_the_analyst_adds_by_step_id_prints_at_every_level():
@@ -1744,7 +1779,7 @@ def test_what_the_analyst_adds_by_step_id_prints_at_every_level():
         shas = _pictures(doc)
     assert shas == [hashlib.sha1(two).hexdigest()]
     deeper = _section(blocks, _CHAPTERS[1])
-    first = deeper.index("Step 2.2.1: Open the stock list")
+    first = deeper.index("Step 3.2.1: Open the stock list")
     assert deeper[first + 2] == "Attachments: Stock sheet."
     assert _section(blocks, "8. Attachments")[-1] == "Stock sheet | stock.xlsx"
 
@@ -1757,7 +1792,7 @@ def test_an_empty_sub_process_says_it_has_no_steps():
         if s["step_id"] == "a2":
             s["sub_steps"] = []
     blocks = _blocks_of(manifest, annotations, stats, analysis, events)
-    assert _section(blocks, "3.3 Sub-process 2: CRM - Orders: Save") == [
+    assert _section(blocks, "3.3 Sub-process 3: CRM - Orders: Save") == [
         "No steps have been added to this sub-process yet, so there is no map."]
 
 
@@ -1803,7 +1838,7 @@ def test_the_map_pictures_manifest_gives_each_map_its_picture():
         shas = _pictures(doc)
         alt = _descr(doc)
         orientation = [s.orientation for s in doc.sections]
-    assert alt == ["As-Is process map", "As-Is process map, sub-process 2"]
+    assert alt == ["As-Is process map", "As-Is process map, sub-process 3"]
     assert shas == [hashlib.sha1(main).hexdigest(), hashlib.sha1(save).hexdigest()]
     assert orientation.count(WD_ORIENT.LANDSCAPE) == 2
     assert _numbered(blocks) == OUTLINE[:_CHAPTERS_AT] + _CHAPTERS + OUTLINE[_CHAPTERS_AT:]
@@ -1886,11 +1921,11 @@ def test_a_steps_context_line_says_who_does_it():
     line = lambda name: steps[steps.index(name) + 1]
     assert line("Step 1: Look up the order") == (
         "Contoso CRM, Orders · done by Sales assistant · in 2 of 2 transactions · Transaction 1 at 0:01")
-    assert line("Step 2: CRM - Orders: Save").startswith("Contoso CRM, Orders · done by Finance clerk · in 2 of 2")
+    assert line("Step 3: CRM - Orders: Save").startswith("Contoso CRM, Orders · done by Finance clerk · in 2 of 2")
     manifest["config"]["worker"].pop("role")
     steps = _section(_blocks_of(manifest, annotations, stats, analysis, events), "3.2 Process steps")
     assert "done by" not in steps[steps.index("Step 1: Look up the order") + 1]
-    assert "done by Finance clerk" in steps[steps.index("Step 2: CRM - Orders: Save") + 1]
+    assert "done by Finance clerk" in steps[steps.index("Step 3: CRM - Orders: Save") + 1]
 
 
 def test_section_7_lists_no_step_by_a_choice():
@@ -1929,9 +1964,9 @@ def test_the_waste_mark_reads_the_tick_or_a_stored_not_needed():
     three_two = _section(_blocks_of(manifest, annotations, stats, analysis, events), "3.2 Process steps")
     after = lambda name: three_two[three_two.index(name):]
     assert "No longer needed." in after("Step 1: Look up the order")[:5]
-    assert "No longer needed." in after("Step 3: Mail - Compose: Send")[:5]
-    assert "No longer needed." not in three_two[three_two.index("Step 2: CRM - Orders: Save"):
-                                                three_two.index("Step 3: Mail - Compose: Send")]
+    assert "No longer needed." in after("Step 4: Mail - Compose: Send")[:5]
+    assert "No longer needed." not in three_two[three_two.index("Step 3: CRM - Orders: Save"):
+                                                three_two.index("Step 4: Mail - Compose: Send")]
     steps[0]["flags"] = {"waste": False}                         # unticked
     steps[3]["flags"] = {"waste": False}
     three_two = _section(_blocks_of(manifest, annotations, stats, analysis, events), "3.2 Process steps")

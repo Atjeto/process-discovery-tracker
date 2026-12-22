@@ -135,8 +135,8 @@ const step = (id, name, extra) => Object.assign({ step_id: id, name, process_lab
 
 test("C19: the PDD's pictures are of the sub-processes' maps with a number (a chapter each), in the maps' order; the main map keeps its own", () => {
   // Transaction 1 (the reference) runs A, then B with sub-steps (b1 with its
-  // own), then C; transaction 2 runs D with sub-steps, which the reference
-  // does not: D's map has no number, so no chapter and no picture.
+  // own), then C; transaction 2 runs D with sub-steps right after A, which
+  // the reference does not: D is step 2 of the process, with its chapter.
   const txs = [
     [step("1", "A", { order: 1 }),
       step("2", "B", { order: 2, sub_steps: [step("2.1", "b1", { order: 1, sub_steps: [step("2.1.1", "x", { order: 1 })] }), step("2.2", "b2", { order: 2 })] }),
@@ -144,9 +144,10 @@ test("C19: the PDD's pictures are of the sub-processes' maps with a number (a ch
     [step("4", "A", { order: 1 }), step("5", "D", { order: 2, sub_steps: [step("5.1", "d1", { order: 1 })] })],
   ];
   const tree = SPM.mapTree(txs, { reference: 0 });
-  assert.deepEqual(tree.map((m) => [m.path, m.number]), [[[], null], [["B"], "2"], [["B", "b1"], "2.1"], [["D"], null]],
+  assert.deepEqual(tree.map((m) => [m.path, m.number]), [[[], null], [["D"], "2"], [["B"], "3"], [["B", "b1"], "3.1"]],
     "precondition: the project's maps");
-  assert.deepEqual(P.pddMaps(tree), [{ path: ["B"], number: "2" }, { path: ["B", "b1"], number: "2.1" }]);
+  assert.deepEqual(P.pddMaps(tree), [{ path: ["D"], number: "2" }, { path: ["B"], number: "3" }, { path: ["B", "b1"], number: "3.1" }]);
+  assert.deepEqual(P.pddMaps([{ path: ["E"], number: null }]), [], "a map without a number has no chapter");
   assert.deepEqual(P.pddMaps([]), []);
   assert.deepEqual(P.pddMaps(null), []);
 });
@@ -170,5 +171,5 @@ test("an exported map image is named after its map: the main map by its name, a 
   assert.equal(P.imageName("Order to cash As-Is map", null), "Order to cash As-Is map.svg");
   assert.equal(P.imageName("Order to cash map", { path: ["B", "b1"], number: "2.1" }), "Order to cash map of sub-process 2.1.svg");
   assert.equal(P.imageName("Order to cash As-Is map", { path: ["D"], number: null }), "Order to cash As-Is map of a sub-process.svg",
-    "a map the reference transaction does not reach has no number");
+    "a map without a number");
 });

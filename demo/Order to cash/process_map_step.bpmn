@@ -119,6 +119,9 @@ Order Desk, Customer lookup. In 4 of 4 transactions, 1s on average.</bpmn:docume
       <bpmn:textAnnotation id="Sub1_TextAnnotation_system">
         <bpmn:text>System: Order Desk</bpmn:text>
       </bpmn:textAnnotation>
+      <bpmn:textAnnotation id="Sub1_TextAnnotation_doneby">
+        <bpmn:text>Done by: Sales assistant</bpmn:text>
+      </bpmn:textAnnotation>
     </bpmn:subProcess>
     <bpmn:task id="node_3_Add_the_order_to_the_tracking_sh" name="Add the order to the tracking sheet">
       <bpmn:documentation>Type the new order as a row of the order tracking sheet (order, customer, item, quantity, unit price) and save the sheet. The weekly sales report reads it; every value is already in Order Desk.
@@ -241,6 +244,9 @@ Notepad. In 1 of 4 transactions, 3s on average.</bpmn:documentation>
       <bpmn:documentation>Flagged as waste: this step should not be needed.</bpmn:documentation>
       <bpmn:text>Waste</bpmn:text>
     </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="TextAnnotation_doneby">
+      <bpmn:text>Done by: Sales assistant</bpmn:text>
+    </bpmn:textAnnotation>
     <bpmn:association id="Association_system_1" associationDirection="None" sourceRef="node_1_Find_the_customer" targetRef="TextAnnotation_system_1" />
     <bpmn:association id="Association_system_2" associationDirection="None" sourceRef="node_2_Enter_the_order" targetRef="TextAnnotation_system_2" />
     <bpmn:association id="Association_system_3" associationDirection="None" sourceRef="node_3_Add_the_order_to_the_tracking_sh" targetRef="TextAnnotation_system_3" />
@@ -338,6 +344,9 @@ Notepad. In 1 of 4 transactions, 3s on average.</bpmn:documentation>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_TextAnnotation_waste_1" bpmnElement="TextAnnotation_waste_1">
         <dc:Bounds x="249" y="578" width="56" height="29" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_TextAnnotation_doneby" bpmnElement="TextAnnotation_doneby">
+        <dc:Bounds x="949" y="768" width="164" height="29" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Edge_flow_0" bpmnElement="flow_0">
         <di:waypoint x="255" y="135" />
@@ -561,6 +570,9 @@ Notepad. In 1 of 4 transactions, 3s on average.</bpmn:documentation>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Sub1_Shape_TextAnnotation_system" bpmnElement="Sub1_TextAnnotation_system">
         <dc:Bounds x="712" y="497" width="137" height="29" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub1_Shape_TextAnnotation_doneby" bpmnElement="Sub1_TextAnnotation_doneby">
+        <dc:Bounds x="517" y="497" width="164" height="29" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Sub1_Edge_flow_0" bpmnElement="Sub1_flow_0">
         <di:waypoint x="96" y="90" />

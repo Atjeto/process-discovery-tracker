@@ -92,7 +92,7 @@ function pddExportOutcome(result, file) {
    PDD's rows are the document's alone, the Overview no longer shows them
    (`pdd_data`, `pdd_time` and `steps_signature` are cut). An older
    analysis is analyzed again as the project opens. */
-const ANALYSIS_FORMAT = 5;
+const ANALYSIS_FORMAT = 6;
 
 /* Whether a recording needs an analysis as it opens (AD-22): "missing" when
    it has none (no stats.json or no analysis.json), "stale" when its analysis

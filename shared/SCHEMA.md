@@ -33,6 +33,7 @@ sessions/<engagement_id>/<YYYYMMDD-HHMMSS>/
   stats.json              # pipeline outputs: see "Post-normalization artifacts"
   analysis.json
   process_map_step.bpmn   # with --mine
+  process_map_screen.bpmn # with --mine: the same map in one row, for the screen
   library.json            # the project's activity library, copied once by its first analysis (C21)
   normalize.log
   transcript/             # a copy of an imported meeting transcript (C8), if any
@@ -1032,9 +1033,11 @@ analysis, the PDD's sections 4 to 9) sees the main level only.
   map, consecutive visible steps with one map node are one visit, a visit
   of a sub-process node gives one trace (the visible sub-steps of its
   steps), and a sub-process's map is drawn from every visit of its node at
-  its level, by the C17 edge rule. A map's number ("2", "2.4") is the step
-  number through the reference transaction's first trace at each level; a
-  map without one gets no PDD chapter. The map node is the main rule at
+  its level, by the C17 edge rule. The steps the PDD describes at a level are
+  the reference transaction's first trace and each step done only in another
+  trace, once, in the place it was done there (`process_steps`,
+  `processSteps`). A map's number ("2", "2.4") is its step's number among
+  them at each level; a map without one gets no PDD chapter. The map node is the main rule at
   every level.
 
 **Whether a step is no longer needed, and who does it (contract C25, as
@@ -1161,6 +1164,22 @@ drafted step carries:
   session folder: the same session analyzed on another machine drafts the
   same names. (The remembered-names store and `--names` came after the
   session's names until contract C21 removed them.)
+- **The default name** (since format 6, `step_suggest._work_name`): when the
+  commit's button only says Save, Apply, Search or the like (whole labels,
+  `_ENTER_LABELS`, `_FILTER_LABELS`, `_SEARCH_LABELS`) and fields were filled
+  in before it, the draft is named by them: "Enter Status and date",
+  "Filter by Owner" (*Apply* in a browser), "Search by Customer ID"; three
+  fields at most, then "and more". The fields are those of every draft with
+  the key, so one key has one name in every transaction. Two keys whose names
+  would be the same say their screen ("... on Work list"), else keep the
+  button's name. Any other draft is `"<screen>: <commit label>"`, or
+  `"<screen>"` when it did not end on a commit. No value is ever in a name.
+- **`sign_in`**: `true` on a draft that signs the user in
+  (`step_suggest._mark_sign_ins`: a redacted password and few other fields,
+  ended by a sign-in's button, one any form has, or none; with the user name's
+  page before it and "Stay signed in?" after it, on the same screen). The analysis writes such a draft `hidden`, with
+  `_prev_state: "auto_suggested"`, so Unhide brings it back; one brought back
+  stays visible, as does every sign-in of a transaction with no other step.
 - **`end_reason`**: `"commit"`, `"screen_change"` or `"run_end"`, the three
   ways the rule ends a step.
 
@@ -1718,7 +1737,9 @@ read.
   failed a check).
 - **`format`**: the layout's number (`pipeline_stages.ANALYSIS_FORMAT`: 4
   since lane FX1's cut and `coverage_caveat`, 5 since 2.0.1 cut `pdd_data`,
-  `pdd_time` and `steps_signature`); the viewer analyzes a project again as
+  `pdd_time` and `steps_signature`, 6 since the drafts are named from their
+  fields, a sign-in is left out, a browser page is named by its address and
+  `process_map_screen.bpmn` is written); the viewer analyzes a project again as
   it opens when the number is missing or lower (`normalize-result.js`
   `analysisNeed`).
 
@@ -1772,6 +1793,7 @@ process ends and by the next run as it starts.
 | `analysis.json` | `{ meta, case_quality, coverage_caveat, library_version, stage_errors, format }` |
 | `annotations.json` | The merged steps (drafts plus the analyst's steps), `process_exclusions`, `version`, `session_id`, `last_modified`; every other key as it was |
 | `process_map_step.bpmn` | With `--mine`: the step map, a BPMN 2.0 file of the transactions' visible steps laid out to print ("The step map" below), one plane per sub-process (C19). "Edit as the As-Is map" copies it; the PDD prints it, and Export saves it as an image or a BPMN file, when no As-Is copy is chosen. |
+| `process_map_screen.bpmn` | With `--mine`: the same map, element for element, laid out in one row. The Map level draws it while its process has the signature of `process_map_step.bpmn`'s, else that file. Nothing else reads it. |
 | `library.json` | Once, by the first analysis given `--library` in a folder without one: the project's copy of the app's activity library (C21, above), never replaced. |
 | `normalize.log` | Rolling log of warnings and info (see [TROUBLESHOOTING.md](../docs/TROUBLESHOOTING.md)) |
 
@@ -1797,6 +1819,10 @@ activity-level `process_map.bpmn` and the per-case maps in `process_maps/`
 demo sessions included, may still hold them; nothing reads them.
 
 ### The step map (`process_map_step.bpmn`)
+
+A step done again right away in a transaction is one task with BPMN's loop
+marker (`standardLoopCharacteristics`), its documentation saying in how many
+transactions ("Done again right away in 1 of 3 transactions.").
 
 Valid BPMN 2.0 with diagram interchange, left to right, wrapped into rows
 when one row would print its labels below 8.5 pt on a landscape page, every
@@ -2094,7 +2120,7 @@ field") instead of the signature's default.
 | `draft_summary` | The drafting rule's own structure-only numbers (the P1 probe instrument), counted on the fresh drafts before the merge with the analyst's steps: `{ runs, steps_per_run, out_of_run_steps, end_reason: {commit, screen_change, run_end}, name_source: {remembered, draft}, commit_identity: {automation_id, name, class_name, "?"} }`. `steps_per_run` follows run start order. On a session with no runs, `runs` is 0 and every draft counts in `out_of_run_steps`. The [P1 draft-probe runbook](../docs/To-Do/P1-DRAFT-PROBE-RUNBOOK.md) reads it. |
 | `app_vocabularies`, `app_vocabulary_matches`, `app_vocabulary_hits_by_id` | Vocabularies loaded, interactions matched, hits per vocabulary. |
 | `vocab_coverage` | Per app `{ total_interactions, enriched, coverage_pct }`: how much of each app's interactions a vocabulary could name. The viewer does not show it. |
-| `app_names` | `{ executable as recorded: readable name }` for every application in the recording (`normalization/app_names.py`): the `shared/system-names.json` rule for that application alone (a rule without a title: "SAP", "Excel", "Google Chrome"), else a vocabulary's name, else a window-title segment naming the executable as a word, else the capitalized executable name; never an invented product name. The viewer and the capture detail (`analysis.json` `coverage_caveat`) read application names through it. The PDD and the step map name the business system through `app_names.system_name`, which also applies the title rules (a Chrome window on Salesforce is "Salesforce"; C14) and, after them, the site rule (`site: true`, 2.0.1, `app_names.site_name` and the viewer's `siteName`): a browser window on a site no rule names is named by the site its title ends with, its title split at a spaced hyphen, a pipe, an en or em dash or "::", a last segment naming the browser dropped (the rule's `drop` list, zero-width spaces ignored) and an ending "and N more pages" cut ("Order Desk"); nothing when fewer than two segments are left or when the shared value rules would change the segment, and the next rule applies. The step's screen then leaves the site out. An application recorded by the name Windows gives the program (the capture app's window in front: "Google Chrome", "Microsoft Excel") is the application `program_names` lists for it ("chrome", "excel", 2.0.1), so the title and site rules apply to it too. |
+| `app_names` | `{ executable as recorded: readable name }` for every application in the recording (`normalization/app_names.py`): the `shared/system-names.json` rule for that application alone (a rule without a title: "SAP", "Excel", "Google Chrome"), else a vocabulary's name, else a window-title segment naming the executable as a word, else the capitalized executable name; never an invented product name. The viewer and the capture detail (`analysis.json` `coverage_caveat`) read application names through it. The PDD and the step map name the business system through `app_names.system_name`, which also applies the title rules (a Chrome window on Salesforce is "Salesforce"; C14) and, after them, the site rule (`site: true`, 2.0.1, `app_names.site_name` and the viewer's `siteName`): a browser window on a site no rule names is named by the site its title ends with, its title split at a spaced hyphen, a pipe, an en or em dash or "::", a last segment naming the browser dropped (the rule's `drop` list, zero-width spaces ignored) and an ending "and N more pages" cut ("Order Desk"); nothing when fewer than two segments are left or when the shared value rules would change the segment, and the next rule applies. The step's screen then leaves the site out. An application recorded by the name Windows gives the program (the capture app's window in front: "Google Chrome", "Microsoft Excel") is the application `program_names` lists for it ("chrome", "excel", 2.0.1), so the title and site rules apply to it too. Since format 6 the map also holds `"<application>|<window title>": system` for each browser page its title does not name and its address does (`app_names.page_systems`): the address the address bar showed last before the page, looked up in `system-names.json` `sites` ("Quickbase" for acme.quickbase.com), else, when the title names no site either, the address itself. `system_name` and the viewer's `systemName` read such a key first. |
 | `annotations_present`, `session_folder`, `worker_id` | Bookkeeping. |
 
 `canonical_process_id`, `canonical_version`, `drift_count`, `phase_count`,

@@ -26,7 +26,7 @@ from _dt import parse_ts_or_none as _parse_ts_or_none
 # crashing. The boundary (load_events) already coerces timestamp to a string;
 # this guards the remaining "string but not ISO" case. Mirrors the same choice
 # in case_assignment._parse_ts.
-from app_names import display_name
+from app_names import display_name, is_browser
 from library import collapse
 from recognition import is_browser_chrome
 
@@ -325,7 +325,8 @@ def _draft_step(stretch: list[dict[str, Any]], end_reason: str, *,
     screens are value-free across the transactions, and its screenshots
     come from _attach_screenshots). Its parts are kept in `_parts` until
     then: (app, screen, commit, commit label, whether its name identified
-    the commit)."""
+    the commit), with the fields filled in in it (`_fields`) and whether a
+    password was typed (`_secret`)."""
     first, last = stretch[0]["data"], stretch[-1]["data"]
     app = _draft_app(first) or "(app)"
     screen = _draft_screen(first)
@@ -358,6 +359,8 @@ def _draft_step(stretch: list[dict[str, Any]], end_reason: str, *,
         "name_source": "draft",
         "end_reason": end_reason,
         "_parts": (app, screen, commit, label, rung == "name"),
+        "_fields": list(dict.fromkeys(f for f in (_field_label(ev["data"]) for ev in stretch) if f)),
+        "_secret": any(ev["data"].get("value_redacted") is True for ev in stretch),
     }
 
 
@@ -466,23 +469,152 @@ def value_free_commits(drafts: list[dict[str, Any]],
     return out
 
 
+# ---- a draft's name from the work done in it ------------------------------------
+#
+# "Save" and "Apply" say which button was pressed, not what was done. When
+# the button says no more than that and fields were filled in before it, the
+# draft is named by the fields: "Enter Status and date", "Filter by
+# Owner". A button that already names the work ("Save order", "Send") keeps it.
+# Whole labels only, never a word inside one.
+_ENTER_LABELS = frozenset({
+    "save", "save and close", "save & close", "save and new", "save & new", "save changes",
+    "save record", "submit", "ok", "update", "done", "next", "continue", "confirm", "finish", "apply"})
+_FILTER_LABELS = frozenset({"filter", "apply filter", "apply filters"})
+_SEARCH_LABELS = frozenset({"search", "find", "look up", "lookup"})
+_FIELDS_NAMED = 3         # the most fields a name lists
+_FIELD_LABEL_MAX = 40     # a longer label is a sentence of help, not a field's name
+
+# A date field whose only name is the format it asks for ("MM-DD-YYYY").
+_DATE_FORMAT = re.compile(r"^[dmy]{1,4}(?:[-/. ]+[dmy]{1,4}){2}$", re.IGNORECASE)
+_CELL = re.compile(r"^[A-Z]{1,3}\d+$")
+
+
+def _field_label(data: dict[str, Any]) -> str:
+    """The name of the field this interaction filled in, for a draft's name;
+    "" when it filled in none that names itself: a password, a spreadsheet
+    cell, a choice named by its own option, a label that is a value or a
+    sentence. A field known only by its date format is "date"."""
+    kind = data.get("kind")
+    if data.get("value_redacted") is True or data.get("control_type") in ("TabItem", "Tab", "DataItem"):
+        return ""
+    if kind in ("value_changed", "text_changed"):
+        value = data.get("value")
+    elif kind == "selection_changed":
+        value = data.get("selected_value")
+    else:
+        return ""
+    value = value.strip() if isinstance(value, str) else ""
+    _f, label = _first_text(data, ("meaningful_name", "name"))
+    if not label or not value or value.lower() in _NOISE_VALUES or value == label:
+        return ""
+    if _DATE_FORMAT.match(label):
+        return "date"
+    label = re.sub(r"\s+field$", "", label.rstrip(" :*"), flags=re.IGNORECASE)
+    if _CELL.match(label) or len(label) > _FIELD_LABEL_MAX or _value_free(label) != label:
+        return ""
+    return label
+
+
+def _work_name(label: str, fields: list[str], browser: bool) -> str:
+    """The name of a draft that ended on the button `label` after `fields`
+    were filled in; "" when the button's own words say more. "Apply" on a web page applies a filter; in a desktop dialog it
+    takes over what was entered."""
+    if not fields:
+        return ""
+    said = " ".join(label.split()).strip(" .\u2026").lower()
+    if said in _FILTER_LABELS or (said == "apply" and browser):
+        verb = "Filter by"
+    elif said in _SEARCH_LABELS:
+        verb = "Search by"
+    elif said in _ENTER_LABELS:
+        verb = "Enter"
+    else:
+        return ""
+    if len(fields) > _FIELDS_NAMED:
+        return f"{verb} {', '.join(fields[:_FIELDS_NAMED - 1])} and more"
+    return f"{verb} {' and '.join(x for x in (', '.join(fields[:-1]), fields[-1]) if x)}"
+
+
+# The buttons a sign-in ends on: the ones that say so, and the ones any form
+# has (a sign-in can also end on none: the Enter key).
+_SIGN_IN_LABELS = frozenset({"sign in", "signin", "log in", "login", "log on", "logon", "sign on",
+                             "anmelden", "prijava", "prijavi se"})
+_ON_LABELS = frozenset({"next", "continue", "submit", "ok", "verify"})
+SIGN_IN_NAME = "Sign in"
+
+
+def _mark_sign_ins(drafts: list[dict[str, Any]]) -> None:
+    """Mark (`sign_in`: true) the drafts that sign the user in to a system:
+    one with a password the recorder redacted that ends on a sign-in's
+    button with at most three other fields, or on a button any form has, or
+    on none, with at most two. With it goes the page before it on the same
+    screen that asked for the user name alone, and the one after it that
+    asked "Stay signed in?". A password typed in other work ("Approve", a
+    new user's form) marks nothing. Signing in is no step of the process:
+    _merge_steps leaves a marked draft out, hidden, and the analyst can
+    bring it back."""
+    def button(d: dict[str, Any]) -> str:
+        return d["_parts"][3].strip().lower()
+
+    def signs_in(d: dict[str, Any]) -> bool:
+        if not d["_secret"]:
+            return False
+        if button(d) in _SIGN_IN_LABELS:
+            return len(d["_fields"]) <= 3
+        return (d["_parts"][2] == VISIT or button(d) in _ON_LABELS) and len(d["_fields"]) <= 2
+
+    def beside(n: int, k: int) -> dict[str, Any] | None:
+        d = drafts[k] if 0 <= k < len(drafts) else None
+        return d if (d is not None and d.get("case_id") == drafts[n].get("case_id")
+                     and d["_parts"][:2] == drafts[n]["_parts"][:2]) else None
+
+    for n in [n for n, d in enumerate(drafts) if signs_in(d)]:
+        drafts[n]["sign_in"] = True
+        before, after = beside(n, n - 1), beside(n, n + 1)
+        if before is not None and button(before) in _ON_LABELS and len(before["_fields"]) == 1:
+            before["sign_in"] = True
+        if after is not None and button(after) in ("yes", "no") and not after["_fields"]:
+            after["sign_in"] = True
+
+
 def _name_drafts(drafts: list[dict[str, Any]], remembered: dict[str, str]) -> None:
     """Give each draft its screen, name and draft_key (C1): the screen made
     value-free across the transactions (value_free_screens), and a commit
     that opens one record or another named by what the records share
     (value_free_commits); the name the analyst gave to its key in this
-    session (C4), else "<screen>: <commit label>", or "<screen>" for a step
-    that did not end on a commit."""
+    session (C4), else the work done in it (_work_name, from the fields of
+    every draft with its key, so one key has one name in every transaction),
+    else "<screen>: <commit label>", or "<screen>" for a step that did not
+    end on a commit. Two keys whose work reads the same say their screen
+    ("Filter by Owner on Work list"), and when that does not part them
+    either, keep the button's name."""
     screens = value_free_screens(drafts)
     commits = value_free_commits(drafts, screens)
+    _mark_sign_ins(drafts)
+    keyed: dict[str, dict[str, Any]] = {}
     for n, d in enumerate(drafts):
         app, screen, commit, label, _by_name = d.pop("_parts")
         screen = screens.get((app, screen), screen)
         commit, label = commits.get(n, (commit, label))
         draft_key = f"{app}|{screen}|{commit}"
-        remembered_name = remembered.get(draft_key)
-        d["name"] = remembered_name or (f"{screen}: {label}" if commit != VISIT else screen)
+        k = keyed.setdefault(draft_key, {"fields": {}, "screen": screen, "app": app, "secret": False,
+                                         "label": label if commit != VISIT else "",
+                                         "plain": f"{screen}: {label}" if commit != VISIT else screen})
+        k["fields"].update(dict.fromkeys(d.pop("_fields")))
+        k["secret"] = d.pop("_secret") and d.get("sign_in") is True or k["secret"]
         d["draft_key"] = draft_key
+    work = {key: SIGN_IN_NAME if k["secret"]
+            else _work_name(k["label"], list(k["fields"]), is_browser(k["app"])) if k["label"] else ""
+            for key, k in keyed.items() if key not in remembered}
+    names = {key: name or keyed[key]["plain"] for key, name in work.items()}
+    for spell in (lambda k, name: f"{name} on {k['screen']}", lambda k, name: k["plain"]):
+        used = Counter(list(names.values()) + list(remembered.values()))
+        for key, name in list(names.items()):
+            if work[key] and used[name] > 1:
+                names[key] = spell(keyed[key], work[key])
+    for d in drafts:
+        remembered_name = remembered.get(d["draft_key"])
+        d["name"] = remembered_name or names[d["draft_key"]]
         d["name_source"] = "remembered" if remembered_name else "draft"
 
 
@@ -1209,6 +1341,26 @@ def _repoint_links(preserved: list, drafts: list, existing: list) -> int:
     return moved
 
 
+def _leave_out_sign_ins(drafts: list, preserved: list, existing: list) -> int:
+    """Hide the drafts that sign in (_mark_sign_ins), as the analyst's Hide
+    step does, so Unhide brings one back; returns how many. One the analyst
+    brought back stays (a visible step marked `sign_in` over the same
+    actions), and so does every sign-in of a transaction that has no other
+    step."""
+    back = [_evidence_ids(s) for s in existing or []
+            if s.get("sign_in") is True and s.get("state") != "hidden"]
+    others = {s.get("case_id") for s in preserved + drafts
+              if s.get("state") != "hidden" and s.get("sign_in") is not True}
+    hidden = 0
+    for d in drafts:
+        if (d.get("sign_in") is not True or d.get("case_id") not in others
+                or any(_evidence_ids(d) & ids for ids in back)):
+            continue
+        d["_prev_state"], d["state"] = d["state"], "hidden"
+        hidden += 1
+    return hidden
+
+
 def _merge_steps(existing: list, fresh: list,
                  interactions_by_id: dict | None = None,
                  library: Any = None) -> list:
@@ -1256,7 +1408,10 @@ def _merge_steps(existing: list, fresh: list,
     before the drafts inherit their identities, so the named draft keeps its
     step_id from one analysis to the next; a kept step's link to a draft the
     run took in then points at the named draft (_repoint_links). An empty
-    library changes nothing."""
+    library changes nothing.
+
+    Last, a draft that only signs the user in is left out: hidden
+    (_leave_out_sign_ins)."""
     from step_flow import declares_flow   # step_flow reads step_context, which imports this module
     from step_context import declares_exceptions, declares_information, declares_place, declares_scope
     by_state = {st: [] for st in PRESERVED_STATES}
@@ -1282,6 +1437,9 @@ def _merge_steps(existing: list, fresh: list,
     if moved:
         print(f"[normalize] library: {moved} link(s) now point at the draft "
               f"their target became part of")
+    left_out = _leave_out_sign_ins(kept, preserved, existing or [])
+    if left_out:
+        print(f"[normalize] left out {left_out} sign-in(s): hidden steps")
     result = preserved + kept
     # Stamp a value-free process_label for the step-level maps (recomputed
     # every analyze, so it tracks analyst renames).

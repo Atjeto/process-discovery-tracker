@@ -54,6 +54,7 @@ test("C19: mapTree matches every case of the shared sub-process maps golden (pat
     got.forEach((m, i) => {
       const w = want[i];
       assert.equal(m.number, w.number, c.name + " " + JSON.stringify(w.path) + ": number");
+      assert.deepEqual(m.steps.map((e) => e.step.name), w.steps, c.name + " " + JSON.stringify(w.path) + ": the steps in the order of the process");
       assert.deepEqual(m.traces.map((tr) => tr.map((s) => s.name)), w.traces, c.name + " " + JSON.stringify(w.path) + ": traces");
       const edges = w.edges.slice().sort((a, b) => (a.from + ">" + a.to).localeCompare(b.from + ">" + b.to));
       assert.deepEqual(goldenEdges(m.traces), edges, c.name + " " + JSON.stringify(w.path) + ": edges");
@@ -86,7 +87,7 @@ test("mapTree names the transaction each trace came from", () => {
 });
 
 test("mapTree: no transaction is one main map with no traces; a reference out of range is the first transaction", () => {
-  assert.deepEqual(SPM.mapTree([]), [{ path: [], number: null, traces: [], transactions: [] }]);
+  assert.deepEqual(SPM.mapTree([]), [{ path: [], number: null, traces: [], transactions: [], steps: [] }]);
   const txs = transactionsOf({ transactions: [[{ name: "A", sub_steps: [{ name: "a1" }] }]] });
   assert.deepEqual(SPM.mapTree(txs, { reference: 7 }).map((m) => [m.path, m.number]), [[[], null], [["A"], "1"]]);
 });
@@ -204,11 +205,11 @@ test("mainMapName: the main map goes by the process name the document gives (its
   assert.equal(SPM.mainMapName(null), "Main process");
 });
 
-test("numberOf: the hierarchical number of a map through the reference transaction", () => {
+test("numberOf: the hierarchical number of a map through the steps the PDD describes", () => {
   const txs = sample();
   assert.equal(SPM.numberOf(txs, ["B"], 0), "2");
   assert.equal(SPM.numberOf(txs, ["B", "b3"], 0), "2.2", "b3 is the second visible step of B's first visit");
-  assert.equal(SPM.numberOf(txs, ["B"], 2), "1");
+  assert.equal(SPM.numberOf(txs, ["B"], 2), "2", "A, which only the others did, comes before it");
   assert.equal(SPM.numberOf(txs, [], 0), null);
   assert.equal(SPM.numberOf(txs, ["Q"], 0), null);
 });

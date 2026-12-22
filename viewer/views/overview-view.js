@@ -54,6 +54,7 @@ const AC = require("../analyst-content.js");
 const RO = require("../read-only.js");
 const Handoff = require("../handoff.js");
 const Readiness = require("../readiness.js");
+const SPM = require("../sub-process-maps.js");
 const SystemNames = require("../system-names.js");
 const StepFacts = require("../step-facts.js");
 const SmeGives = require("../sme-gives.js");
@@ -247,8 +248,9 @@ function _stepWritten(s) {
    hand-off (it can always be made again).
      runs:     at least one run is marked (a recording).
      steps:    the project has a visible step (no recording).
-     written:  every visible main-level step of the reference run has a name
-               of its own and a description (no recording).
+     written:  every main-level step the PDD prints (the reference run's and
+               those done only in another) has a name of its own and a
+               description (no recording).
      pattern:  the reference run is confirmed (pattern_run.confirmed_at) and
                no level below its main one holds a draft (C19), or it has a
                step and holds no draft at any level: nothing to confirm
@@ -265,7 +267,7 @@ function _stepWritten(s) {
    review next: the first not opened yet that differs from the reference
    run, else the first not opened yet (lane FX1); `nextDiffers` whether it
    differs, `differing` how many of the other runs differ from the reference
-   run. `unwritten` the reference run's visible steps without a name of their
+   run. `unwritten` the main-level steps the PDD prints without a name of their
    own or a description, `handedOff` the latest hand-off entry or null. */
 function pathState(sess) {
   const anno = (sess && sess.annotations) || {};
@@ -287,13 +289,14 @@ function pathState(sess) {
   const nextOther = unopened.find((r) => differs.has(r.caseId)) || unopened[0] || null;
   const differing = differs.size;
   const doc = documentStatus(anno.document);
-  const refSteps = pattern.run ? pattern.run.visible : [];
-  const unwritten = refSteps.filter((s) => !_stepWritten(s));
+  const printed = pattern.run
+    ? SPM.processSteps(runs.map((r, t) => ({ t, steps: r.visible })), runs.indexOf(pattern.run)).map((e) => e.step) : [];
+  const unwritten = printed.filter((s) => !_stepWritten(s));
   const handedOff = Handoff.latest(anno);
   const all = {
     runs: runs.length > 0,
     steps: (Array.isArray(anno.steps) ? anno.steps : []).some((s) => s && typeof s === "object" && s.state !== "hidden"),
-    written: refSteps.length > 0 && !unwritten.length,
+    written: printed.length > 0 && !unwritten.length,
     // Nothing to confirm is nothing owed: a reference run with a step and no
     // draft at any level reads done without a Confirm click.
     pattern: !!pattern.run && (RunsModel.patternConfirmed(pattern.record, pattern.run) ||
@@ -313,7 +316,7 @@ function pathState(sess) {
   const implicit = !!AC.implicitRunId(sess && sess.stats);
   return { recording, stages, done, next, ready: next === "handoff", runs, pattern: pattern.run, nextOther,
     nextDiffers: !!(nextOther && differs.has(nextOther.caseId)), differing, doc, asIsStale: !all.asis, implicit,
-    unwritten, refStepCount: refSteps.length, handedOff, video: _hasVideo(sess) };
+    unwritten, refStepCount: printed.length, handedOff, video: _hasVideo(sess) };
 }
 
 /* Whether the project has a video to mark its steps on. */

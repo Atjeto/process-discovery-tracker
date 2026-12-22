@@ -43,7 +43,7 @@ from step_suggest import (
     draft_summary, session_names,
 )
 import app_vocab
-from app_names import build_app_names
+from app_names import build_app_names, page_systems
 import stats_compute as stats
 from session_io import (write_annotations, compute_screenshot_hashes, has_recording, Staging,
                         plain_path)
@@ -132,7 +132,8 @@ def _run_case_assignment(
                          "vocabs_hit": {}, "coverage": {}}
     # DA gap 3: the readable name of every recorded executable, for the
     # PDD, the capture detail and the step map (stats.json meta.app_names).
-    vocab_summary["app_names"] = build_app_names(with_cases, vocabs)
+    # And the system of the browser pages only their address names.
+    vocab_summary["app_names"] = {**build_app_names(with_cases, vocabs), **page_systems(with_cases)}
     return with_cases, cases, vocab_summary
 
 
@@ -258,7 +259,9 @@ def _visible_steps(existing_anno: dict) -> list[dict[str, Any]]:
 # key, `coverage_caveat` (lane FX1). 5: the rows of the PDD's sections 5 and
 # 6 are the document's alone (the Overview no longer shows them, the owner,
 # 2026-09-26): `pdd_data`, `pdd_time` and `steps_signature` are cut.
-ANALYSIS_FORMAT = 5
+# 6: drafts are named from their fields, a sign-in is left out, a browser
+# page is named by its address, and the map is also laid out for the screen.
+ANALYSIS_FORMAT = 6
 
 
 def _run_stats(
@@ -510,10 +513,13 @@ def _run_mining_exports(
                              for r in rows if r.get("case_id")} if has_recording(manifest) else {}
                 final = session_folder / "process_map_step.bpmn"
                 out = staging.path(final.name) if staging is not None else final
+                # The same map in one row, for the Map on the screen.
+                screen = session_folder / "process_map_screen.bpmn"
+                screen = staging.path(screen.name) if staging is not None else screen
                 if bpmn_observed.write_observed_bpmn(
                         existing_anno, str(out),
                         context=context, implicit_runs=implicit, run_order=run_order,
-                        run_spans=run_spans):
+                        run_spans=run_spans, screen_path=str(screen)):
                     map_written = True
                     print(f"[normalize] {'staged' if staging is not None else 'wrote'} {final}")
         except Exception as e:

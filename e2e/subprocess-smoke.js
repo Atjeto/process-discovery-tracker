@@ -667,7 +667,8 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
       JSON.stringify({ err, first: first && { asis: first.asis, title: first.title, root: first.root }, plane: plane && { asis: plane.asis, title: plane.title, path: plane.path, root: plane.root, why: plane.why } }));
     const okPicker = !err && main && main.picker && main.name === "Main process" &&
       JSON.stringify(main.items.map((i) => [i.num, i.name, i.depth, i.current])) ===
-        JSON.stringify([["", "Main process", "0", true], ["3", SAVE, "1", false], ["4", GROUP, "1", false], ["5", EXCEL, "1", false]]) &&
+        // The Excel step is 6: transaction 2 has a Notepad step of its own before it (5).
+        JSON.stringify([["", "Main process", "0", true], ["3", SAVE, "1", false], ["4", GROUP, "1", false], ["6", EXCEL, "1", false]]) &&
       JSON.stringify(main.marked) === JSON.stringify([SAVE, GROUP, EXCEL].sort());
     record("the Map's picker lists every map after Open as a sub-process: Main process, then each sub-process indented with its number; the live map marks the sub-processes' boxes",
       okPicker, JSON.stringify({ err, main: main && { name: main.name, items: main.items, marked: main.marked } }));
@@ -775,7 +776,7 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
       descr = [...xml.matchAll(/descr="([^"]+)"/g)].map((m) => m[1]);
     } catch (e) { err = errText(e); }
     const ok = !err && descr && ["As-Is process map", "As-Is process map, sub-process 3", "As-Is process map, sub-process 4",
-      "As-Is process map, sub-process 5"].every((d) => descr.includes(d));
+      "As-Is process map, sub-process 6"].every((d) => descr.includes(d));
     record("the exported PDD carries the main map's picture and one per sub-process chapter (alt text \"As-Is process map, sub-process <n>\")",
       ok, JSON.stringify({ err, descr }));
   }

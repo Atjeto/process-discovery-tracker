@@ -141,11 +141,15 @@ test("the recorded rows are read from the step's actions: a field once, its firs
   const rows = I.recordedRows(datas, (d) => (d.process_name ? "SAP, Create sales order" : "SAP"));
   assert.deepEqual(rows, [
     { name: "Customer number", example: "10482", goes_to: "SAP, Create sales order" },
-    { name: "Password", example: "typed (hidden)", goes_to: "SAP" },
     { name: "Country", example: "Croatia", goes_to: "SAP" },
     { name: "txtQty", example: "3", goes_to: "SAP" },
     { name: "(unnamed field)", example: "7", goes_to: "SAP" },
   ]);
   assert.deepEqual(I.recordedRows(null), []);
+  // A password never lists; its field's name never says whose it is.
+  assert.deepEqual(I.entered({ kind: "value_changed", name: "Enter the password for ana@example.com", value_redacted: true }),
+    { field: "Password", value: "typed (hidden)" });
+  assert.deepEqual(I.recordedRows([{ kind: "value_changed", name: "MM-DD-YYYY", value: "12-31-2026" }]),
+    [{ name: "Date", example: "12-31-2026", goes_to: "" }], "a date field known only by its format");
   assert.deepEqual(I.recordedRows([{ kind: "value_changed", name: "A", value: "1" }]), [{ name: "A", example: "1", goes_to: "" }]);
 });

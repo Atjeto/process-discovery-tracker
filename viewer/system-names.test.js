@@ -134,3 +134,12 @@ test("lane LF-PIPE: a step whose click lost its program in the recording takes t
   const bare = { evidence: { interaction_event_ids: ["c"] }, grain_keys: { app: "(app)", screen: "(screen)" } };
   assert.deepEqual(SN.whereOfStep(bare, inter, {}), { system: "", screen: "Customer lookup, Order Desk" });
 });
+
+test("a browser page its address named (stats.json meta.app_names, app_names.page_systems) reads that system", () => {
+  const title = "Work list" + SEP + "Google Chrome";
+  const names = { "chrome.exe": "Google Chrome", ["chrome|" + title]: "Quickbase" };
+  assert.equal(SN.systemName("chrome.exe", title, names), "Quickbase");
+  assert.equal(SN.systemName("Google Chrome", title, names), "Quickbase");
+  assert.equal(SN.systemName("chrome.exe", "Inbox" + SEP + "Google Chrome", names), "Google Chrome");
+  assert.equal(SN.displayName("chrome.exe", names), "Google Chrome");
+});

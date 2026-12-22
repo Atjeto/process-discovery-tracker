@@ -161,7 +161,11 @@ the folder.
   invocation, or a vocab `completion: true`), inclusive; at the first
   interaction on another screen; or at the run's end. Each draft carries
   `draft_key` (`"<app>|<screen>|<commit>"`), `name_source` and `end_reason`;
-  merged steps keep `draft_keys`.
+  merged steps keep `draft_keys`. Its name says the work where the button
+  does not (`_work_name`, analysis format 6): "Enter Status and date"
+  for a bare Save, "Filter by Owner", "Search by Customer ID", one name per
+  key; else "<screen>: <button>". A draft that only signs in is left out
+  (`sign_in`, hidden; *Unhide* brings it back for good).
 - **Step states:** `auto_suggested` (a draft), `confirmed`, `edited`,
   `manually_authored`, `hidden`. All but drafts survive re-analysis; drafts
   are hidden, not deleted, so an analysis cannot bring them back.
@@ -303,7 +307,9 @@ the folder.
   `program_names` makes the name Windows gives a program, which the capture
   app records for the window in front ("Google Chrome"), the application a
   rule knows ("chrome"), so the Timeline names systems as the steps do. A
-  `step.system` set by the analyst wins.
+  `step.system` set by the analyst wins. A browser page whose title names no
+  system takes the one its address names (`page_systems`, the file's `sites`:
+  "Quickbase"), carried in `meta.app_names` as `"<app>|<title>"`.
 - **The video travels with the folder.** Attach video copies it into
   `video/` and stores its path relative to the folder; a missing absolute
   path falls back to a file of that name in the folder (`video-path.js`).
@@ -408,7 +414,10 @@ the folder.
   the PDD prints: the As-Is copy chosen for the PDD, else
   `process_map_step.bpmn` (written by `--mine`), drawn by bpmn-js and linked
   (`asis-view.js`): a task opens the step panel, a file its attachment, a
-  note its text; one header line says which. When that file is older than
+  note its text; one header line says which. The step map
+  shows there in one row, its names readable (`process_map_screen.bpmn`, the
+  same elements); the page's rows stay for the PDD, the exports and a copy.
+  When that file is older than
   `annotations.json` the Map analyzes first, once per change, keeping its
   picture meanwhile. *Show how the transactions ran* is the second view: the
   live map from the runs' visible steps, each box naming its system, with
@@ -527,7 +536,11 @@ the folder.
   C25, prints "Flagged as waste." under it). A step's context line reads "SAP, Order entry · done by Sales
   assistant · in 3 of 4 transactions · Transaction 1 at 0:19", and while steps are drafts
   the PDD says so ("The analyst has not yet confirmed N of these M
-  steps."). Tool-neutral, built around the confirmed reference run. The document
+  steps."). Tool-neutral. Its 3.2 describes every step of the map once, in the order of
+  the process (`sub_process_maps.process_steps`, `sub-process-maps.js`
+  `processSteps`): the confirmed reference run's steps, and each step done
+  only in another run in the place it was done; each sub-process's chapter
+  by the same rule, and the numbers follow it. The document
   fields (C6) fill their places and survive re-export; Document control's
   Request is the document's optional `request` (2.0.1), else the capture's.
   A step's `description` (C7) is its text.
@@ -548,8 +561,9 @@ the folder.
   PANE; `steps-view.js` `showStepAt`) gives a step written first the
   playhead's moment, its place in the process kept; the right-click menu's
   *"<step>" starts here* (`show-here.js`) does it at the moment clicked.
-- **`analysis.json` `format`** (`pipeline_stages.ANALYSIS_FORMAT`, 5 now):
-  the viewer analyzes a folder on open when it is missing or lower. 5 (2.0.1)
+- **`analysis.json` `format`** (`pipeline_stages.ANALYSIS_FORMAT`, 6 now):
+  the viewer analyzes a folder on open when it is missing or lower. 6: the
+  drafts' names, the sign-in, the page systems and the screen's map. 5 (2.0.1)
   cut `pdd_data`, `pdd_time` and `steps_signature`: the Overview no longer
   shows the PDD's rows (its Observations are gone), so opening it never
   runs an analysis. 4 cut the analysis layer nothing read (facts, findings,

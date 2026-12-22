@@ -96,7 +96,7 @@ def test_a_transaction_with_a_stretch_left_out_says_so_once_and_skips_nothing_in
     assert after[0] == "Part of this transaction was left out of the analysis (1:46 to 2:07).", after
     assert sum(line.startswith("Part of this transaction") for line in after) == 1, "said once"
     skipped = [line for line in after if line.startswith("Skipped: ")]
-    for name in ("Account lookup: Search", "Open customer record", "Save order"):
+    for name in ("Search by Customer ID", "Open customer record", "Save order"):
         assert not any(name in line for line in skipped), (name, skipped)
     # The other transactions are compared as before: no stretch, no line.
     for other in ("Transaction 3", "Transaction 4"):
@@ -111,7 +111,7 @@ def test_a_transaction_with_a_stretch_left_out_says_so_once_and_skips_nothing_in
     s = pdd_export._Session(folder, anno, json.loads((folder / "stats.json").read_text(encoding="utf-8")),
                             json.loads((folder / "manifest.json").read_text(encoding="utf-8")), [])
     unaware = pdd_export._differences(s.run_steps(s.pattern_index), s.run_steps(1))
-    assert any("Account lookup: Search" in line for line in unaware if line.startswith("Skipped: ")), unaware
+    assert any("Search by Customer ID" in line for line in unaware if line.startswith("Skipped: ")), unaware
 
 
 def _stats(folder: Path) -> dict:

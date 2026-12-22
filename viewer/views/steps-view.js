@@ -852,7 +852,7 @@ function _wireHead(group, key) {
    is the chip class the run's status stands for (a row with that chip shows
    none, P1.9), null for the steps outside runs. `rm`: its differences from
    the reference on its rows (2.0.1, run-differences.js rowMarks), or null. */
-function _groupBody(visible, hiddenCount, emptyText, baseline, rm) {
+function _groupBody(visible, hiddenCount, emptyText, baseline, rm, signIn) {
   const body = document.createElement("div");
   body.className = "run-body";
   const acts = document.createElement("div");
@@ -860,9 +860,12 @@ function _groupBody(visible, hiddenCount, emptyText, baseline, rm) {
   if (hiddenCount) {
     const lbl = document.createElement("label");
     lbl.className = "run-show-hidden";
-    lbl.title = "List the steps you hid, so you can check or unhide them";
+    lbl.title = "List the steps left out, so you can check or unhide them";
     lbl.innerHTML = '<input type="checkbox" data-act="show-hidden"' + (_ui.showHidden ? " checked" : "") + "> " +
-      escapeHtml("Show hidden steps (" + hiddenCount + ")");
+      // The analysis leaves a sign-in out by itself (step_suggest
+      // _leave_out_sign_ins): the switch says so.
+      escapeHtml("Show hidden steps (" + hiddenCount +
+        (!signIn ? "" : hiddenCount === 1 ? ", the sign-in" : ", the sign-in among them") + ")");
     lbl.querySelector("input").addEventListener("change", (e) => {
       _ui.showHidden = !!e.target.checked;
       renderStepsLevel();
@@ -979,7 +982,8 @@ function _runGroupEl(run, model, pattern, visible, stats, ref) {
   const recorded = ((State.getSession() || {}).events || []).length > 0;
   const body = _groupBody(visible, run.hiddenCount,
     run.hiddenCount ? "Every step of this transaction is hidden." : recorded ? "No steps in this transaction."
-      : "No steps yet: + Add step adds one, and Paste notes... adds one for each line of your notes.", status || run.status, rm);
+      : "No steps yet: + Add step adds one, and Paste notes... adds one for each line of your notes.", status || run.status, rm,
+    run.members.some((x) => x.state === "hidden" && x.sign_in === true));
   const acts = body.querySelector(".run-actions");
   const canConfirm = !ro && isPattern && !reads && owed && run.visible.length > 0;
   const buttons = [];
