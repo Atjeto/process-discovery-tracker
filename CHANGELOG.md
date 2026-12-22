@@ -6,6 +6,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.2.0] (2026-12-22): one Process page, the document written in place, and notes that draw the map
+
+The pages people work in have changed: Steps and Map are Process, and the
+Overview is the Document. A project made with an earlier version is brought
+along when it opens.
+
 ### Changed
 
 - **The recording sees what was clicked** (contract C32, ADR-0034). A

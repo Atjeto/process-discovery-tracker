@@ -2,11 +2,11 @@
 
 An internal Windows tool for a business analyst or process manager. A
 subject-matter expert (SME) records a business process a few times on their
-own PC. The analyst opens the recording, confirms the steps the recorder
-drafted for one transaction, reviews how the other transactions differ, and gets a process
+own PC. The analyst opens the recording, checks the steps the recorder
+drafted, reviews how the other transactions differ, and gets a process
 map and a tool-neutral process definition document (PDD).
 
-> **Status.** The current release is v2.1.1 (2026-11-23), the light version.
+> **Status.** The current release is v2.2.0 (2026-12-22), the light version.
 > The earlier product edition, v1.5.0, is kept on branch `product-edition`
 > (tag `product-edition-v1.5.0`). See [CHANGELOG.md](CHANGELOG.md).
 
