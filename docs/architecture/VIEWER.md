@@ -303,7 +303,12 @@ the Document is still `overview`: until ADR-0032 it was the Overview.
     what the step can still hold. *Change this step* (`#btn-step-change`)
     opens the menu of what is done to the step (`showStepContextMenu`, a real
     `role="menu"`: the arrows, Home, End, Enter, Escape).
-  - **Where it was seen** (`#step-seen`, `views/step-seen.js`): the video at
+  - **The card and its box.** The card's top edge has the selected box's
+    colour (`--chosen`) and `#card-pointer` stays under the box as the map
+    moves (`map-canvas.js` `onChosen`, `process-map.js` `_pointAt`); no
+    pointer while the box is off the screen, or in the list.
+  - **Where this step was seen** (`#step-seen`, `views/step-seen.js`; the
+    title stays away when all there is are screenshots the analyst added): the video at
     the step's moment, its screenshots (each by the part the work was in, the
     click marked, `picture-part.js`, C32; a click opens the whole picture), *Play*, *Show on timeline*, a chip for
     every time it was done (`#step-seen-in .sp-occ`; a click selects that

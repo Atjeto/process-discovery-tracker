@@ -26,7 +26,8 @@
  * shows the viewer. It sizes the real BrowserWindow (setContentSize), not an
  * emulated viewport, and waits until the page sees the new size. Windows can
  * refuse a window larger than the display, so every launch logs one line with
- * the primary display's work area, the window content size and the page's
+ * the work area of the display the window is on (the second monitor when there
+ * is one: second-display.js), the window content size and the page's
  * innerWidth x innerHeight and devicePixelRatio: that line, not the request,
  * is the size a run was checked at.
  */
@@ -80,7 +81,7 @@ async function sizeWindow(app, want) {
     if (!w) return { err: "no BrowserWindow" };
     if (w.isMaximized()) w.unmaximize();
     w.setContentSize(s.width, s.height);
-    const d = screen.getPrimaryDisplay();
+    const d = screen.getDisplayMatching(w.getBounds());
     return { workArea: d.workAreaSize, scale: d.scaleFactor, content: w.getContentSize() };
   }, { width: want.width, height: want.height });
   if (win.err) throw new Error("could not size the viewer window: " + win.err);
@@ -130,7 +131,7 @@ async function launchOnce(electron, opts, want) {
   const app = await electron.launch({
     executablePath: opts.executablePath,
     cwd: opts.cwd,
-    args: [...(opts.args || []), "--user-data-dir=" + profileDir],
+    args: ["-r", path.join(__dirname, "second-display.js"), ...(opts.args || []), "--user-data-dir=" + profileDir],
   });
   const watch = watchProcess(app);
   let windowSize;

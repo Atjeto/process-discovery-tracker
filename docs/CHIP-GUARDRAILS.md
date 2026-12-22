@@ -144,6 +144,9 @@ examples; [e2e/README.md](../e2e/README.md) says what each covers.
      folder (`--user-data-dir`), so no run reads or overwrites the
      developer's recent list or layout; the
      launch fails if Electron is not on it.
+   - **The second monitor.** Test windows open on it when there is one
+     (`e2e/second-display.js`; the owner, 2026-12-22): launch through
+     `launchViewer()`, never with a window of your own on the main one.
    - **Window size.** The window's content is 1500x950, or what
      `PDT_E2E_WINDOW` names (`PDT_E2E_WINDOW=1366x768`); each launch logs
      the display, the content size and the page size it really got. CI's

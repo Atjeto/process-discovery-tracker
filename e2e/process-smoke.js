@@ -186,6 +186,14 @@ function shape(d) {
         shots: document.querySelectorAll("#step-seen-shots img").length,
         rows: seen(document.getElementById("step-list")) };
     });
+    // The card points at its box: a pointer under the box's middle, the card's edge in the box's colour.
+    b.link = await page.evaluate(() => {
+      const box = document.querySelector("#map-asis-canvas .pdt-selected .djs-visual rect"), p = document.getElementById("card-pointer");
+      const mid = (e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; };
+      return { off: Math.abs(mid(box) - mid(p)), shown: p.getClientRects().length > 0,
+        same: getComputedStyle(document.querySelector(".step-card")).borderTopColor === getComputedStyle(box).stroke,
+        head: document.getElementById("step-seen-head").getClientRects().length > 0 && document.getElementById("step-seen-head").textContent };
+    });
     await page.locator("#step-seen-in .sp-occ").nth(1).click({ timeout: T });
     await wait(400);
     b.second = { id: await selected(), name: await page.locator("#step-name").inputValue(), pressed: await page.evaluate(() => (document.querySelector("#step-seen-in .sp-occ.focus") || {}).textContent) };
@@ -197,6 +205,8 @@ function shape(d) {
   record("(b) a click on a box opens its step under the map: its name, what the person does, what is entered, what happens next; a part with nothing in it is not shown, and Add names what the card can hold",
     !b.err && c0.name === SAVE && c0.state === "Not checked" && JSON.stringify(c0.parts) === JSON.stringify(["What the person does", "What is entered or used", "What happens next"]) &&
       c0.adds[0] === "Information" && c0.adds.includes("Decision") && c0.names === 1 && !c0.rows, JSON.stringify(b));
+  record("(b) the card points at its box: a pointer under the box's middle, the card's edge in the box's colour, and Where this step was seen over the video and the screenshots",
+    !b.err && b.link.shown && b.link.off <= 1.5 && b.link.same && b.link.head === "Where this step was seen", JSON.stringify(b.link || b.err));
   record("(b) Seen in lists every time the step was done, its transaction and its moment, with its screenshots; a click on another shows that time of the same step",
     !b.err && c0.chips.length === 4 && /^1 at \d+:\d\d$/.test(c0.chips[0]) && b.second.id !== b.id && b.runs[0] !== b.runs[1] && b.second.name === SAVE && b.second.pressed === c0.chips[1],
     JSON.stringify({ chips: c0.chips, second: b.second, runs: b.runs }));

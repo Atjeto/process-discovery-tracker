@@ -74,6 +74,9 @@ Every smoke also fails on any page error.
   the OS temp folder), so no run reads or overwrites the developer's
   recent list or layout. The launch checks that the
   viewer really uses it, and the folder is removed when the app closes.
+- **The second monitor.** The windows open on it when there is one
+  (`second-display.js`, preloaded with `-r`), so a run does not cover the
+  main monitor. With one monitor nothing changes.
 - **Window size.** The window's content is 1500x950, or the size
   `PDT_E2E_WINDOW` names (`<width>x<height>`; a value that does not parse is
   an error). The real window is sized, not an emulated viewport. Windows

@@ -105,10 +105,22 @@ async function _show(folder, r) {
 /* All of the map, or back at its reading size with the selected box in view. */
 function _resize() { const small = Canvas.small(); Canvas.fit(!small); if (small) _marks(); _syncFit(); }
 
+/* The pointer on the step's card, under the selected box (its middle at `x`
+   across the window; null: the box is not on screen, no pointer). */
+function _pointAt(x) {
+  const p = $("card-pointer"), card = p && p.parentElement;
+  if (!p) return;
+  p.hidden = x == null;
+  if (x == null) return;
+  const r = card.getBoundingClientRect();
+  p.style.left = Math.min(Math.max(x - r.left, 14), Math.max(14, r.width - 14)) + "px";
+}
+
 /* Wire the card once: what the map's own clicks do (map-canvas configure). */
 function init(handlers) {
   Canvas.configure(Object.assign({
     onView: _syncFit,
+    onChosen: _pointAt,
     // The step under the map keeps more than half of the window.
     maxHeight: () => Math.round(window.innerHeight * 0.46),
   }, handlers));

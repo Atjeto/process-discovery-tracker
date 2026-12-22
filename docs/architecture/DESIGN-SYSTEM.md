@@ -81,6 +81,7 @@ is defined. The hex tables below are the **light** values.
 | `--accent` | `#c07830` | amber: the primary accent's borders, marks and icons (3:1 is their rule; 3.5:1 on white) |
 | `--accent-hover` | `#a86828` | darker amber: hover on accent fills |
 | `--accent-muted` | `rgba(192,120,48,.10)` | faint amber wash: selection and range overlays |
+| `--chosen` | `#a8431f` | the step selected on the map: its box, its card's top edge and the pointer between them |
 | `--accent-text` | `#fff8f0` | text and icons on an accent fill |
 | `--accent-fill` | `#99591c` | the fill of a control whose text is `--accent-text`: the primary button, the level shown (5.25:1; `--accent` gives 3.34:1) |
 | `--accent-fill-hover` | `#874d15` | the same under the mouse (6.43:1) |

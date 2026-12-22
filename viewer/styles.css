@@ -48,6 +48,7 @@
   --accent: #c07830;
   --accent-hover: #a86828;
   --accent-muted: rgba(192, 120, 48, 0.10);
+  --chosen: #a8431f;          /* the step selected: its box on the map and its card's edge */
   /* 2.0.1 (accessibility review): link text at 4.5:1 or more on the light
      fills (--accent is 3.5:1 on white), and the edge of a field at 3:1. */
   --link: #99591c;
@@ -111,6 +112,7 @@
   --accent: #2dd4bf;
   --accent-hover: #5ee0d0;
   --accent-muted: rgba(45, 212, 191, 0.12);
+  --chosen: #e07b52;
   --link: var(--accent);
   --field-border: #66708f;
   --accent-text: #0a2020;
@@ -1315,7 +1317,16 @@ button.tool-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2)
 #session-layout-steps[data-view="map"] .editor-list-pane,
 #session-layout-steps[data-view="map"] .pane-splitter,
 #session-layout-steps.no-steps .editor-split { display: none; }
-#session-layout-steps[data-view="map"] .editor-split { grid-template-columns: minmax(0, 1fr); }
+#session-layout-steps[data-view="map"] .editor-split { grid-template-columns: minmax(0, 1fr); position: relative; }
+/* The card is the selected box's: its top edge has the box's colour, and a
+   pointer stays under the box as the map moves. */
+#session-layout-steps[data-view="map"] .step-card:has(> #step-seen[data-step-id]) { border-top: 3px solid var(--chosen); }
+.card-pointer {
+  position: absolute; z-index: 2; top: -8px; width: 0; height: 0; margin-left: -9px; pointer-events: none;
+  border: 9px solid transparent; border-top-width: 0; border-bottom-color: var(--chosen);
+}
+.card-pointer[hidden],
+#session-layout-steps[data-view="list"] .card-pointer { display: none; }
 #session-layout-steps[data-view="list"] .map-box,
 #session-layout-steps[data-view="list"]:not(.no-map) .map-message { display: none; }
 .session-layout-process .editor-split { flex: 1 1 260px; min-height: 260px; }
@@ -1576,6 +1587,8 @@ input[aria-invalid="true"], input.time-field[aria-invalid="true"] { border-color
   font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--fg-2);
 }
 .step-lead { margin: 0 0 4px; }
+#step-seen-head { margin: 0; }
+#step-seen-head[hidden] { display: none; }
 .step-adds { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; }
 .step-adds .link-btn { font-size: 12px; padding: 2px 0; }
 .step-activity-list {

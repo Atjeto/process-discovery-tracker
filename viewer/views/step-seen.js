@@ -242,7 +242,10 @@ function show(step, onPick) {
     chipsHtml(occ, runs.length, step.step_id, recordingStartMs(s), _clockNoun(), _openIds(occ, path));
   $("btn-step-jump").hidden = !AC.hasTime(step);
   const drawn = (id) => !!($(id) && $(id).childElementCount);
-  aside.hidden = !(chips || !video.hidden || drawn("step-seen-shots") || drawn("step-seen-said"));
+  // Only screenshots the analyst added: seen nowhere, and they have a title of their own.
+  const seenSomewhere = chips || !video.hidden || drawn("step-seen-said");
+  $("step-seen-head").hidden = !seenSomewhere;
+  aside.hidden = !(seenSomewhere || drawn("step-seen-shots"));
   if (_cuedId !== step.step_id) _cue(step.step_id);
 }
 

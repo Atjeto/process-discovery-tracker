@@ -482,13 +482,13 @@ function xlsxRows(files, sheetName) {
     // A step added by hand, in a project with no video: where it was seen has
     // no video, no Play and no moment, only its screenshots.
     c.seen = await page.evaluate(() => { const on = (id) => document.getElementById(id).getClientRects().length > 0;
-      return { video: on("sp-video"), note: on("sp-video-note"), play: on("btn-step-watch"), chips: on("step-seen-in"), jump: on("btn-step-jump"), shots: on("step-seen-shots") }; });
+      return { video: on("sp-video"), note: on("sp-video-note"), play: on("btn-step-watch"), chips: on("step-seen-in"), jump: on("btn-step-jump"), shots: on("step-seen-shots"), title: on("step-seen-head") }; });
   } catch (e) { c.err = errText(e); }
   record("(c) Add screenshot from a file and by Ctrl+V in the step pane: two analyst screenshots on the step (files in screenshots/analyst/), shown in the editor; Use in PDD marks the pasted one; beside them no video, no Play and no moment (nothing recorded)",
     !c.err && c.shots.length === 2 && c.shots.every((x) => x.exists && x.onStep) &&
       JSON.stringify(c.shots.map((x) => x.source)) === '["file","paste"]' && c.cards.length === 2 && c.cards.every((x) => x.loaded) &&
       c.cards.find((x) => x.ref === c.pastedId).pdd === "In the PDD" &&
-      JSON.stringify(c.seen) === JSON.stringify({ video: false, note: false, play: false, chips: false, jump: false, shots: true }),
+      JSON.stringify(c.seen) === JSON.stringify({ video: false, note: false, play: false, chips: false, jump: false, shots: true, title: false }),
     JSON.stringify(c));
   await page.screenshot({ path: path.join(__dirname, "companion-smoke-steps.png") }).catch(() => {});
 

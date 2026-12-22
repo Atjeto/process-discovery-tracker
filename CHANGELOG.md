@@ -24,6 +24,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - Settings of the capture app: *Capture at each click on a button or a link*;
     in its settings file `interactions.read_clicks` turns the reading of clicks
     off.
+- **The step under the map says which box it is**: a pointer on its card stays
+  under the box as the map moves, and the card's top edge has the box's
+  colour. The video, the screenshots and the moments beside it have a title:
+  *Where this step was seen*.
 - **Where a step was seen** uses the full width beside the card in a project
   without a video; its picture used to be small and in the middle.
 - **Your notes draw the map** (contract C31, ADR-0033). An empty project opens

@@ -97,7 +97,8 @@ what is left in each section.
    or press Left or Right, and the screenshot of that moment shows.
 3. **Name the steps, or pick them from the library.** *Process* shows the
    process map: a box for each step, the application above it and who does it
-   below. Click a box, and the step opens under the map. Where the recorder
+   below. Click a box, and the step opens under the map: a pointer on the card
+   shows which box it is. Where the recorder
    cut a step wrongly, split or merge it first (see *Everyday tasks*). Then
    type the step's name, the title: the step that ends at *Save order* becomes
    *Enter the order*, and its box says so at once. A double-click on a box
@@ -110,8 +111,8 @@ what is left in each section.
    name, is the text the PDD prints under the step. One or two sentences are
    enough, for example on *Add the order to the tracking sheet*: *Type the new
    order as a row of the order tracking sheet (order, customer, item,
-   quantity, unit price) and save the sheet.* On the right is where the step
-   was seen: the video at its moment, its screenshots, and each time it was
+   quantity, unit price) and save the sheet.* On the right, under *Where this
+   step was seen*, is the evidence: the video at its moment, its screenshots, and each time it was
    done, by transaction; *Play* plays it there. A screenshot taken at a click
    shows the part of the screen the work was in, with a frame around what was
    clicked; click it for the whole screen. With a transcript, what the

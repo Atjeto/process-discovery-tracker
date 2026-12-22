@@ -114,7 +114,9 @@ function createCanvas() {
 
   /* { onSelect(name, names), onOpen(name, names), onMenu(name, names, x, y),
      onRename(name, names, newName), canRename(),
-     mainName(), maxHeight(), readable(), whole() }: `names` are the names of the sub-processes
+     onChosen(x), mainName(), maxHeight(), readable(), whole() }: onChosen says
+     where the middle of the selected box is across the window, null when it is
+     not on screen; `names` are the names of the sub-processes
      around the box ([] on the main map). */
   function configure(cfg) { _cfg = cfg || {}; }
 
@@ -122,6 +124,19 @@ function createCanvas() {
     if (typeof _cfg[name] !== "function") return undefined;
     try { return _cfg[name](...args); }
     catch (e) { console.error("[map-canvas] " + name + " failed:", e); return undefined; }
+  }
+
+  /* Where the selected box is, for the page to point at it: said as the marks
+     are set and at every move of the map. */
+  let _chosen = null;
+  function _point() {
+    if (!_cfg.onChosen) return;
+    let x = null;
+    if (_chosen && _viewer && _ready && _host && _host.clientWidth) {
+      const vb = _viewer.get("canvas").viewbox(), at = (_chosen.x + _chosen.width / 2 - vb.x) * vb.scale;
+      if (at >= 0 && at <= _host.clientWidth) x = _host.getBoundingClientRect().left + at;
+    }
+    _tell("onChosen", x);
   }
 
   /* ---- Clicks ---------------------------------------------------------------- */
@@ -272,6 +287,7 @@ function createCanvas() {
     const vb = _viewer.get("canvas").viewbox();
     _views.set(_keyNow(), { box: { x: vb.x, y: vb.y, width: vb.width, height: vb.height }, all: !cut(), small: vb.scale < _least() - 0.001 });
     _tell("onView");
+    _point();
   }
 
   /* Whether all of the plane shown fits the canvas, its names readable. */
@@ -352,6 +368,8 @@ function createCanvas() {
       set(el, "pdt-dim", !!lit && !lit.has(_boxOf(of) || of.id));
     }
     if (chosen && reveal) _reveal(chosen);
+    _chosen = chosen;
+    _point();
   }
 
   /* Mark the box of the step named `name` (null: none) on the plane shown, and
@@ -426,7 +444,10 @@ function createCanvas() {
     v.on("element.click", _onClick);
     v.on("element.dblclick", _onDblClick);
     v.on("element.contextmenu", _onContextMenu);
-    v.on("canvas.viewbox.changing", () => { if (!_quiet) _endRename(false); });
+    v.on("canvas.viewbox.changing", () => {
+      if (!_quiet) _endRename(false);
+      requestAnimationFrame(() => { if (_viewer === v) _point(); });   // the box as it is after the move
+    });
     v.on("canvas.viewbox.changed", () => { if (_ready && !_quiet) _keepView(); });
     if (typeof ResizeObserver === "function") {
       let width = 0;
