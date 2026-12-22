@@ -6,6 +6,19 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A field's placeholder is no longer read as a typed value** (the
+  owner's Quickbase recording, 2026-12-21). Once a developer was picked in
+  a filter, the picker's input showed its hint again and the recorder
+  wrote the hint ("Owner", in the field named Owner) as the field's last value,
+  so the Technical details listed the placeholder in every transaction and
+  the real pick as an earlier value. A value recovered through the text
+  pattern that is the control's own name is the placeholder: the pipeline
+  leaves it out before the typing bursts are coalesced (`recorder_noise.py`,
+  counted as `placeholder` in `stats.json` meta `recorder_noise`), and the
+  viewer leaves it out as it loads the recording (`user-acted.js`).
+
 ## [2.1.1] (2026-11-23): a long project path, and the exceptions of a step
 
 ### Added

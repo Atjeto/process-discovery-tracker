@@ -17,7 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from recorder_noise import clean_recorder_noise, is_blank_value, leave_out_not_the_users  # noqa: E402
+from recorder_noise import (clean_recorder_noise, is_blank_value, leave_out_before_coalescing,  # noqa: E402
+                            leave_out_not_the_users)
 from step_suggest import auto_suggest_steps  # noqa: E402
 
 T0 = datetime(2026, 9, 25, 23, 30, 0, tzinfo=timezone.utc)
@@ -466,3 +467,63 @@ def test_a_programs_own_change_never_takes_the_place_of_the_users_value_of_that_
     values = [e["data"].get("value") for e in edited if e["type"] == "interaction"]
     assert values == ["Contoso"]
     assert noise["dropped"].get("not_the_users") == 1
+
+
+# ---- A field's placeholder read back as its value (a Quickbase recording, 2026-12-21) ----
+
+def test_a_fields_placeholder_read_back_as_its_value_is_left_out_and_counted():
+    """The owner's Quickbase recording (2026-12-21): once a developer is
+    picked in the Work list's Owner filter, the picker's input shows its
+    hint again, and 3 s later the recorder reads the input's text and
+    writes "Owner" as the value of the field named Owner, recovered through
+    the text pattern. The field is empty, nothing was typed: the
+    placeholder leaves and is counted. The gate did not mark it (it came
+    right after the user's own pick), so the rule reads the shape: a
+    text-pattern value that is the control's own name."""
+    events = [
+        _ev("pick", 0, "value_changed", aid="react-select-3-input", name="Owner", value="Ana Novak"),
+        _ev("hint", 2800, "value_changed", aid="react-select-3-input", name="Owner", value="Owner",
+            value_source="text_pattern"),
+        _ev("apply", 2900, "invoked", ct="Button", name="Apply"),
+    ]
+    kept, report = _kept(events)
+    assert kept == ["pick", "apply"]
+    assert report["dropped"] == {"placeholder": 1}
+    assert report["dropped_total"] == 1
+    rest, counts = leave_out_before_coalescing(events)
+    assert [e["event_id"] for e in rest] == ["pick", "apply"]
+    assert counts == {"not_the_users": 0, "placeholder": 1}
+
+
+def test_a_value_that_happens_to_read_as_the_fields_name_stays_when_it_was_typed_or_differs():
+    """Only a text-pattern value that is the control's own name is a
+    placeholder: "Owner" typed into the field named Owner (read through the
+    value pattern, no value_source) is the user's, and a text-pattern value
+    that is not the name (a rich-text field's content, section 11e) is a
+    recovered value."""
+    events = [
+        _ev("typed", 0, "value_changed", aid="react-select-3-input", name="Owner", value="Owner"),
+        _ev("rich", 3000, "value_changed", ct="Document", aid="notes", name="Notes",
+            value="Call the customer back", value_source="text_pattern"),
+        _ev("save", 6000, "invoked", ct="Button", aid="btn-save", name="Save"),
+    ]
+    kept, report = _kept(events)
+    assert kept == ["typed", "rich", "save"] and report["dropped_total"] == 0
+
+
+def test_a_placeholder_never_takes_the_place_of_the_users_value_of_that_field():
+    """The placeholder leaves before the typing bursts are coalesced: the
+    coalescing keeps the last value of a run on one field, and a hint read
+    back within the idle time would otherwise replace the user's pick."""
+    from pipeline_stages import _run_coalesce
+    events = [
+        _marker("m1", 0),
+        _ev("a", 1000, "value_changed", aid="react-select-3-input", name="Owner", value="An"),
+        _ev("ana", 1300, "value_changed", aid="react-select-3-input", name="Owner", value="Ana Novak"),
+        _ev("hint", 1700, "value_changed", aid="react-select-3-input", name="Owner", value="Owner",
+            value_source="text_pattern"),
+    ]
+    _coalesced, edited, _edits, noise = _run_coalesce(events, {}, {"coalesce_idle_ms": 1500})
+    values = [e["data"].get("value") for e in edited if e["type"] == "interaction"]
+    assert values == ["Ana Novak"]
+    assert noise["dropped"] == {"placeholder": 1}

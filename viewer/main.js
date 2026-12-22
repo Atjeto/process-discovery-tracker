@@ -586,9 +586,9 @@ function loadSessionData(sessionFolder) {
       let ev;
       try { ev = JSON.parse(t); } catch (_e) { continue; }
       // A program's own change, which the recorder writes marked instead of
-      // dropping it: the file keeps it, the viewer leaves it out as the
-      // pipeline does.
-      if (UserActed.isProgramsOwnChange(ev)) continue;
+      // dropping it, and a field's placeholder read back as its value: the
+      // file keeps them, the viewer leaves them out as the pipeline does.
+      if (UserActed.isLeftOutOnLoad(ev)) continue;
       events.push(ev);
     }
     events.sort((a, b) => (a.timestamp || "").localeCompare(b.timestamp || ""));

@@ -10,13 +10,20 @@ before the transactions are found and the steps drafted, so the drafts, the
 fields the PDD and the Technical details list and the statistics read the
 user's actions only. The raw events.jsonl is never changed.
 
-First, before the typing bursts are coalesced (leave_out_not_the_users),
-an interaction the recorder marked "user_acted": false is left out
-(not_the_users): the recorder saw a program change it by itself (a screen
-filling its fields, the ribbon echoing the selection) and writes it marked
-instead of dropping it, so a misjudged program loses nothing in the raw
-recording. It goes first so the coalescing never folds the user's value of
-a field into a later change the program made to it.
+First, before the typing bursts are coalesced (leave_out_before_coalescing),
+two kinds of change are left out. An interaction the recorder marked
+"user_acted": false (not_the_users): the recorder saw a program change it
+by itself (a screen filling its fields, the ribbon echoing the selection)
+and writes it marked instead of dropping it, so a misjudged program loses
+nothing in the raw recording. And a field's placeholder read back as its
+value (placeholder): a value the recorder recovered through the text
+pattern ("value_source": "text_pattern") that is the control's own name,
+which is how a web field's hint reaches UI Automation ("Owner" in the filter
+named Owner, "Filter by category"): the field is empty, nothing was typed. A
+web page reads its hint back a moment after the user's own act too (a
+picker's input shows its hint again once a name is picked), so the gate
+does not mark it. Both go first so the coalescing never folds the user's
+value of a field into a later change that is not theirs.
 
 Then an interaction is left out when (its reason in the report):
 
@@ -98,9 +105,12 @@ _CLICK_KINDS = ("invoked", "selection_changed", "toggle_changed")
 _ACTIONS = ("invoked",) + _CHANGES
 
 # The reasons, in the order the rules are tried and the report lists them.
-REASONS = ("not_the_users", "no_identity", "empty_value", "office_ribbon", "desktop", "popup",
-           "repeat", "render", "reaction", "after_click", "dropdown_echo", "repeat_choice",
+REASONS = ("not_the_users", "placeholder", "no_identity", "empty_value", "office_ribbon", "desktop",
+           "popup", "repeat", "render", "reaction", "after_click", "dropdown_echo", "repeat_choice",
            "navigation")
+
+# The reasons counted before the typing bursts are coalesced.
+BEFORE_COALESCING = ("not_the_users", "placeholder")
 
 
 def not_the_users(ev: dict) -> bool:
@@ -110,10 +120,43 @@ def not_the_users(ev: dict) -> bool:
     return ev.get("type") == "interaction" and isinstance(data, dict) and data.get("user_acted") is False
 
 
+def placeholder(ev: dict) -> bool:
+    """True for a value the recorder read through the text pattern that is
+    the control's own name: a web field's hint, read back as its value
+    (the field is empty)."""
+    data = ev.get("data") if isinstance(ev, dict) else None
+    if ev.get("type") != "interaction" or not isinstance(data, dict):
+        return False
+    if data.get("kind") != "value_changed" or data.get("value_source") != "text_pattern":
+        return False
+    value = _text(data.get("value"))
+    return bool(value) and value == _text(data.get("name"))
+
+
+def leave_out_before_coalescing(events: list[dict[str, Any]] | None
+                                ) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """(events without the interactions marked as a program's own change
+    and without a field's placeholder read back as its value, {reason:
+    how many were left out} over BEFORE_COALESCING). The input is not
+    changed."""
+    events = list(events or [])
+    counts = {r: 0 for r in BEFORE_COALESCING}
+    kept = []
+    for ev in events:
+        if not_the_users(ev):
+            counts["not_the_users"] += 1
+        elif placeholder(ev):
+            counts["placeholder"] += 1
+        else:
+            kept.append(ev)
+    return kept, counts
+
+
 def leave_out_not_the_users(events: list[dict[str, Any]] | None
                             ) -> tuple[list[dict[str, Any]], int]:
     """(events without the interactions marked as a program's own change,
-    how many were left out). The input is not changed."""
+    how many were left out). The input is not changed. The pipeline calls
+    leave_out_before_coalescing, which leaves the placeholders out too."""
     events = list(events or [])
     kept = [ev for ev in events if not not_the_users(ev)]
     return kept, len(events) - len(kept)
@@ -277,18 +320,21 @@ def _fill_windows(events: list[dict]) -> dict[int, dict]:
     return filled
 
 
-def clean_recorder_noise(events: list[dict[str, Any]] | None, not_the_users_count: int = 0
+def clean_recorder_noise(events: list[dict[str, Any]] | None, not_the_users_count: int = 0,
+                         before: dict[str, int] | None = None
                          ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """(events, report): `events` without the interactions the user did not
     make (the rules in the module docstring) and with the window title and
     program an interaction lacks filled in; the input is not changed.
-    `not_the_users_count`: how many marked interactions
-    leave_out_not_the_users took out before the coalescing, counted in the
-    report under not_the_users (any still here are left out too).
+    `before`: what leave_out_before_coalescing took out before the
+    coalescing, {reason: count}, counted in the report under its reasons
+    (any still here are left out too); `not_the_users_count` adds to its
+    not_the_users.
     report: {"dropped": {reason: count}, "dropped_total", "filled": count}."""
     events = list(events or [])
-    events, marked_here = leave_out_not_the_users(events)
-    not_the_users_count += marked_here
+    events, here = leave_out_before_coalescing(events)
+    early = {r: here[r] + (before or {}).get(r, 0) for r in BEFORE_COALESCING}
+    early["not_the_users"] += not_the_users_count
     filled = _fill_windows(events)
     idx = [i for i, ev in enumerate(events) if ev.get("type") == "interaction"
            and isinstance(ev.get("data"), dict) and ev["data"].get("kind") in _ACTIONS]
@@ -383,7 +429,7 @@ def clean_recorder_noise(events: list[dict[str, Any]] | None, not_the_users_coun
             prev_in[program] = i
 
     dropped = {r: 0 for r in REASONS}
-    dropped["not_the_users"] = not_the_users_count
+    dropped.update(early)
     for r in reasons.values():
         dropped[r] += 1
     out: list[dict[str, Any]] = []
@@ -395,7 +441,7 @@ def clean_recorder_noise(events: list[dict[str, Any]] | None, not_the_users_coun
         out.append(ev)
     kept_filled = sum(1 for i in filled if i not in reasons)
     return out, {"dropped": {r: c for r, c in dropped.items() if c},
-                 "dropped_total": len(reasons) + not_the_users_count, "filled": kept_filled}
+                 "dropped_total": len(reasons) + sum(early.values()), "filled": kept_filled}
 
 
 def _near(idx: list[int], n: int, times: dict, within_ms: float):

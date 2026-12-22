@@ -125,9 +125,12 @@ helpers in `pipeline_stages.py`, in this order:
    `annotations.process_exclusions`.
 2. **Coalesce, recorder noise and marker edits** (`_run_coalesce`).
    First the interactions the recorder marked as a program's own change
-   (`user_acted: false`) leave (`recorder_noise.leave_out_not_the_users`,
-   counted as `not_the_users`), so the coalescing never folds the user's
-   value of a field into the program's.
+   (`user_acted: false`, counted as `not_the_users`) and a field's
+   placeholder read back as its value (a `text_pattern` value that is the
+   control's own name, how a web field's hint reaches UI Automation; the
+   picker's input showing its hint again once a name is picked, counted as
+   `placeholder`) leave (`recorder_noise.leave_out_before_coalescing`), so
+   the coalescing never folds the user's value of a field into either.
    Per-keystroke `value_changed` bursts on one control fold into one
    final-value event (`coalesce.py`). Then what the recorder saw that the
    user did not do leaves the derived stream (`recorder_noise.py`, lane

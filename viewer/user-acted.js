@@ -18,4 +18,26 @@ function isProgramsOwnChange(ev) {
   return !!(ev && ev.type === "interaction" && ev.data && ev.data.user_acted === false);
 }
 
-module.exports = { isProgramsOwnChange };
+/* True for a field's placeholder read back as its value: a value the
+   recorder recovered through the text pattern ("value_source":
+   "text_pattern") that is the control's own name, which is how a web
+   field's hint reaches UI Automation ("Owner" in the filter named Owner, once a
+   name is picked and the input shows its hint again). The field is empty,
+   nothing was typed. The pipeline leaves it out before the coalescing
+   (recorder_noise.placeholder). */
+function isPlaceholderValue(ev) {
+  if (!ev || ev.type !== "interaction" || !ev.data) return false;
+  const d = ev.data;
+  if (d.kind !== "value_changed" || d.value_source !== "text_pattern") return false;
+  const value = typeof d.value === "string" ? d.value.trim() : "";
+  const name = typeof d.name === "string" ? d.name.trim() : "";
+  return !!value && value === name;
+}
+
+/* True for an interaction the viewer leaves out as it loads the recording,
+   as the pipeline does before the coalescing. */
+function isLeftOutOnLoad(ev) {
+  return isProgramsOwnChange(ev) || isPlaceholderValue(ev);
+}
+
+module.exports = { isProgramsOwnChange, isPlaceholderValue, isLeftOutOnLoad };
