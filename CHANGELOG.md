@@ -156,6 +156,11 @@ along when it opens.
 
 ### Fixed
 
+- **The capture app's libraries are patched**, a critical and two high
+  advisories among them, and the app no longer carries the libraries that only
+  run while another one is installed (`tar`, `node-gyp`;
+  `capture/shipped-deps.js`). The release check stops on an advisory in what
+  ships and lists the others.
 - **A password is no longer listed as information entered.** The PDD, the
   step's *Information* and the Technical details' Information listed the
   password field by its label, which on a Microsoft sign-in holds the

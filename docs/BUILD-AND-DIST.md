@@ -116,6 +116,16 @@ The tag is created at the remote default branch's HEAD at the moment `gh release
 create` runs, so push **before** publish, and land any "post-release" docs cleanup
 **after** publish (otherwise the tag points at the cleanup commit, not the bump).
 
+## The audit before a build
+
+`scripts/preflight.ps1` stops the build on a critical or high `npm audit`
+advisory in a library that ships. The capture app leaves out `tar` and
+`node-gyp`, which only run while `active-win` is installed: `tar` is patched
+only in version 8, which that installer cannot use. The list is in
+`capture/shipped-deps.js`; `build-package.js` packs by it and the audit reads
+it, so an advisory is excused only for a library that is not packed. Add a name
+there only when nothing the app runs loads it.
+
 ## What's safe to delete
 
 When the disk is full and you need to reclaim space:

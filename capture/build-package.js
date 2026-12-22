@@ -4,10 +4,9 @@
  * the full rationale -- summary:
  *
  *  - Programmatic call avoids cmd.exe eating `^` anchors in ignores.
- *  - Computes the production-dep whitelist via
- *    `npm ls --omit=dev --all --parseable` and ignores every other
- *    node_modules subtree, so the asar carries only runtime deps
- *    without us having to delete anything on disk.
+ *  - Packs the libraries shipped-deps.js names (the production ones,
+ *    without those that only run at install) and ignores every other
+ *    node_modules subtree, without deleting anything on disk.
  *  - Strips non-en-US Chromium locale .pak files.
  */
 
@@ -15,7 +14,7 @@
 
 const path = require("node:path");
 const fs = require("node:fs");
-const { execSync } = require("node:child_process");
+const { shippedPaths, readLock } = require("./shipped-deps.js");
 
 const PROJECT_DIR = __dirname;
 const OUT_DIR = path.join(PROJECT_DIR, "dist");
@@ -37,32 +36,20 @@ const IGNORE = [
 
 const KEEP_LOCALES = new Set(["en-US.pak"]);
 
+/* What ships (shipped-deps.js), as paths in the app: "/node_modules/ws". */
 function getProdDepDirs() {
-  const raw = execSync("npm ls --omit=dev --all --parseable", {
-    cwd: PROJECT_DIR,
-    maxBuffer: 32 * 1024 * 1024,
-  }).toString();
-  const projectPrefix = PROJECT_DIR.toLowerCase().replace(/\\/g, "/");
-  const set = new Set();
-  for (const line of raw.split(/\r?\n/)) {
-    if (!line) continue;
-    const norm = line.toLowerCase().replace(/\\/g, "/");
-    if (!norm.startsWith(projectPrefix)) continue;
-    let rel = norm.slice(projectPrefix.length);
-    if (!rel.startsWith("/")) rel = "/" + rel;
-    if (rel.includes("/node_modules/")) set.add(rel);
-  }
-  return set;
+  return new Set([...shippedPaths(readLock())].map((p) => "/" + p.toLowerCase()));
 }
 
 function buildIgnore(prodDepDirs) {
-  const NM_PREFIX = /^([\\/]node_modules[\\/](?:@[^\\/]+[\\/])?[^\\/]+)/;
+  const PKG = /\/node_modules\/(?:@[^/]+\/)?[^/]+/g;
   return function ignore(filePath) {
     const norm = filePath.toLowerCase().replace(/\\/g, "/");
-    const m = norm.match(NM_PREFIX);
-    if (m) {
-      const pkgPath = m[1].toLowerCase().replace(/\\/g, "/");
-      if (/^\/node_modules\/@[^/]+$/.test(pkgPath)) {
+    // Every package on the way is judged: one nested in another's
+    // node_modules is a package of its own.
+    for (const m of norm.startsWith("/node_modules/") ? norm.matchAll(PKG) : []) {
+      const pkgPath = norm.slice(0, m.index + m[0].length);
+      if (/\/node_modules\/@[^/]+$/.test(pkgPath)) {
         // A scope folder itself ("/node_modules/@mapbox"): keep it when a
         // production dependency lives in it, so its packages are judged one
         // by one. Dropping the folder dropped every scoped runtime package:
@@ -72,7 +59,7 @@ function buildIgnore(prodDepDirs) {
         const inScope = pkgPath + "/";
         if (![...prodDepDirs].some((d) => d.startsWith(inScope))) return true;
       } else if (!prodDepDirs.has(pkgPath)) {
-        return true; // devDep tree: drop
+        return true; // a development or install-only library: drop
       }
     }
     return IGNORE.some((re) => re.test(filePath));
@@ -96,11 +83,11 @@ function stripLocales(appDir) {
 
 async function main() {
   const { packager } = require("@electron/packager");
-  console.log("[1/3] Enumerating production deps via `npm ls --omit=dev`...");
+  console.log("[1/3] Reading which libraries ship (shipped-deps.js)...");
   const prodDeps = getProdDepDirs();
-  console.log(`    ${prodDeps.size} prod-dep package(s) in tree`);
+  console.log(`    ${prodDeps.size} package(s) ship`);
 
-  console.log("[2/3] Running electron-packager (devDep trees will be ignored)...");
+  console.log("[2/3] Running electron-packager (the other libraries are ignored)...");
   const out = await packager({
     dir: PROJECT_DIR,
     name: "Process Discovery Tracker",

@@ -8,7 +8,9 @@
   1. **Runtime dependency audit.** `npm audit --omit=dev` against both
      apps. Exits non-zero on any critical / high advisory (and on
      moderate too if -FailOnModerate). Use as a pre-commit / pre-push
-     hook or in CI.
+     hook or in CI. The capture app leaves out the libraries that only run
+     while another is installed (capture/shipped-deps.js); an advisory on
+     one of those is listed and does not fail the gate.
 
   2. **CHANGELOG header integrity.** Every `## [X.Y.Z]` version header
      present at the latest git tag must still be present in
@@ -45,6 +47,16 @@ function Audit-App([string]$appDir) {
   $name = Split-Path -Leaf $appDir
   Push-Location $appDir
   try {
+    if (Test-Path "shipped-deps.js") {
+      # Counts only the libraries that ship; the others are listed by name.
+      $split = node shipped-deps.js --audit | Out-String
+      if ($LASTEXITCODE -ne 0 -or -not $split.Trim()) { throw "npm audit for $name failed; refusing to report a clean audit." }
+      $s = $split | ConvertFrom-Json
+      return [PSCustomObject]@{
+        App = $name; Critical = [int]$s.critical; High = [int]$s.high; Moderate = [int]$s.moderate; Low = [int]$s.low
+        NotShipped = ($s.notShipped -join ", ")
+      }
+    }
     $json = npm audit --omit=dev --json 2>$null | Out-String
     $data = $null
     try { $data = $json | ConvertFrom-Json } catch { $data = $null }
@@ -167,7 +179,10 @@ foreach ($app in @("capture", "viewer")) {
     $results += Audit-App $dir
   }
 }
-$results | Format-Table -AutoSize
+$results | Format-Table App, Critical, High, Moderate, Low -AutoSize
+foreach ($r in $results) {
+  if ($r.NotShipped) { Write-Host "  $($r.App): not shipped, listed only: $($r.NotShipped)" -ForegroundColor Yellow }
+}
 
 foreach ($r in $results) {
   if ($r.Critical -gt 0 -or $r.High -gt 0) { $failed = $true }
