@@ -79,6 +79,13 @@ for (const [proc, b] of Object.entries(byProc)) {
     value_sources: tally(b.datas, "value_source"),       // §11e recovered-value source (label only, not the value)
     pct_with_automation_id: Math.round(100 * b.datas.filter((d) => d.automation_id).length / b.count),
     pct_with_name: Math.round(100 * b.datas.filter((d) => d.name).length / b.count),
+    // C32: how much of a click was read, as counts, never the words.
+    seen_by_pointer: b.datas.filter((d) => d.seen_by === "pointer").length,
+    names_from: tally(b.datas, "name_from"),
+    pct_with_column: Math.round(100 * b.datas.filter((d) => d.column).length / b.count),
+    pct_with_row: Math.round(100 * b.datas.filter((d) => d.row).length / b.count),
+    pct_with_page_address: Math.round(100 * b.datas.filter((d) => d.url).length / b.count),
+    chosen_from_a_list: b.datas.filter((d) => d.chosen_for).length,
     pct_with_value: Math.round(100 * b.datas.filter((d) => d.value != null).length / b.count),
   };
 }

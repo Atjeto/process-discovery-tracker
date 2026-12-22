@@ -498,14 +498,24 @@ function xlsxRows(files, sheetName) {
     fs.mkdirSync(path.join(BLANK, "screenshots"), { recursive: true });
     fs.copyFileSync(PNG_A, path.join(BLANK, "screenshots", "rec-1.png"));
     const second = stepId(NAMES[1]);
-    // A recorder-style screenshot on the second step (a blank project has none of its own).
+    // A recorder-style screenshot on the second step (a blank project has none of its own),
+    // with the place of its click as an analysis writes it (C32).
     await page.evaluate(async (sid) => {
-      const S = require("./session.js");
+      const S = require("./session.js"), s = require("./state.js").getSession();
+      s.stats = s.stats || {};
+      s.stats.meta = { ...s.stats.meta, pictures: { "screenshots/rec-1.png": { size: [1000, 625], crop: [0, 0, 0.5, 0.5], mark: [0.2, 0.3, 0.25, 0.34] } } };
       const anno = S.ensureAnnoShape(require("./state.js").getSession().annotations);
       anno.steps.find((x) => x.step_id === sid).evidence.screenshot_refs = ["screenshots/rec-1.png"];
       await S.persistAnnotations(anno, "fixture: a recorder screenshot");
     }, second);
     await selectStep(second);
+    d.part = await page.evaluate(() => {
+      const box = (sel) => { const e = document.querySelector('#step-seen-shots .step-shot-card[data-ref="screenshots/rec-1.png"] ' + sel); return e && e.getBoundingClientRect(); };
+      const side = document.getElementById("step-seen").getBoundingClientRect(), part = box(".pic-part"), img = box(".pic-part > img"), mark = box(".pic-mark");
+      if (!part || !img || !mark) return null;
+      return { ofSide: part.width / side.width, zoom: img.width / part.width,
+        markIn: mark.left >= part.left && mark.right <= part.right && mark.top >= part.top && mark.bottom <= part.bottom };
+    });
     await page.locator('#step-seen-shots .step-shot-card[data-ref="screenshots/rec-1.png"] [data-shot-act="remove"]').click({ timeout: T });
     await page.waitForSelector("#step-seen-shots .step-unhide-shots", { timeout: T });
     d.hidden = ((await session()).anno.steps.find((x) => x.step_id === second) || {}).hidden_screenshots;
@@ -529,6 +539,8 @@ function xlsxRows(files, sheetName) {
     await page.waitForFunction(() => ((require("./state.js").getSession().annotations.analyst_screenshots) || []).length === 2, null, { timeout: T });
     d.redone = { file: fs.existsSync(file) };
   } catch (e) { d.err = errText(e); }
+  record("(d) C32: a screenshot with the place of its click shows the part of it the work was in, across the card's side, the click marked",
+    !!(d.part && d.part.ofSide > 0.9 && Math.abs(d.part.zoom - 2) < 0.05 && d.part.markIn), JSON.stringify(d.part || d.err || null));
   record("(d) Remove: a recorder screenshot is only taken off the step (hidden_screenshots, its file stays, Show hidden screenshots offered); an added one leaves with its file, Ctrl+Z brings both back, Ctrl+Y takes them out again",
     !d.err && JSON.stringify(d.hidden) === '["screenshots/rec-1.png"]' && d.recFile && d.added &&
       !d.removed.entry && !d.removed.file && d.undone.file && !d.redone.file,

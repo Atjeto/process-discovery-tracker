@@ -123,14 +123,15 @@ def not_the_users(ev: dict) -> bool:
 def placeholder(ev: dict) -> bool:
     """True for a value the recorder read through the text pattern that is
     the control's own name: a web field's hint, read back as its value
-    (the field is empty)."""
+    (the field is empty). A field the recorder named by its label keeps the
+    hint itself as `hint` (C32)."""
     data = ev.get("data") if isinstance(ev, dict) else None
     if ev.get("type") != "interaction" or not isinstance(data, dict):
         return False
     if data.get("kind") != "value_changed" or data.get("value_source") != "text_pattern":
         return False
     value = _text(data.get("value"))
-    return bool(value) and value == _text(data.get("name"))
+    return bool(value) and value in (_text(data.get("name")), _text(data.get("hint")))
 
 
 def leave_out_before_coalescing(events: list[dict[str, Any]] | None

@@ -38,7 +38,8 @@ def draw(folder: Path, project: dict[str, Any]) -> dict[str, Any]:
     """The page of `project`: its blocks and its map."""
     anno = project.get("annotations") or {}
     manifest = project.get("manifest") or {}
-    stats = {"case_stats": project.get("case_stats") or [], "meta": {"app_names": project.get("app_names") or {}}}
+    stats = {"case_stats": project.get("case_stats") or [], "meta": {
+        "app_names": project.get("app_names") or {}, "pictures": project.get("pictures") or {}}}
     events = read_events(folder, step_event_ids(anno.get("steps"), set()))
     blocks = pdd_export.page_blocks(folder, annotations=anno, stats=stats, manifest=manifest, events=events,
                                     as_is=bool(project.get("as_is")), to_be=bool(project.get("to_be")),

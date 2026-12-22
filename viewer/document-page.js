@@ -15,7 +15,11 @@
 
 const { escapeHtml, escapeAttr } = require("./dom.js");
 const { DOC_FIELDS } = require("./checklist.js");
+const { partHtml } = require("./picture-part.js");
 const { DESC_HINT } = require("./step-editor.js");
+
+// The box a part of a screenshot prints in: 6 by 4.2 inches (pdd_export _PART_W, _PART_H).
+const PRINTED = 6 / 4.2;
 
 const FIELD = new Map(DOC_FIELDS.map((f) => [f.key, f]));
 
@@ -67,6 +71,9 @@ function blockHtml(b, look) {
       '" title="Open in Process"><img alt="' + escapeAttr(b.alt) + '"></button>';
     case "img": {
       const src = look.image(b.src);
+      // The part of it the Word file shows, as large as it prints there.
+      const part = src ? partHtml(b.place, src, b.alt, PRINTED) : "";
+      if (part) return '<div class="doc-shot-part">' + part + "</div>";
       return src ? '<img class="doc-shot" loading="lazy" alt="' + escapeAttr(b.alt) + '" src="' + escapeAttr(src) + '"' +
         (b.w && b.h ? ' width="' + b.w + '" height="' + b.h + '"' : "") + ">" : '<p class="doc-small">' + escapeHtml(b.alt) + "</p>";
     }

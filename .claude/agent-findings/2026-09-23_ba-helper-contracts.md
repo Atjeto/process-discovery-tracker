@@ -1253,3 +1253,18 @@ Why: the notes of a call became a straight line of steps, and what was read show
 - **The reader** (`viewer/notes-paste.js` `parseNotes(text, fields, { systems, title })`), pure and rule based: `{ steps: [{ name, description, system?, only_when?, links? }], lines, fields, decisions, unread: [{ line, text }] }`, a link's `to` an index or "end". A new wording is a rule and a test there. Where a rule guesses, `unread` says so with the words that change it.
 - **The box** (`viewer/views/notes-box.js`): `#notes-start` on Process while a `blank` or `video` project has no step, `.modal-notes` from *Paste notes...* elsewhere. Its canvas and its drawing are its own; nothing is written to the folder before *Use these N steps*, one undoable edit.
 - An always link needs no condition in `readiness.js`.
+
+## C32. What is under the click (piece 6 of the whole-app design, approved by the owner, 2026-12-22)
+
+Why: a click no control reported was lost, a cell had neither column nor row, a field was named by its hint, and the picture was not of the moment Save was clicked. The decision is ADR-0034; the fields are in SCHEMA.md under `interaction` data.
+
+- **No mouse hook, never a key.** `ButtonWatch.cs` asks for the left button's state only (ADR-0001 stands). `interactions.read_clicks: false` turns it off, sent in `hello` as `read_clicks: false`.
+- **One press is one act** (`PressRules`): it joins the event the control reports, or is written itself with `seen_by: "pointer"`. A drag, marked text and a click into a field are no act.
+- **`chosen_for`** goes only on what a list is made of: a list or menu entry; a calendar's day (a button named by one or two digits); a plain element starting where a field that is not typed into starts. Never on a form's own button, link, check box or tab.
+- **The time of an interaction is the act's** (`at`, `events.js` `isoAt`), believed when not in the future and at most 60 s old.
+- **A password's value is never read**, and its region never OCRed, whatever names the field.
+- **The picture at a click**: one `screenshot` line from the recorder, one `screenshot` system event with `press`, `screen`, `window`, `at`; its draft is the click's.
+- **The part shown** is decided once, in `picture_places.py`, into `stats.json` meta `pictures`; the viewer and `word_picture.py` only draw it. The file is never cut.
+- **The words** (`control_words.py`, `viewer/control-words.js`) are one rule, pinned by `shared/control-words-golden.json`.
+- `scripts/inspect-events.js` prints counts of the new fields, never their content.
+- `ANALYSIS_FORMAT` is 8.

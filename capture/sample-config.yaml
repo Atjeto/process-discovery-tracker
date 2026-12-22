@@ -42,6 +42,7 @@ screenshots:
   enabled: true
   quality: 60                 # JPEG quality 1-100
   on_app_switch: true
+  on_click: true              # each click on a button or a link: the screen as it was filled in
   on_screen_change: true      # another window title in the same program (a web page, a form)
   on_marker_fire: true
   on_idle_resume_minutes: 5   # minimum idle duration before resume triggers a screenshot
@@ -63,3 +64,7 @@ interactions:
   # only when you need to debug missing events or focus tracking.
   # Expect ~3-5x more events per session.
   verbose: false
+  # Read what is under each click (the column and row of a cell, a tile that
+  # reports nothing) and take a picture at it. Turn off only when security
+  # software objects; the controls that report themselves are still recorded.
+  read_clicks: true

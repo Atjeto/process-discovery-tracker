@@ -25,6 +25,7 @@
 const AC = require("./analyst-content.js");
 const { isBrowserChrome } = require("./recognition.js");
 const { SECRET_VALUE, isBlankValue } = require("./step-facts.js");
+const Words = require("./control-words.js");
 
 const NAME_MAX = 80;
 const TEXT_MAX = 120;
@@ -172,11 +173,15 @@ function _t(v) { return typeof v === "string" ? v.trim() : ""; }
 
 /* { field, value } when the interaction entered a value into a field, else
    null: a secret the recorder redacted reads "typed (hidden)"; an empty web
-   field, the browser's own bar and a choice named by its option are none. */
+   field, the browser's own bar and a choice named by its option are none. A
+   choice in a list a field opened is that field's value, a cell its column
+   (C32). */
 function entered(data) {
   if (!data || typeof data !== "object" || isBrowserChrome(data)) return null;
   let value;
-  if (TYPED.has(data.kind)) {
+  const chosen = Words.choice(data);
+  if (chosen) value = chosen.value;
+  else if (TYPED.has(data.kind)) {
     if (data.value_redacted === true) value = SECRET_VALUE;
     else {
       value = _t(data.value);
@@ -185,12 +190,12 @@ function entered(data) {
   } else if (data.kind === "selection_changed" && data.control_type !== "TabItem" && data.control_type !== "Tab") {
     value = _t(data.selected_value);
     const label = _t(data.meaningful_name) || _t(data.name);
-    if (!value || label === value) return null;
+    if (!value || label === value || Words.isCell(data)) return null;
   } else {
     return null;
   }
   if (value.length > VALUE_MAX) value = value.slice(0, VALUE_MAX - 1) + "…";
-  let field = _t(data.meaningful_name) || _t(data.name) || _t(data.automation_id) || "(unnamed field)";
+  let field = chosen ? chosen.field : Words.fieldName(data) || _t(data.automation_id) || "(unnamed field)";
   // A page that asks "Enter the password for ana@example.com" would show the
   // login; a date field known only by its format ("MM-DD-YYYY") is a date
   // (pdd_export.secret_label, _DATE_FORMAT).

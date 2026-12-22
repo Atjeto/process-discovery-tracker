@@ -206,8 +206,9 @@ function fireScreenshot(kind, opts) {
    is the fallback: no recorder, a recorder that could not, or the "all
    screens" setting. Our own windows are dimmed for the grab except those
    Windows already leaves out of captures (the bar), so the bar no longer
-   blinks at each screenshot. Returns a relative path, an array of them, or
-   null. */
+   blinks at each screenshot. Returns { path, screen, window } (the last two
+   the parts of the desktop the picture and the window in front take, when the
+   recorder took it), a relative path, an array of them, or null. */
 async function grabScreen(shotTracker, shotSession) {
   const folder = path.join(shotSession.sessionFolder, "screenshots");
   const mode = config.screenshots.display;
@@ -230,7 +231,7 @@ async function grabScreen(shotTracker, shotSession) {
     } finally {
       restore();
     }
-    if (answer && answer.ok) return "screenshots/" + name;
+    if (answer && answer.ok) return { path: "screenshots/" + name, screen: answer.screen, window: answer.window };
     bootLog(`recorder screenshot failed (${answer && answer.error}); the capture app takes it`);
     if (shotTracker.getStatus().stopped) return null;
   }
@@ -255,7 +256,8 @@ async function takeScreenshot(kind, shotTracker, shotSession, expect) {
     // captureScreenshot returns string|string[]. Emit one system
     // event per file so the timeline shows a dot for each display
     // when display="all".
-    const paths = Array.isArray(result) ? result : [result];
+    const place = result.path ? result : null;
+    const paths = Array.isArray(result) ? result : [place ? place.path : result];
     // A grab takes about a second: a page the SME left meanwhile would be
     // shown under the step before, so a screenshot asked for by the poll is
     // kept only while its window is still in front (lane LF-SHOT).
@@ -266,7 +268,7 @@ async function takeScreenshot(kind, shotTracker, shotSession, expect) {
       bootLog(`screenshot dropped: the window changed during the grab (${expect.app})`);
       return;
     }
-    for (const p of paths) shotTracker.fireSystem(kind || "screenshot", { path: p });
+    for (const p of paths) shotTracker.fireSystem(kind || "screenshot", place ? { ...place, path: p } : { path: p });
   } catch (e) {
     bootLog(`screenshot failed: ${e && e.message}`);
     if (!screenshotFailureNotified && tracker === shotTracker) {
@@ -861,9 +863,19 @@ async function startRecorderForSession() {
         verbose: !!(config.interactions && config.interactions.verbose),
         debounceMs: config.interactions && config.interactions.debounce_ms,
         ocr: !!(config.interactions && config.interactions.ocr),
-        onEvent: (data) => {
+        readClicks: !(config.interactions && config.interactions.read_clicks === false),
+        // The pictures at a click go straight into the recording's folder.
+        clickShots: config.screenshots.enabled && config.screenshots.on_click !== false
+          ? { folder: path.join(session.sessionFolder, "screenshots"), quality: config.screenshots.quality } : null,
+        onClickShot: (d) => {
+          if (!tracker || !d.file) return;
+          const { file, ...place } = d;
+          try { tracker.fireSystem("screenshot", { ...place, path: "screenshots/" + path.basename(String(file)) }, d.press); }
+          catch (e) { bootLog(`click screenshot not written: ${e && e.message}`); }
+        },
+        onEvent: (data, at) => {
           if (!tracker) return;
-          try { tracker.fireInteraction(data); }
+          try { tracker.fireInteraction(data, at); }
           catch (e) { bootLog(`fireInteraction failed: ${e && e.message}`); }
           // The browser watchdog: something the SME did in this program was
           // recorded (a program's own change, marked, is not).

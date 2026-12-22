@@ -172,3 +172,17 @@ test("interactionEvent passes through ocr_text (recovered label)", () => {
   assert.strictEqual(ev.data.identity_source, "ocr");
   assert.strictEqual(ev.data.ocr_text, "Submit Claim");
 });
+
+test("an interaction is stamped with the moment it was done, never one ahead or long ago (C32)", () => {
+  const { isoAt } = require("../events.js");
+  const now = Date.parse("2026-12-22T09:00:00.000Z");
+  assert.equal(isoAt(now - 900, now), "2026-12-22T08:59:59.100Z");
+  for (const bad of [undefined, null, NaN, now + 5, now - 61_000]) assert.equal(isoAt(bad, now), "2026-12-22T09:00:00.000Z");
+});
+
+test("what was under a click reaches events.jsonl (C32)", () => {
+  const words = { name_from: "beside", hint: "MM-DD-YYYY", column: "Status", row: "SO-48213", chosen_for: "Status",
+    rect: [24, 783, 47, 21], url: "https://desk.example.com/orders", press: 1000, seen_by: "pointer" };
+  const ev = interactionEvent("s", { kind: "invoked", name: "Save", extra: 1, ...words });
+  assert.deepEqual(ev.data, { kind: "invoked", name: "Save", ...words });
+});

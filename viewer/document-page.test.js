@@ -34,6 +34,8 @@ test("a step has its description as a place, and one act that opens it in Proces
 
 test("a picture that is not in the folder is said by its words", () => {
   assert.ok(html({ t: "img", src: "a.png", alt: "Order", w: 600, h: 300 }).includes('width="600" height="300"'));
+  const part = html({ t: "img", src: "a.png", alt: "Order", w: 600, h: 300, place: { size: [600, 300], crop: [0, 0, 0.5, 1], mark: null } });
+  assert.ok(part.startsWith('<div class="doc-shot-part">') && part.includes('alt="Order"'), "C32: the part the Word file prints");
   assert.equal(html({ t: "img", src: "gone.png", alt: "Order" }), '<p class="doc-small">Order</p>');
 });
 

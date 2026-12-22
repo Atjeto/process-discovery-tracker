@@ -304,7 +304,8 @@ the Document is still `overview`: until ADR-0032 it was the Overview.
     opens the menu of what is done to the step (`showStepContextMenu`, a real
     `role="menu"`: the arrows, Home, End, Enter, Escape).
   - **Where it was seen** (`#step-seen`, `views/step-seen.js`): the video at
-    the step's moment, its screenshots, *Play*, *Show on timeline*, a chip for
+    the step's moment, its screenshots (each by the part the work was in, the
+    click marked, `picture-part.js`, C32; a click opens the whole picture), *Play*, *Show on timeline*, a chip for
     every time it was done (`#step-seen-in .sp-occ`; a click selects that
     time) and what was said.
   - **What an act reaches.** With *The process* shown, an act on a step
@@ -525,6 +526,8 @@ their module as `<name>.test.js`.
 | `reference-maps.js` | The edited maps store (ADR-0019): `annotations.reference_maps[]` plus `derived_maps/<id>.bpmn`; a new copy's row with nothing written (`forkEntry`, lane MV) or written at once (`fork`), keeping the signature of the maps its steps drew (`forked_from_steps`, lane FX2); for a copy made before that was kept, whether it is out of date (`isStale`: the signature of the process it was made from, `processSignature`, against the current one; a byte hash for a copy made before signatures) |
 | `asis-freshness.js` | Whether an edited copy was made from the steps as they are now (lane FX2): `stepsMapSignature` (every map of the project, its boxes and lines, each box's notes, files, system, hand marker, sub-process and waste mark, C25's Done by when a step has one, and the Trigger and the Result), `copyStale` (the signature a copy kept, either form: the current one, or `stepsMapSignature(..., true)`, the one a copy made while C25's Automation choice existed kept, with its choices; else `reference-maps.js` `isStale`), `chosenAsIsStale` for the Process page's line and the checklist. |
 | `checklist.js` | Pure: the acts that fit the project and which are done (`pathState`), the next one (`nextAct`, `nextActText`), the document's fields with their questions (`DOC_FIELDS`), and the messages without steps, a map or an analysis. |
+| `control-words.js` | Contract C32, pure: what an action was on, in the words on the screen (a cell's column and row, what a choice was made for), the pipeline's rule (`shared/control-words-golden.json` pins both). |
+| `picture-part.js` | Contract C32, pure: a screenshot by the part `stats.json` meta `pictures` names, the click marked; used by the step card and the Document. |
 | `document-draw.js`, `document-page.js` | The Document's page: asked for at every change, one run at a time (`request`), and its blocks as elements, the contents and what is left in each section (pure). |
 | `recognition.js` | Platform recognition of an interaction (ADR-0011), for the step card's list of recorded actions. |
 | `identity-line.js` | The one readable line per captured control in that list (no marker on it: a project is recorded once, lane CC). |
@@ -736,9 +739,8 @@ itself:
 - **On open**, when `normalize-result.analysisNeed(session)` says so: no
   `stats.json` or `analysis.json`, or an `analysis.json` whose `format` is
   missing or lower than `ANALYSIS_FORMAT` (the number
-  `normalization/pipeline_stages.py` writes, 5 now: 4 gave the project
-  line its `coverage_caveat`, lane FX1, and 5 cut the PDD's rows the
-  Overview no longer shows). Once per folder in a
+  `normalization/pipeline_stages.py` writes; SCHEMA.md says what each
+  number brought). Once per folder in a
   window, never from an analysis's own reload, and not while
   `annotations.json` cannot be read.
 - **After a change the drafts depend on**: *Apps outside the process*, a

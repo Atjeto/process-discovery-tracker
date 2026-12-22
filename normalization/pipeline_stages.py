@@ -44,6 +44,7 @@ from step_suggest import (
 )
 import app_vocab
 from app_names import build_app_names, page_systems
+from picture_places import picture_places
 import stats_compute as stats
 from session_io import (write_annotations, compute_screenshot_hashes, has_recording, Staging,
                         plain_path)
@@ -276,7 +277,10 @@ def _visible_steps(existing_anno: dict) -> list[dict[str, Any]]:
 # 2026-09-26): `pdd_data`, `pdd_time` and `steps_signature` are cut.
 # 6: drafts are named from their fields, a sign-in is left out, a browser
 # page is named by its address, and the map is also laid out for the screen.
-ANALYSIS_FORMAT = 7
+# 7: each step of the process is stored once (C28). 8: what was under each click names
+# the drafts, and the part of a screenshot the work was in is kept with it
+# (meta `pictures`, C32).
+ANALYSIS_FORMAT = 8
 
 
 def _run_stats(
@@ -349,6 +353,8 @@ def _run_stats(
         "app_vocabulary_hits_by_id": vocab_summary.get("vocabs_hit") or {},
         "vocab_coverage": vocab_summary.get("coverage") or {},
         "app_names": vocab_summary.get("app_names") or {},
+        # C32: the part of each screenshot the work was in.
+        "pictures": picture_places(classified),
     }
 
     stats_path = session_folder / "stats.json"

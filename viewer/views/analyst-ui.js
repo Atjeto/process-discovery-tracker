@@ -26,6 +26,7 @@ const SPM = require("../sub-process-maps.js");
 const SystemNames = require("../system-names.js");
 const RO = require("../read-only.js");
 const SmeGives = require("../sme-gives.js");
+const { partHtml } = require("../picture-part.js");
 // Lazy: the Document page's unit tests load this module without a page.
 const Video = () => require("./flow-view-video.js");
 
@@ -63,11 +64,12 @@ function fileUrl(rel) {
 function shotsOf(step) {
   const s = _sess();
   if (!s || !step) return [];
+  const places = (s.stats && s.stats.meta && s.stats.meta.pictures) || {};
   const origin = recordingStartMs(s);
   const takenAt = {};
   for (const ev of s.events || []) if (ev && ev.type === "system" && ev.data && ev.data.path) takenAt[ev.data.path] = ev.timestamp;
   return AC.stepShots(step, (s.annotations || {}).analyst_screenshots).map((sh) => Object.assign({}, sh, {
-    url: fileUrl(sh.rel), time: sinceStart(sh.at || takenAt[sh.rel], origin),
+    url: fileUrl(sh.rel), time: sinceStart(sh.at || takenAt[sh.rel], origin), place: places[sh.rel],
   })).filter((sh) => sh.url);
 }
 
@@ -122,12 +124,13 @@ function stepShotsHtml(step) {
   // else the step's first.
   const chosen = shots.find((sh) => sh.ref === step.pdd_screenshot);
   const printed = chosen || shots[0] || null;
+  const alt = (sh) => "Screenshot" + (sh.time ? " at " + sh.time : "");
   const shotHtml = shots.map((sh) => {
     const inPdd = !!printed && printed.ref === sh.ref;
     return '<div class="step-shot-card" data-ref="' + escapeAttr(sh.ref) + '" data-kind="' + sh.kind + '">' +
       '<button type="button" class="step-shot" data-ref="' + escapeAttr(sh.ref) + '" data-rel="' + escapeAttr(sh.rel) + '" title="' +
-        escapeAttr((sh.time ? sh.time + ": " : "") + "open it full size") + '"><img src="' + escapeAttr(sh.url) + '" alt="' +
-        escapeAttr("Screenshot" + (sh.time ? " at " + sh.time : "")) + '">' + (sh.time ? '<span class="stamp">' + escapeHtml(sh.time) + "</span>" : "") + "</button>" +
+        escapeAttr((sh.time ? sh.time + ": " : "") + "open the whole picture") + '">' + (partHtml(sh.place, sh.url, alt(sh), 1.6) ||
+        '<img src="' + escapeAttr(sh.url) + '" alt="' + escapeAttr(alt(sh)) + '">') + (sh.time ? '<span class="stamp">' + escapeHtml(sh.time) + "</span>" : "") + "</button>" +
       '<div class="step-shot-acts">' +
         '<button type="button" class="link-btn' + (inPdd ? " on" : "") + '" data-shot-act="pdd" aria-pressed="' + inPdd + '" title="' +
           escapeAttr(!inPdd ? "Print this screenshot under the step in the PDD, in place of the one it prints now"

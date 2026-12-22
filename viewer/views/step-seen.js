@@ -242,7 +242,6 @@ function show(step, onPick) {
     chipsHtml(occ, runs.length, step.step_id, recordingStartMs(s), _clockNoun(), _openIds(occ, path));
   $("btn-step-jump").hidden = !AC.hasTime(step);
   const drawn = (id) => !!($(id) && $(id).childElementCount);
-  aside.classList.toggle("no-video", video.hidden);
   aside.hidden = !(chips || !video.hidden || drawn("step-seen-shots") || drawn("step-seen-said"));
   if (_cuedId !== step.step_id) _cue(step.step_id);
 }

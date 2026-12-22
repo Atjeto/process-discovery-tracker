@@ -63,6 +63,13 @@ public class ScreenShooterTests {
         Assert.True(data.GetProperty("ok").GetBoolean());
         Assert.Equal(@"D:\rec\a.jpg", data.GetProperty("path").GetString());
         Assert.False(data.TryGetProperty("error", out _));
+        Assert.False(data.TryGetProperty("screen", out _));
+
+        // Where the picture and the window in front are on the desktop (C32).
+        using var placed = JsonDocument.Parse(ScreenShooter.Reply("s3", true, @"D:\rec\a.jpg", null, Opts, new Box(2560, 0, 1920, 1080), new Box(2600, 40, 1200, 900)));
+        var pd = placed.RootElement.GetProperty("data");
+        Assert.Equal(new[] { 2560, 0, 1920, 1080 }, pd.GetProperty("screen").EnumerateArray().Select(v => v.GetInt32()));
+        Assert.Equal(new[] { 2600, 40, 1200, 900 }, pd.GetProperty("window").EnumerateArray().Select(v => v.GetInt32()));
 
         using var failed = JsonDocument.Parse(ScreenShooter.Reply("s2", false, null, "no screen found", Opts));
         var fd = failed.RootElement.GetProperty("data");

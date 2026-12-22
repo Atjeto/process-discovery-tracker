@@ -1,0 +1,15 @@
+{
+  "_comment": "Contract C32: what an action was on, in the words on the screen. Read by normalization/test/test_control_words.py and viewer/control-words.test.js; change the two rules together.",
+  "cases": [
+    { "why": "a choice in the list a cell opened", "data": { "kind": "invoked", "control_type": "ListItem", "name": "Done", "chosen_for": "Status", "row": "SO-48213" }, "field": "Done", "choice": ["Status", "Done"], "phrase": "chose \"Done\" for Status (SO-48213)" },
+    { "why": "a choice in a field's list, no row", "data": { "kind": "selection_changed", "control_type": "ListItem", "name": "Express", "selected_value": "Express", "chosen_for": "Priority" }, "field": "Express", "choice": ["Priority", "Express"], "phrase": "chose \"Express\" for Priority" },
+    { "why": "a cell is its column", "data": { "kind": "invoked", "control_type": "DataItem", "name": "Open", "column": "Status", "row": "SO-48213" }, "field": "Status", "choice": null, "phrase": "clicked Status (SO-48213)" },
+    { "why": "the cell that names the row is the record", "data": { "kind": "selection_changed", "control_type": "DataItem", "name": "SO-48213", "selected_value": "SO-48213", "column": "Order", "row": "SO-48213" }, "field": "Order", "choice": null, "phrase": "clicked SO-48213" },
+    { "why": "a value typed into a cell", "data": { "kind": "value_changed", "control_type": "DataItem", "name": "C2", "value": "Done", "column": "Status", "row": "SO-48213" }, "field": "Status", "choice": null, "phrase": null },
+    { "why": "a field in a cell without a name of its own", "data": { "kind": "value_changed", "control_type": "Edit", "name": "", "value": "02.10.2026", "column": "Due date", "row": "SO-48213" }, "field": "Due date", "choice": null, "phrase": null },
+    { "why": "a named field in a cell keeps its name", "data": { "kind": "value_changed", "control_type": "Edit", "name": "New date", "value": "02.10.2026", "column": "Due date" }, "field": "New date", "choice": null, "phrase": null },
+    { "why": "a vocabulary's name wins", "data": { "kind": "invoked", "control_type": "DataItem", "name": "Open", "meaningful_name": "Order status", "column": "Status" }, "field": "Order status", "choice": null, "phrase": null },
+    { "why": "a cell whose column has no heading", "data": { "kind": "selection_changed", "control_type": "DataItem", "name": "A2", "selected_value": "A2" }, "field": "A2", "choice": null, "phrase": null },
+    { "why": "a button is none of it", "data": { "kind": "invoked", "control_type": "Button", "name": "Save" }, "field": "Save", "choice": null, "phrase": null }
+  ]
+}

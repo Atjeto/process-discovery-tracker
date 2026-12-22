@@ -201,7 +201,8 @@ def page_systems(events: list[dict[str, Any]] | None) -> dict[str, str]:
     system and whose title does not ("Work list - Google Chrome" on
     acme.quickbase.com: "Quickbase"). A window is on the address the address
     bar showed last in its browser, the one it had most often when its title
-    was seen under several. The system is the one `sites` lists for the
+    was seen under several; an action the recorder wrote with its page's
+    address (`url`, C32) is on that one. The system is the one `sites` lists for the
     address; for any other address the title's own site (site_name) goes
     first, and a window without one is named by the address itself. A title
     a named rule knows ("Salesforce") is left to it. The names travel with
@@ -228,6 +229,8 @@ def page_systems(events: list[dict[str, Any]] | None) -> dict[str, str]:
             if data.get("kind") == "value_changed":
                 host[key] = host_of(data.get("value"))
             continue
+        if data.get("url"):
+            host[key] = host_of(data["url"]) or host.get(key, "")
         if isinstance(title, str) and title.strip() and host.get(key):
             seen[(key, title)][host[key]] += 1
     out: dict[str, str] = {}

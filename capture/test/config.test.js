@@ -78,6 +78,8 @@ test("loadConfig: always supplies the keys main.js consumes without a fallback",
   assert.strictEqual(typeof config.screenshots.on_idle_resume_minutes, "number");
   assert.strictEqual(typeof config.screenshots.display, "string");
   assert.strictEqual(config.screenshots.on_screen_change, true, "a screenshot per screen by default (lane LF-SHOT)");
+  assert.strictEqual(config.interactions.read_clicks, true, "what is under a click is read by default (C32)");
+  assert.strictEqual(config.screenshots.on_click, true, "a screenshot at each click on a button by default (C32)");
   assert.strictEqual(typeof config.interactions.max_restarts_per_session, "number");
 });
 

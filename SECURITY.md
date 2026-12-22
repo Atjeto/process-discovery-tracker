@@ -66,7 +66,7 @@ No data leaves the device unless the operator explicitly moves a session folder.
 | Screenshots | Taken by PDT's own recorder (the C# sidecar) with the Windows GDI API, one screen at a time; Electron's built-in `desktopCapturer` API when the recorder is not running. No third-party screen-capture binaries shipped. |
 | Global hotkeys | Registered via Electron `globalShortcut`. Default Ctrl+Shift+S/E/P/Y. Configurable. |
 | OBS control | JSON-RPC over WebSocket to `127.0.0.1:4455` only. Authenticatable. |
-| Interaction recording | Subscribes to Windows UI Automation events via the in-box `UIAutomationCore.dll`. Same API used by Narrator, NVDA, Inspect.exe. No `SetWindowsHookEx`, no DLL injection, no keyboard / mouse hooks. C# sidecar runs as a separate process, NDJSON over stdio to the Electron main process. |
+| Interaction recording | Subscribes to Windows UI Automation events via the in-box `UIAutomationCore.dll`. Same API used by Narrator, NVDA, Inspect.exe. No `SetWindowsHookEx`, no DLL injection, no keyboard / mouse hooks. To read the control under a click it asks Windows whether the left mouse button is down (`GetAsyncKeyState`, that button only, never a key; ADR-0034); `interactions.read_clicks: false` turns this off. C# sidecar runs as a separate process, NDJSON over stdio to the Electron main process. |
 | Process injection | None. |
 | DLL hooking | None. |
 | Driver loading | None. |
@@ -184,7 +184,7 @@ Three reasons:
 | Filesystem access | Inherits the user's normal filesystem privileges. The recorder does **not** read or write files itself; it emits events over stdio to the parent. |
 | Network access | None. The recorder makes no socket calls. |
 | API surface | `UIAutomationCore.dll` (in-box Windows component). Same API Narrator and NVDA use. |
-| What the recorder does NOT do | No `SetWindowsHookEx`. No DLL injection. No keyboard / mouse hooks. No process memory reads. No driver loading. No COM hijacking of third-party servers. |
+| What the recorder does NOT do | No `SetWindowsHookEx`. No DLL injection. No keyboard / mouse hooks. No reading of a key's state. No process memory reads. No driver loading. No COM hijacking of third-party servers. |
 
 ### IPC mechanism
 

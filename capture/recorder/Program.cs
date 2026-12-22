@@ -145,7 +145,21 @@ public static class Program {
                         // captured TWICE -- a silent data-integrity bug found by
                         // the stress harness (4 invokes -> 8 events).
                         subscriber?.Stop();
-                        subscriber = new UiaSubscriber(options, onEvent, verbose, debounceMs, ocr, hostProcess, onActivity);
+                        // click_shots: where to put the picture taken at each
+                        // click that may end a step (PressShots); absent, none.
+                        PressShots? clickShots = null;
+                        if (doc.RootElement.TryGetProperty("click_shots", out var csEl) &&
+                            csEl.ValueKind == JsonValueKind.Object &&
+                            csEl.TryGetProperty("folder", out var cfEl) && cfEl.ValueKind == JsonValueKind.String &&
+                            Path.IsPathFullyQualified(cfEl.GetString()!)) {
+                            var q = csEl.TryGetProperty("quality", out var cqEl) && cqEl.TryGetInt32(out var qv) ? qv : 60;
+                            clickShots = new PressShots(cfEl.GetString()!, q, onEvent);
+                        }
+                        subscriber = new UiaSubscriber(options, onEvent, verbose, debounceMs, ocr, hostProcess, onActivity,
+                                                       clickShots, () => Volatile.Read(ref paused) != 0) {
+                            // read_clicks: false leaves the mouse button alone.
+                            WatchesButton = !(doc.RootElement.TryGetProperty("read_clicks", out var rcEl) && rcEl.ValueKind == JsonValueKind.False),
+                        };
                         subscriber.Start();
                         break;
                     }

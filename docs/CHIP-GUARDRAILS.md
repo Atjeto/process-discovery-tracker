@@ -78,7 +78,8 @@ every push.
    pinned by one golden. *Guards:* the shared goldens
    (`process-label-golden.json`, `screen-label-golden.json`,
    `run-differences-golden.json` (the stretches left out of the analysis
-   too), `flow-links-golden.json`, `sub-process-maps-golden.json`) pinned
+   too), `flow-links-golden.json`, `sub-process-maps-golden.json`,
+   `control-words-golden.json`) pinned
    from both sides (`test_process_label.py`, `test_screen_label.py`,
    `test_run_differences_golden.py`, `test_flow_links_golden.py`,
    `test_app_names.py` and the pipeline's test of the sub-process maps;

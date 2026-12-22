@@ -6,11 +6,20 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-function makeEvent(type, sessionId, data) {
+/* The time of an interaction: when it was done, as the recorder says (`at`,
+   ms since 1970), as long as that is believable: not ahead of now, and not
+   longer ago than an address or a typed value can wait to be written. */
+const AT_MAX_AGE_MS = 60_000;
+function isoAt(at, now) {
+  const t = now === undefined ? Date.now() : now;
+  return Number.isFinite(at) && at <= t && t - at <= AT_MAX_AGE_MS ? new Date(at).toISOString() : new Date(t).toISOString();
+}
+
+function makeEvent(type, sessionId, data, at) {
   return {
     event_id: crypto.randomUUID(),
     type,
-    timestamp: nowIso(),
+    timestamp: isoAt(at),
     session_id: sessionId,
     data,
   };
@@ -33,14 +42,14 @@ function markerEvent(sessionId, { markerType, label, reason }) {
   });
 }
 
-function systemEvent(sessionId, kind, payload) {
+function systemEvent(sessionId, kind, payload, at) {
   return makeEvent("system", sessionId, {
     kind,
     ...(payload || {}),
-  });
+  }, at);
 }
 
-function interactionEvent(sessionId, data) {
+function interactionEvent(sessionId, data, at) {
   if (!data || typeof data.kind !== "string") {
     throw new Error("interactionEvent requires data.kind");
   }
@@ -71,12 +80,15 @@ function interactionEvent(sessionId, data) {
     // Without these allowlist entries the recorder's fields are silently
     // dropped before they reach events.jsonl.
     "framework", "identity_source", "confidence", "value_source", "ocr_text",
+    // C32 (ADR-0034): what was under the click, in the words on the screen,
+    // and where it was. SCHEMA.md says each.
+    "name_from", "hint", "column", "row", "chosen_for", "rect", "url", "press", "seen_by",
   ]);
   const shaped = {};
   for (const [k, v] of Object.entries(data)) {
     if (allowed.has(k) && v !== null && v !== undefined) shaped[k] = v;
   }
-  return makeEvent("interaction", sessionId, shaped);
+  return makeEvent("interaction", sessionId, shaped, at);
 }
 
-module.exports = { activityEvent, markerEvent, systemEvent, interactionEvent, nowIso };
+module.exports = { activityEvent, markerEvent, systemEvent, interactionEvent, nowIso, isoAt };

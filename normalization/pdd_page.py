@@ -22,8 +22,10 @@ The blocks, in the order the document prints them; every one may carry
   {"t": "map", "which", "path", "alt"}       a picture of a map: which file it
                                              is drawn from ("steps", "as_is",
                                              "to_be") and the map in it
-  {"t": "img", "src", "alt", "w", "h"}       a screenshot, relative to the
-                                             project folder, its size in pixels
+  {"t": "img", "src", "alt", "w", "h", "place"}  a screenshot, relative to the
+                                             project folder, its size in pixels,
+                                             the part of it to show
+                                             (picture_places) or null
   {"t": "attachments", "rows": [[label, file]]}
 """
 
@@ -102,9 +104,9 @@ class Page:
     def map(self, picture: MapPicture, alt: str) -> None:
         self._add("map", which=picture.which, path=picture.path, alt=alt)
 
-    def image(self, src: str, alt: str, size) -> None:
+    def image(self, src: str, alt: str, size, place=None) -> None:
         w, h = size or (None, None)
-        self._add("img", src=src, alt=alt, w=w, h=h)
+        self._add("img", src=src, alt=alt, w=w, h=h, place=place)
 
     def attachments(self, rows) -> None:
         self._add("attachments", rows=[list(r) for r in rows])

@@ -131,6 +131,8 @@ except ImportError:
     _DocxImage = OxmlElement = qn = RT = None
     Pt = Inches = RGBColor = None
 
+import control_words
+import word_picture
 from _dt import parse_ts_or_none as _parse_ts
 from handoff_versions import HISTORY_HEADER, history_rows, version_line
 from library import PROJECT_FILE as LIBRARY_FILE, load_library
@@ -540,6 +542,8 @@ class _Session:
         # 2.0.1: the folder beside the document its attachments travel in.
         self.attachments_dir = None
         meta = self.stats.get("meta") or {}
+        # C32: the part of each screenshot the work was in (picture_places).
+        self.pictures = meta.get("pictures") if isinstance(meta.get("pictures"), dict) else {}
         self.app_names = meta.get("app_names") or {}
         config = self.manifest.get("config")
         worker = config.get("worker") if isinstance(config, dict) else None
@@ -1014,10 +1018,14 @@ def _entered(data) -> tuple[str, str] | None:
     whitespace (an empty web field) is no value; the browser's address bar
     is a navigation, never a field; and a choice whose control is named by
     the option itself (a list item "Croatia", a cell "A2") names no field:
-    the option text is never a field's name."""
+    the option text is never a field's name. A choice in a list a field
+    opened is that field's value, and a cell is its column (C32)."""
     if not isinstance(data, dict) or is_browser_chrome(data):
         return None
     kind = data.get("kind")
+    chosen = control_words.choice(data)
+    if chosen:
+        return chosen[0], chosen[1] if len(chosen[1]) <= _VALUE_MAX else chosen[1][:_VALUE_MAX - 1] + "…"
     if kind in _TYPED_KINDS:
         if data.get("value_redacted") is True:
             value = SECRET_VALUE
@@ -1030,14 +1038,13 @@ def _entered(data) -> tuple[str, str] | None:
         raw = data.get("selected_value")
         value = raw.strip() if isinstance(raw, str) else ""
         label = data.get("meaningful_name") or data.get("name")
-        if not value or (isinstance(label, str) and label.strip() == value):
+        if not value or (isinstance(label, str) and label.strip() == value) or control_words.is_cell(data):
             return None
     else:
         return None
     if len(value) > _VALUE_MAX:
         value = value[:_VALUE_MAX - 1] + "…"
-    for key in ("meaningful_name", "name", "automation_id"):
-        name = data.get(key)
+    for name in (control_words.field_name(data), data.get("automation_id")):
         if isinstance(name, str) and name.strip():
             name = name.strip()
             if value == SECRET_VALUE:
@@ -1678,7 +1685,7 @@ def _write_step(doc, s, step, number, steps, level=None):
     # map pictures' name their map.
     alt = f"Screenshot of step {_step_number(number, level)}: {_step_name(step)}"
     for ref in [] if group else s.screenshots(step):
-        _embed_screenshot(doc, s.folder, ref, step, alt)
+        _embed_screenshot(doc, s.folder, ref, step, alt, s.pictures.get(ref))
     if step_not_needed(step):
         p = doc.add_paragraph("No longer needed.")
         for run in p.runs:
@@ -1709,19 +1716,30 @@ def _safe_path(folder, ref):
     return full
 
 
-def _embed_screenshot(doc, folder, ref, step, alt=""):
+# A screenshot shown in part, with the text of its page legible: as wide as
+# the text and at most a good third of the page high, in inches.
+_PART_W, _PART_H = 6.0, 4.2
+
+
+def _embed_screenshot(doc, folder, ref, step, alt="", place=None):
     """One screenshot under its step, `alt` its alternative text (the step's
-    number and name, lane FX3)."""
+    number and name, lane FX3). `place`: the part of it the work was in, and
+    where the click was (picture_places, C32)."""
     full = _safe_path(folder, ref)
     if full is None:
         logger.warning("pdd_export: skipping out-of-folder screenshot ref %r for step %s",
                        ref, step.get("step_id", "?"))
         return
     if isinstance(doc, Page):
-        doc.image(ref, alt, _image_px(full))
+        doc.image(ref, alt, _image_px(full), place)
         return
     if full.exists() and Inches is not None:
         try:
+            if place:
+                section = doc.sections[-1]
+                text = (section.page_width - section.left_margin - section.right_margin) / Inches(1)
+                word_picture.add_part(doc, str(full), place, alt, min(_PART_W, text), _PART_H)
+                return
             shape = doc.add_picture(str(full), width=Inches(4.5))
         except (FileNotFoundError, OSError, ValueError) as exc:
             logger.warning("pdd_export: skipping screenshot %s for step %s: %s",

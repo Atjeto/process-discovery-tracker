@@ -2,7 +2,7 @@
 
 **Status:** Implemented (the recorder shipped); see [CAPTURE.md](architecture/CAPTURE.md) and [ADR-0001](adr/0001-click-recorder-sidecar-language.md)
 **Date:** 2026-05-14
-**Decisions of record:** [ADR-0001](adr/0001-click-recorder-sidecar-language.md)
+**Decisions of record:** [ADR-0001](adr/0001-click-recorder-sidecar-language.md); [ADR-0034](adr/0034-what-is-under-the-click.md) (2026-12-22) adds what is under each click, described in CAPTURE.md
 **Tool-wide design:** `process_discovery_tracker_design.md`, the v0.2 design, kept outside the repository (at the workspace root, one level above it)
 
 ## 1. Purpose

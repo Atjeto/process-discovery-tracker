@@ -28,9 +28,16 @@ The SME's tray app; see [architecture/CAPTURE.md](architecture/CAPTURE.md).
   Stop.
 - **What it records.** The foreground window every 5 s, the clicks and
   typing through a C# UI Automation sidecar (password fields are never
-  recorded), a start and an end marker per transaction, screenshots on an
+  recorded), a start and an end marker per transaction, screenshots at each
+  click on a button or a link, on an
   app switch, at a transaction's start and end, after a long idle stretch
   and by hand, and optionally an OBS video.
+- **What was clicked, in the words on the screen** (contract C32, ADR-0034).
+  Every click is read, also on a tile, a link or a cell that reports nothing
+  to Windows: the field's label, the column and the row of a cell, what was
+  picked in a list and for which field, and its place on the screen. The
+  picture taken at the click is shown by the part the work was in, the click
+  marked, in the step card, the Document and the Word file. No mouse hook.
 - **The end summary.** After Stop: where the recording is, its
   transactions and the time recorded (a pause said beside it), a warning
   when no transaction was marked, an optional name for the recording, and

@@ -2,6 +2,7 @@
 
 **Status:** Accepted — implemented (the C# UIA recorder sidecar shipped and is in field use)
 **Date:** 2026-05-14
+**Extended by:** [ADR-0034](0034-what-is-under-the-click.md) (2026-12-22): the control under each click is read too, still without a mouse hook
 **Deciders:** Automation team lead, tracker maintainer
 
 ## Context

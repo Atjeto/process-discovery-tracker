@@ -200,3 +200,32 @@ test("a screenshot is asked of the recorder and settles on its answer, on no ans
   const after = await rec.screenshot({ path: shotPath });
   assert.equal(after.ok, false, "a recorder that ended takes no screenshot");
 });
+
+test("the reading of clicks can be turned off in the settings (C32)", () => {
+  const sent = [];
+  const child = fakeChild({ onStdin: (text) => { for (const l of text.split("\n").filter(Boolean)) sent.push(JSON.parse(l)); } });
+  spawnRecorder({ sessionId: "t", recorderPath: "fake-recorder.exe", spawnFn: () => child, bootLog: () => {}, readClicks: false });
+  assert.equal(sent.find((c) => c.cmd === "hello").read_clicks, false);
+  child.emit("exit", 0, null);
+});
+
+test("a click's picture and a time of its own pass from the recorder to the capture app (C32)", async () => {
+  const hello = [];
+  const child = fakeChild({ onStdin: (text) => { for (const l of text.split("\n").filter(Boolean)) hello.push(JSON.parse(l)); } });
+  const seen = [], shots = [];
+  spawnRecorder({
+    sessionId: "t", recorderPath: "fake-recorder.exe", spawnFn: () => child, bootLog: () => {},
+    clickShots: { folder: "D:\\rec\\screenshots", quality: 60 },
+    onEvent: (data, at) => seen.push([data.name, at]), onClickShot: (d) => shots.push(d),
+  });
+  const shot = { file: "a_click.jpg", press: 1000, screen: [0, 0, 1920, 1080], window: [0, 0, 1200, 900], at: [24, 783, 47, 21] };
+  child.stdout.write(JSON.stringify({ v: 1, type: "interaction", at: 1000, data: { kind: "invoked", name: "Save" } }) + "\n");
+  child.stdout.write(JSON.stringify({ v: 1, type: "screenshot", data: shot }) + "\n");
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(seen, [["Save", 1000]]);
+  assert.deepEqual(shots, [shot]);
+  const said = hello.find((c) => c.cmd === "hello");
+  assert.deepEqual(said.click_shots, { folder: "D:\\rec\\screenshots", quality: 60 });
+  assert.ok(!("read_clicks" in said), "clicks are read unless the settings say no");
+  child.emit("exit", 0, null);
+});

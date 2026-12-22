@@ -410,17 +410,18 @@ function startTracker({ sessionId, eventsFile, onTick, interactionsExpected = fa
     return fireMarker({ markerType: "start", label: label || `Transaction ${startMarkerCount + 1}` });
   }
 
-  function fireSystem(kind, payload) {
-    const ev = systemEvent(sessionId, kind, payload);
+  /* `at` (ms since 1970): when it happened, when that was a moment ago. */
+  function fireSystem(kind, payload, at) {
+    const ev = systemEvent(sessionId, kind, payload, at);
     appendEvent(ev);
     return ev;
   }
 
-  function fireInteraction(data) {
+  function fireInteraction(data, at) {
     // A program's own change (the recorder marks it "user_acted": false) is
     // written, but it is no sign of the worker at the desk.
     if (!(data && data.user_acted === false)) lastInteractionMs = Date.now();
-    const ev = interactionEvent(sessionId, data);
+    const ev = interactionEvent(sessionId, data, at);
     appendEvent(ev);
     // The recorder produced an interaction for this pid -- it is
     // capturable, so it is never an uncaptured-app candidate.

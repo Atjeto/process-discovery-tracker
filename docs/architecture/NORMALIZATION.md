@@ -194,7 +194,9 @@ helpers in `pipeline_stages.py`, in this order:
    the step after each is on one screen (`step_suggest.value_free_commits`:
    the words the names share, else "Open a record", in the name and the
    `draft_key`), and a link named by a record's number alone reads "Open a
-   record"; every screenshot, the recorder's and the SME's, goes
+   record"; a screenshot taken at a click goes to the draft of that click,
+   first of its screenshots when the draft ends on it (C32); every other
+   screenshot, the recorder's and the SME's, goes
    to the draft whose span holds it, else the draft it precedes, else the
    last one (`_attach_screenshots`); a step's `grain_keys.app` is its
    program or `(app)`, never a word of a title. A draft's name comes from a step the analyst named in this
@@ -277,7 +279,7 @@ helpers in `pipeline_stages.py`, in this order:
    measured from (`steps_signature`): the PDD's sections are the
    document's alone. `library_version` is the version of the activity
    library the run used (C21), `null` without one. `format` is
-   `pipeline_stages.ANALYSIS_FORMAT`, 7: the viewer analyzes a project again
+   `pipeline_stages.ANALYSIS_FORMAT`, 8: the viewer analyzes a project again
    as it opens when its `analysis.json` carries a lower one.
 8. **Step map, PDD and Technical details** (`_run_mining_exports`). With
    `--mine`, `bpmn_observed.py` writes `process_map_step.bpmn` from the
@@ -629,6 +631,24 @@ first, then the ones the analyst added to it), never one taken off the step
 (`step.hidden_screenshots`). A path outside the session folder is never
 embedded.
 
+**The part that is shown** (contract C32,
+[ADR-0034](../adr/0034-what-is-under-the-click.md)). `picture_places.py`
+finds, for each recorded picture that says where the click was, the part the
+work was in: the button and the fields filled in before it on the same screen,
+with enough around them to know the page. A picture without a click is cut to
+its window when that is only a part of the screen. The result is `stats.json`
+meta `pictures`. `word_picture.py` puts the whole picture in the document,
+shown cropped (`a:srcRect`), the click marked by a rectangle grouped with it;
+a program that cannot draw the group shows the cropped picture without the
+mark. The part is printed up to 6 by 4.2 inches, a whole screen 4.5 wide.
+
+**What an action was on** (contract C32). `control_words.py` says it in the
+words on the screen, the rule the viewer's `control-words.js` shares, pinned
+by `shared/control-words-golden.json`: `chose "Done" for Status (SO-48213)`, a
+cell by its column and its row, a choice as the value of the field it was made
+for. A clicked tile ends a step as a button does; a choice in a list never
+does.
+
 ## The Technical details (`tech_details.py`, contract C20)
 
 A workbook for the developers, beside the project they open in the viewer
@@ -652,7 +672,8 @@ Its sheets:
   `shared/system-names.json`), then Activity and Code: the name and the code
   of the library activity the row's step is (C21), empty when it is none;
   then Done by (C25): who does the row's step (its `done_by`, else the
-  recording's role; empty when neither is set).
+  recording's role; empty when neither is set); then Column, Row, Chosen for
+  and Page (C32), empty where the recording does not say.
 - **Information** (contract C26, `information_rows`): for each step 3.2
   prints, in its order, and each sub-step its chapter prints (a hidden one
   left out), first the fields recorded in it (once per field in the order
@@ -779,6 +800,8 @@ SCHEMA.md.
 | `process_filter.py` | Drops PDT's own windows and the excluded apps and window titles from the derived stream. |
 | `coalesce.py` | Folds typing bursts into one final-value event. |
 | `recorder_noise.py` | Leaves out of the derived stream what the recorder saw that the user did not do, and fills the window a click lost (stage 2, lane LF-PIPE). |
+| `control_words.py` | What an action was on, in the words on the screen (C32, above). |
+| `picture_places.py`, `word_picture.py` | The part of a screenshot that is shown and its place in the Word file (C32, above). |
 | `marker_edits.py` | Replays the analyst's marker edits onto a derived stream; an insert becomes a synthetic marker with event id `insert-<edit_id>`. |
 | `case_assignment.py` | Marker-based runs (never nested), deterministic case ids, `case_ids` stamping, the implicit run (C16). |
 | `app_vocab.py` | Loads the shipped vocabularies (`app_vocabularies/*.yaml`, plus any folder in `PDT_APP_VOCABULARIES`) and enriches matching interactions. `regex_guard.py` refuses authored title patterns that could backtrack catastrophically. |

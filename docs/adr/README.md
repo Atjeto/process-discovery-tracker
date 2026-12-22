@@ -51,6 +51,7 @@ distinct branch — see [CONTRIBUTING](../../CONTRIBUTING.md)).
 | 0031 | The map is the steps: one Process page, drawn at once | Accepted |
 | 0032 | The document is written on its page, made by the PDD's own writer | Accepted |
 | 0033 | Notes that draw the map | Accepted |
+| 0034 | What is under the click | Accepted |
 
 ## Why 0020–0022 are dead gaps
 

@@ -8,6 +8,24 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The recording sees what was clicked** (contract C32, ADR-0034). A
+  recording made with this version says more by itself; an older one reads as
+  before.
+  - Every click is read, also on a tile, a link or a grid's cell that reports
+    nothing to Windows. There is no mouse hook, and no key is ever read there.
+  - A field is named by its label on the screen, not by its hint; a cell by
+    its column and its row; a choice in a list says what it was chosen for:
+    *chose "Done" for Status (SO-48213)*.
+  - A picture is taken as a button or a link is clicked, so it shows the form
+    as it was filled in. In the step card, the Document and the Word file it is
+    shown by the part the work was in, the click marked. A click on it opens
+    the whole screen.
+  - The Technical details have Column, Row, Chosen for and Page.
+  - Settings of the capture app: *Capture at each click on a button or a link*;
+    in its settings file `interactions.read_clicks` turns the reading of clicks
+    off.
+- **Where a step was seen** uses the full width beside the card in a project
+  without a video; its picture used to be small and in the middle.
 - **Your notes draw the map** (contract C31, ADR-0033). An empty project opens
   on a box for what you know about the process, one step on each line, and the
   map draws beside it as you type.

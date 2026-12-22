@@ -15,7 +15,10 @@
 //
 // Command (stdin): {"cmd":"screenshot","id":"<id>","path":"<absolute .jpg>",
 //                   "quality":60,"screen":"active"|"primary","x"?:int,"y"?:int}
-// Reply (stdout):  {"v":1,"type":"screenshot_done","data":{"id","ok","path"?,"error"?}}
+// Reply (stdout):  {"v":1,"type":"screenshot_done","data":{"id","ok","path"?,"error"?,"screen"?,"window"?}}
+// `screen` is the part of the desktop in the picture and `window` the window in
+// front, each [x, y, width, height]: the picture can then be shown without
+// what was beside the window. The picture at a click is PressShots.
 
 using System;
 using System.Drawing;
@@ -64,19 +67,21 @@ internal static class ScreenShooter {
         Task.Run(() => {
             try {
                 var rect = ScreenRect(req) ?? throw new InvalidOperationException("no screen found");
-                Capture(rect, req.Path, req.Quality);
-                emit(Reply(req.Id, true, req.Path, null, opts));
+                var front = NativeMethods.ForegroundWindowBox();
+                using (var picture = Copy(rect)) picture.Save(req.Path, req.Quality);
+                emit(Reply(req.Id, true, req.Path, null, opts, BoxOf(rect), front));
             } catch (Exception e) {
                 emit(Reply(req.Id, false, null, e.Message, opts));
             }
         });
 
     /// <summary>The reply line for a request (also for one that could not be read).</summary>
-    internal static string Reply(string id, bool ok, string? path, string? error, JsonSerializerOptions opts) =>
+    internal static string Reply(string id, bool ok, string? path, string? error, JsonSerializerOptions opts,
+                                 Box? screen = null, Box? window = null) =>
         JsonSerializer.Serialize(new {
             v = 1,
             type = "screenshot_done",
-            data = new { id, ok, path, error },
+            data = new { id, ok, path, error, screen = screen?.ToArray(), window = window?.ToArray() },
         }, opts);
 
     // The screen's rectangle in physical pixels.
@@ -89,6 +94,10 @@ internal static class ScreenShooter {
         } else {
             monitor = MonitorFromWindow(NativeMethods.GetForegroundWindow(), MONITOR_DEFAULTTONEAREST);
         }
+        return RectOf(monitor);
+    }
+
+    private static Rectangle? RectOf(IntPtr monitor) {
         if (monitor == IntPtr.Zero) return null;
         var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
         if (!GetMonitorInfo(monitor, ref info)) return null;
@@ -96,11 +105,36 @@ internal static class ScreenShooter {
         return new Rectangle(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
     }
 
-    // Copy the screen and save it as a JPEG, written under a temporary name
-    // and moved in whole, so the capture app never reads half a file.
-    private static void Capture(Rectangle r, string path, long quality) {
+    private static Box BoxOf(Rectangle r) => new(r.X, r.Y, r.Width, r.Height);
+
+    /// <summary>A screen copied and not saved yet.</summary>
+    internal sealed class Picture : IDisposable {
+        private readonly Bitmap _bmp;
+        internal Box Screen { get; }
+        internal Picture(Bitmap bmp, Box screen) { _bmp = bmp; Screen = screen; }
+        public void Dispose() => _bmp.Dispose();
+
+        /// <summary>Save as a JPEG, written under a temporary name and moved in whole, so nobody reads half a file.</summary>
+        internal void Save(string path, long quality) {
+            var jpeg = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
+            using var ps = new EncoderParameters(1);
+            ps.Param[0] = new EncoderParameter(Encoder.Quality, quality);
+            var dir = System.IO.Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            var part = path + ".part";
+            _bmp.Save(part, jpeg, ps);
+            File.Move(part, path, overwrite: true);
+        }
+    }
+
+    /// <summary>The screen holding a point, as it is now.</summary>
+    internal static Picture Copy(int x, int y) =>
+        Copy(RectOf(MonitorFromPoint(new POINT { X = x, Y = y }, MONITOR_DEFAULTTONEAREST))
+             ?? throw new InvalidOperationException("no screen found"));
+
+    private static Picture Copy(Rectangle r) {
         if (r.Width <= 0 || r.Height <= 0) throw new InvalidOperationException("an empty screen");
-        using var bmp = new Bitmap(r.Width, r.Height, PixelFormat.Format24bppRgb);
+        var bmp = new Bitmap(r.Width, r.Height, PixelFormat.Format24bppRgb);
         using (var g = Graphics.FromImage(bmp)) {
             // BitBlt with CAPTUREBLT, so layered windows (menus, tooltips) are
             // in the picture too; Graphics.CopyFromScreen refuses that flag.
@@ -108,21 +142,16 @@ internal static class ScreenShooter {
             var screen = GetDC(IntPtr.Zero);
             try {
                 if (!BitBlt(dest, 0, 0, r.Width, r.Height, screen, r.Left, r.Top, SRCCOPY | CAPTUREBLT)) {
-                    throw new InvalidOperationException("the screen could not be copied (" + Marshal.GetLastWin32Error() + ")");
+                    var why = Marshal.GetLastWin32Error();
+                    bmp.Dispose();
+                    throw new InvalidOperationException("the screen could not be copied (" + why + ")");
                 }
             } finally {
                 ReleaseDC(IntPtr.Zero, screen);
                 g.ReleaseHdc(dest);
             }
         }
-        var jpeg = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
-        using var ps = new EncoderParameters(1);
-        ps.Param[0] = new EncoderParameter(Encoder.Quality, quality);
-        var dir = System.IO.Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        var part = path + ".part";
-        bmp.Save(part, jpeg, ps);
-        File.Move(part, path, overwrite: true);
+        return new Picture(bmp, BoxOf(r));
     }
 
     [StructLayout(LayoutKind.Sequential)]

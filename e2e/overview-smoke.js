@@ -345,7 +345,7 @@ const written = (pg) => pg.waitForSelector('#ov-doc[data-state="written"]', { ti
     JSON.stringify(gone));
 
   // (c) 2.0.1: the PDD's rows are the document's alone. The Overview shows
-  // no Observations, and analysis.json (format 7) no longer carries the rows
+  // no Observations, and analysis.json (format 8) no longer carries the rows
   // or the signature of the steps they were measured from.
   const obs = await page.evaluate(() => {
     const a = require("./state.js").getSession().analysis || {};
@@ -357,8 +357,8 @@ const written = (pg) => pg.waitForSelector('#ov-doc[data-state="written"]', { ti
       format: a.format, keys: ["pdd_data", "pdd_time", "steps_signature"].filter((k) => k in a),
     };
   }).catch((e) => ({ err: e.message }));
-  record("(c) 2.0.1: the Overview shows no Observations (the PDD's rows are the document's alone), and analysis.json (format 7) carries no pdd_data, pdd_time or steps_signature",
-    !!(obs && !obs.err && !obs.host && obs.rows === 0 && obs.words.length === 0 && obs.format === 7 && obs.keys.length === 0),
+  record("(c) 2.0.1: the Overview shows no Observations (the PDD's rows are the document's alone), and analysis.json (format 8) carries no pdd_data, pdd_time or steps_signature",
+    !!(obs && !obs.err && !obs.host && obs.rows === 0 && obs.words.length === 0 && obs.format === 8 && obs.keys.length === 0),
     JSON.stringify(obs));
 
   // (c2) The moved controls, where they are used, with their ids.

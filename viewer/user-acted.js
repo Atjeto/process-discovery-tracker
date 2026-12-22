@@ -23,15 +23,16 @@ function isProgramsOwnChange(ev) {
    "text_pattern") that is the control's own name, which is how a web
    field's hint reaches UI Automation ("Owner" in the filter named Owner, once a
    name is picked and the input shows its hint again). The field is empty,
-   nothing was typed. The pipeline leaves it out before the coalescing
+   nothing was typed. A field the recorder named by its label keeps the hint
+   itself as `hint` (C32). The pipeline leaves it out before the coalescing
    (recorder_noise.placeholder). */
 function isPlaceholderValue(ev) {
   if (!ev || ev.type !== "interaction" || !ev.data) return false;
   const d = ev.data;
   if (d.kind !== "value_changed" || d.value_source !== "text_pattern") return false;
   const value = typeof d.value === "string" ? d.value.trim() : "";
-  const name = typeof d.name === "string" ? d.name.trim() : "";
-  return !!value && value === name;
+  const is = (v) => typeof v === "string" && v.trim() === value;
+  return !!value && (is(d.name) || is(d.hint));
 }
 
 /* True for an interaction the viewer leaves out as it loads the recording,

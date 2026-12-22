@@ -152,7 +152,7 @@ Kind-specific payloads:
 | `idle_start` | `{ idle_seconds, at_desk }`: `at_desk` is `true` when the recorder forwarded an interaction within the last 30 s, so the worker was active even though the OS idle timer (mouse and keyboard) crossed the threshold |
 | `idle_end` | `{ duration_seconds }` |
 | `auto_end_idle` | `{ idle_seconds }` (fired after the open run was ended for idleness) |
-| `screenshot` / `screenshot_manual` | `{ path: "screenshots/<file>.jpg" }` (relative to the session folder) |
+| `screenshot` / `screenshot_manual` | `{ path: "screenshots/<file>.jpg", screen?, window?, press?, at? }`: the path relative to the session folder; since contract C32 the rectangle of the screen in the picture and of the window worked in, `[x, y, width, height]` in physical pixels of the desktop. A picture taken at a click also has `press` (the click's `press`, below) and `at` (the place of the control clicked), and its event's `timestamp` is the click. |
 | `obs_recording_start` / `obs_recording_stop` | (empty; the OBS sync details live in `obs/sync.json` and `manifest.json` `obs`) |
 | `events_dropped` | `{ dropped_interactions, dropped_activities, first_dropped_ts, last_dropped_ts, failed_writes, last_error }` (RP-21): a write batch of activity and interaction events (no marker or system event inside it) failed and was dropped rather than retried. The tracker folds every drop in one loss stretch into one record and queues it ahead of the next event it appends, so the gap is counted and visible on the session timeline, not only in a boot log. `failed_writes` is how many flush attempts failed during the stretch; `last_error` is the most recent write error's message. |
 | `recorder_start` / `recorder_stop` / `recorder_dead_permanent` | (empty) |
@@ -191,6 +191,25 @@ Sourced from Windows UI Automation through the C# recorder sidecar. See
 | `value_source` | string | `value_changed` only; present **only when the value was recovered** off the primary UIA ValuePattern path (section 11e): currently `text_pattern` (read through `TextPattern` from a rich-text or document control whose ValuePattern was empty). Omitted on the normal path. A `text_pattern` value that is the control's own `name` is the field's placeholder read back (a web field's hint, the picker's input showing it again once a name is picked): the pipeline (`recorder_noise.leave_out_before_coalescing`, counted as `placeholder`) and the viewer leave it out. |
 | `coverage_hint` | string | First interaction per process only: `rich` (stable `automation_id`) \| `basic` (control type, no id) \| `minimal` (class name only). How richly UIA exposes that app. |
 | `user_acted` | bool | Present (`false`) only when the recorder judged the change a program's own, not the user's (`IntentGate.cs`: no focus on the element, not under the pointer): a screen filling its fields as it loads, the Office ribbon echoing the selected cell. Written marked instead of dropped, so a misjudged program loses nothing here; the pipeline (`recorder_noise.leave_out_not_the_users`, before the typing bursts are coalesced) and the viewer leave it out, and `stats.json` meta `recorder_noise` counts it as `not_the_users`. The Windows shell's own changes (File Explorer's navigation pane, the desktop) are never written. |
+
+**What is under the click** (contract C32,
+[ADR-0034](../docs/adr/0034-what-is-under-the-click.md)), all optional and
+absent in an older recording:
+
+| Field | Type | Notes |
+|---|---|---|
+| `name_from` | string | Where `name` was found when the control has none of its own, or only a hint: `label` (the element the page says labels it), `beside` (the text in front of it or over it), `inside` (the text on it). |
+| `hint` | string | The hint shown in the empty field ("MM-DD-YYYY"), which `name` stood for before. |
+| `column`, `row` | string | The heading of the grid column a cell is in, and what names its row. |
+| `chosen_for` | string | The field, or the column of the cell, whose click opened the list this choice was made in; `row` is then that cell's row. |
+| `rect` | array | The control's place, `[x, y, width, height]` in physical pixels of the desktop. |
+| `url` | string | The address of the web page the control is on (http and https only), without its query, its fragment and any user name in it. |
+| `press` | int | When the mouse button went down, in ms since 1970; the picture taken at this click carries the same number. |
+| `seen_by` | string | `pointer`: the control reported nothing and the click was read under the pointer. |
+
+The `timestamp` of an interaction is the moment of the act as the recorder
+says it (its `at`), when that is not in the future and at most 60 s old; else
+the moment the capture app got it.
 
 Fields are omitted (not nulled) when the underlying UIA property throws on
 access.
@@ -1763,7 +1782,8 @@ read.
   since lane FX1's cut and `coverage_caveat`, 5 since 2.0.1 cut `pdd_data`,
   `pdd_time` and `steps_signature`, 6 since the drafts are named from their
   fields, a sign-in is left out, a browser page is named by its address and
-  `process_map_screen.bpmn` was written, until ADR-0031); the viewer analyzes a project again as
+  `process_map_screen.bpmn` was written, until ADR-0031, 7 since each step is
+  stored once (C28), 8 since what is under the click is read, C32); the viewer analyzes a project again as
   it opens when the number is missing or lower (`normalize-result.js`
   `analysisNeed`).
 
@@ -2143,6 +2163,7 @@ field") instead of the signature's default.
 | `draft_summary` | The drafting rule's own structure-only numbers (the P1 probe instrument), counted on the fresh drafts before the merge with the analyst's steps: `{ runs, steps_per_run, out_of_run_steps, end_reason: {commit, screen_change, run_end}, name_source: {remembered, draft}, commit_identity: {automation_id, name, class_name, "?"} }`. `steps_per_run` follows run start order. On a session with no runs, `runs` is 0 and every draft counts in `out_of_run_steps`. The [P1 draft-probe runbook](../docs/To-Do/P1-DRAFT-PROBE-RUNBOOK.md) reads it. |
 | `app_vocabularies`, `app_vocabulary_matches`, `app_vocabulary_hits_by_id` | Vocabularies loaded, interactions matched, hits per vocabulary. |
 | `vocab_coverage` | Per app `{ total_interactions, enriched, coverage_pct }`: how much of each app's interactions a vocabulary could name. The viewer does not show it. |
+| `pictures` | `{ path: { size: [width, height], crop?: [left, top, right, bottom], mark?: [...] } }` (contract C32, `normalization/picture_places.py`): the part of a recorded screenshot the work was in and the place of the click in it, as fractions of the picture. The step card, the Document and the Word file show that part; the file is never cut. A picture best shown whole has no entry or no `crop`. |
 | `app_names` | `{ executable as recorded: readable name }` for every application in the recording (`normalization/app_names.py`): the `shared/system-names.json` rule for that application alone (a rule without a title: "SAP", "Excel", "Google Chrome"), else a vocabulary's name, else a window-title segment naming the executable as a word, else the capitalized executable name; never an invented product name. The viewer and the capture detail (`analysis.json` `coverage_caveat`) read application names through it. The PDD and the step map name the business system through `app_names.system_name`, which also applies the title rules (a Chrome window on Salesforce is "Salesforce"; C14) and, after them, the site rule (`site: true`, 2.0.1, `app_names.site_name` and the viewer's `siteName`): a browser window on a site no rule names is named by the site its title ends with, its title split at a spaced hyphen, a pipe, an en or em dash or "::", a last segment naming the browser dropped (the rule's `drop` list, zero-width spaces ignored) and an ending "and N more pages" cut ("Order Desk"); nothing when fewer than two segments are left or when the shared value rules would change the segment, and the next rule applies. The step's screen then leaves the site out. An application recorded by the name Windows gives the program (the capture app's window in front: "Google Chrome", "Microsoft Excel") is the application `program_names` lists for it ("chrome", "excel", 2.0.1), so the title and site rules apply to it too. Since format 6 the map also holds `"<application>|<window title>": system` for each browser page its title does not name and its address does (`app_names.page_systems`): the address the address bar showed last before the page, looked up in `system-names.json` `sites` ("Quickbase" for acme.quickbase.com), else, when the title names no site either, the address itself. `system_name` and the viewer's `systemName` read such a key first. |
 | `annotations_present`, `session_folder`, `worker_id` | Bookkeeping. |
 

@@ -286,8 +286,9 @@ def test_steps_and_controls_say_who_does_each_step(tmp_path):
     subs = {s["step_id"]: s for s in steps["s2"]["sub_steps"]}
     subs["ss3"]["automation"] = "not_needed"
     rows = read_workbook(_write(tmp_path, fixture=fixture))["Steps and controls"]["rows"]
-    assert rows[0][-3:] == ["Activity", "Code", "Done by"] and "Automation" not in rows[0]
-    assert [(r[0], r[-1]) for r in rows[1:]] == [
+    assert rows[0][13:] == ["Activity", "Code", "Done by", "Column", "Row", "Chosen for", "Page"] and "Automation" not in rows[0]
+    who = rows[0].index("Done by")
+    assert [(r[0], r[who]) for r in rows[1:]] == [
         ("Step 1", "Order clerk"), ("Step 1", "Order clerk"), ("Step 2.1", "Order clerk"),
         ("Step 2.2", "Order clerk"), ("Step 2.3", "Order clerk"), ("Step 3", "Payments team"),
     ]
@@ -299,7 +300,7 @@ def test_steps_and_controls_say_who_does_each_step(tmp_path):
     rows = read_workbook(_write(tmp_path, fixture=fixture))["Steps and controls"]["rows"]
     # An empty cell is not written, so a row ends at its last value.
     full = [r + [""] * (len(TD.STEPS_HEADER) - len(r)) for r in rows[1:]]
-    assert [r[-1] for r in full] == ["", "", "", "", "", "Payments team"]
+    assert [r[who] for r in full] == ["", "", "", "", "", "Payments team"]
 
 
 def test_data_fields_hold_one_column_per_transaction(tmp_path):

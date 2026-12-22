@@ -1112,8 +1112,8 @@ async function unreadableAnnotationsPin() {
       "#ov-observations, #overview-content table.ov-rows").length,
     doc: !!document.getElementById("ov-doc"),
   })).catch((e) => ({ err: e.message }));
-  const ovOk = !!(ovGone && !ovGone.err && ovGone.format === 7 && ovGone.gone === 0 && ovGone.doc);
-  record("2.0.1: the Document holds the document and no Observations (analysis.json format 7); no dot strip, total, editor or candidate cards",
+  const ovOk = !!(ovGone && !ovGone.err && ovGone.format === 8 && ovGone.gone === 0 && ovGone.doc);
+  record("2.0.1: the Document holds the document and no Observations (analysis.json format 8); no dot strip, total, editor or candidate cards",
     ovOk, JSON.stringify(ovGone));
   if (!ovOk) await shot(page, "fail-overview-no-observations.png");
 

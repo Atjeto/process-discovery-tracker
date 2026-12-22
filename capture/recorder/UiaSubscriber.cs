@@ -53,7 +53,7 @@ using System.Windows.Automation;
 
 namespace Pdt.Recorder;
 
-public sealed class UiaSubscriber {
+public sealed partial class UiaSubscriber {
     private readonly JsonSerializerOptions _opts;
     private readonly Action<object> _onEvent;
     private readonly bool _verbose;
@@ -186,9 +186,12 @@ public sealed class UiaSubscriber {
         new PropertyCondition(AutomationElement.ClassNameProperty, "ApplicationFrameWindow"),
         new PropertyCondition(AutomationElement.FrameworkIdProperty, "Chrome"));
 
-    public UiaSubscriber(JsonSerializerOptions opts, Action<object> onEvent,
+    internal UiaSubscriber(JsonSerializerOptions opts, Action<object> onEvent,
                          bool verbose = false, int debounceMs = 750, bool ocr = false,
-                         string? hostProcess = null, Action<string>? onActivity = null) {
+                         string? hostProcess = null, Action<string>? onActivity = null,
+                         PressShots? shots = null, Func<bool>? isPaused = null) {
+        _shots = shots;
+        _isPaused = isPaused ?? (() => false);
         _opts = opts;
         _onEvent = onEvent;
         _verbose = verbose;
@@ -268,6 +271,9 @@ public sealed class UiaSubscriber {
             }
         }
 
+        // The click itself, read as the button goes down (UiaSubscriber.Clicks.cs).
+        if (!_verbose) StartClicks();
+
         // Chromium accessibility wake-up. Wake synchronously NOW so any
         // existing Chrome window has its AXTree ready before the first
         // event we'd care about fires. Then start a ramped poller: 250
@@ -296,6 +302,7 @@ public sealed class UiaSubscriber {
 
     public void Stop() {
         if (!_started) return;
+        StopClicks();
         // Wait for an in-flight WakeTick to finish before tearing down
         // event handlers, so we don't race a partial AutomationElement
         // walk against RemoveAllEventHandlers. Timer.Dispose(WaitHandle)
@@ -394,6 +401,10 @@ public sealed class UiaSubscriber {
             if (outcome == GateOutcome.Mark) built.Data["user_acted"] = false;
             var key = CoalesceKeyOf(info);
             if (outcome == GateOutcome.Keep) NoteActivity(info);
+            if (outcome == GateOutcome.Keep && !addressBar) {
+                UsePressFor(value ?? "");
+                ApplyFieldWords(el, info, built);
+            }
             if (key == null) {
                 // No stable identity: emit immediately, no coalescing possible.
                 _values.Emit(built);
@@ -465,6 +476,7 @@ public sealed class UiaSubscriber {
         // Only the user's clicks are compared for a repeat: a program's own
         // selection must not hide the user's click on the same control.
         if (outcome == GateOutcome.Keep && info != null && IsRepeatClick(kind, info)) return;
+        if (outcome == GateOutcome.Keep && !JoinPress(kind, el, info, built)) return;
         _values.EmitAfterFlush(k => !k.StartsWith(NavKeyPrefix, StringComparison.Ordinal), built);
     }
 
@@ -497,6 +509,7 @@ public sealed class UiaSubscriber {
                 var clean = CleanValue(option);
                 if (clean.Length == 0) return;
                 var (v, truncated) = ClampValue(clean);
+                UsePressFor(null);
                 EmitValueChanged(combo, v, truncated);
                 return;
             }
@@ -1304,6 +1317,12 @@ internal sealed class InteractionLine {
     public int V { get; init; } = 1;
     public string Type { get; init; } = "interaction";
     public string Ts { get; init; } = "";
+    /// <summary>
+    /// When it happened, in ms since 1970: a typed value is written only after
+    /// its quiet window, and a click nobody reported only once the wait for a
+    /// report is over, so the time it is written is not the time it was done.
+    /// </summary>
+    public long At { get; set; } = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     public Dictionary<string, object?> Data { get; init; } = new();
     [System.Text.Json.Serialization.JsonIgnore]
     public string? CoalesceKey { get; set; }

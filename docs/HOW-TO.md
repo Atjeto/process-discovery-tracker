@@ -112,7 +112,9 @@ what is left in each section.
    order as a row of the order tracking sheet (order, customer, item,
    quantity, unit price) and save the sheet.* On the right is where the step
    was seen: the video at its moment, its screenshots, and each time it was
-   done, by transaction; *Play* plays it there. With a transcript, what the
+   done, by transaction; *Play* plays it there. A screenshot taken at a click
+   shows the part of the screen the work was in, with a frame around what was
+   clicked; click it for the whole screen. With a transcript, what the
    SME said during the step is under them: *Add* copies a sentence into the
    description. What the recorder saw is under *Recorded*. *What is entered or
    used* lists what the step uses or enters: first the fields the recorder

@@ -34,6 +34,53 @@ internal static class NativeMethods {
         try { SetProcessDpiAwarenessContext(PerMonitorAwareV2); } catch { }
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] private static extern int GetWindowTextLength(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out RECT r, int size);
+    private const uint GA_ROOT = 2;
+    private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+
+    /// <summary>
+    /// The visible frame of the window at a point, without its shadow; null
+    /// when there is none. A menu or a drop-down list is a window without a
+    /// title: the window in front of the same program is meant then.
+    /// </summary>
+    internal static Box? WindowBoxAt(int x, int y) {
+        try {
+            var h = GetAncestor(WindowFromPoint(new POINT { X = x, Y = y }), GA_ROOT);
+            if (h == IntPtr.Zero) return null;
+            if (GetWindowTextLength(h) == 0) {
+                var front = GetForegroundWindow();
+                GetWindowThreadProcessId(h, out var a);
+                GetWindowThreadProcessId(front, out var b);
+                if (a == b && front != IntPtr.Zero) h = front;
+            }
+            return WindowBox(h);
+        } catch {
+            return null;
+        }
+    }
+
+    /// <summary>The visible frame of the window in front, or null.</summary>
+    internal static Box? ForegroundWindowBox() {
+        try {
+            var h = GetForegroundWindow();
+            return h == IntPtr.Zero ? null : WindowBox(h);
+        } catch {
+            return null;
+        }
+    }
+
+    private static Box? WindowBox(IntPtr h) {
+        if (DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, out var r, Marshal.SizeOf<RECT>()) != 0
+            && !GetWindowRect(h, out r)) return null;
+        return r.Right > r.Left && r.Bottom > r.Top ? new Box(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : null;
+    }
+
     /// <summary>The process owning the foreground window, or null.</summary>
     internal static int? ForegroundProcessId() {
         try {

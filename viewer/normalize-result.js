@@ -94,7 +94,7 @@ function pddExportOutcome(result, file) {
    names, the sign-in, the page systems and the screen's map. 7: a project
    holds its process steps (`annotations.process_steps`, C28). An older
    analysis is analyzed again as the project opens. */
-const ANALYSIS_FORMAT = 7;
+const ANALYSIS_FORMAT = 8;
 
 /* Whether a recording needs an analysis as it opens (AD-22): "missing" when
    it has none (no stats.json or no analysis.json), "stale" when its analysis

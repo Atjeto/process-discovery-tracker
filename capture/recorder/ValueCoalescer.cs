@@ -84,6 +84,13 @@ internal sealed class ValueCoalescer {
         }
     }
 
+    /// <summary>Write the pending values whose key <paramref name="which"/> names now, in the order they were first typed.</summary>
+    public void Flush(Func<string, bool> which) {
+        lock (_gate) {
+            foreach (var e in TakeWhere(which)) _emit(e);
+        }
+    }
+
     /// <summary>Emit every pending event now and forget them (recorder shutdown); a hold does not apply.</summary>
     public void FlushAll() {
         lock (_gate) {

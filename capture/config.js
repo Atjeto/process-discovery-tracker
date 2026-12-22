@@ -45,6 +45,10 @@ const DEFAULTS = {
        dialog), seen at the 5 s poll: one screenshot per screen, so the
        PDD has a picture under each step (lane LF-SHOT). */
     on_screen_change: true,
+    /* At each click on a button, a link or a tile (C32): the recorder takes
+       it as the button goes down, so the step it ends has a picture of the
+       filled-in screen with the place of the click on it. */
+    on_click: true,
     on_marker_fire: true,
     on_idle_resume_minutes: 5,
     /* Multi-monitor screen selection:
@@ -66,6 +70,11 @@ const DEFAULTS = {
        on only when debugging missing events or focus-tracking issues.
        Expect ~3-5x more events per session. */
     verbose: false,
+    /* Read what is under each click (C32, ADR-0034): the recorder looks at
+       whether the left mouse button is down, no hook and never a key. Off,
+       only the controls that report themselves are recorded and no picture
+       is taken at a click: for a machine whose security software objects. */
+    read_clicks: true,
     /* value_changed / range_value_changed events for one field are
        coalesced within this window (ms) -- typing emits one event with
        the final value, not one per keystroke. Passed to the recorder

@@ -147,7 +147,7 @@ function warmUpRecorder(exe, { args = [], timeoutMs = 120_000 } = {}) {
 }
 
 /* `spawnFn` is child_process.spawn; the unit tests pass a fake child. */
-function spawnRecorder({ sessionId, recorderPath, verbose, debounceMs, ocr, onEvent, onActivity, onWarning, onStats, onExit, onSnapshotControl, onSnapshotDone, onReady, bootLog, spawnFn = spawn }) {
+function spawnRecorder({ sessionId, recorderPath, verbose, debounceMs, ocr, readClicks, clickShots, onEvent, onClickShot, onActivity, onWarning, onStats, onExit, onSnapshotControl, onSnapshotDone, onReady, bootLog, spawnFn = spawn }) {
   const exe = recorderPath || resolveRecorderPath(bootLog);
   const child = spawnFn(exe, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
 
@@ -175,7 +175,11 @@ function spawnRecorder({ sessionId, recorderPath, verbose, debounceMs, ocr, onEv
       if (onWarning) onWarning({ msg: "unknown protocol version", detail: String(msg.v) });
       return;
     }
-    if (msg.type === "interaction" && onEvent) onEvent(msg.data);
+    // `at`: when it was done, in ms since 1970 (a typed value is written after
+    // its quiet window, a click nobody reported after the wait for a report).
+    if (msg.type === "interaction" && onEvent) onEvent(msg.data, msg.at);
+    // The picture the recorder took at a click that may end a step (C32).
+    else if (msg.type === "screenshot") { if (onClickShot) onClickShot(msg.data || {}); }
     // Typing seen and not written yet (lane LF-SME, finding 14): a hint for
     // the "not being recorded" check, never written to events.jsonl.
     else if (msg.type === "activity") { if (onActivity) onActivity(msg.data || {}); }
@@ -189,7 +193,8 @@ function spawnRecorder({ sessionId, recorderPath, verbose, debounceMs, ocr, onEv
     // The answer to a screenshot this process asked for (screenshot() below).
     else if (msg.type === "screenshot_done") {
       const d = msg.data || {};
-      settleShot(d.id, { ok: d.ok === true, path: d.path || null, error: d.error || null });
+      settleShot(d.id, Object.assign({ ok: d.ok === true, path: d.path || null, error: d.error || null },
+        d.screen ? { screen: d.screen } : null, d.window ? { window: d.window } : null));
     }
     else if (msg.type === "ready") {
       if (bootLog) bootLog("[recorder] ready");
@@ -265,11 +270,14 @@ function spawnRecorder({ sessionId, recorderPath, verbose, debounceMs, ocr, onEv
     verbose: !!verbose,
     debounce_ms: debounceMs,
     ocr: !!ocr,
+    ...(readClicks === false ? { read_clicks: false } : null),
     // The capture app's own exe so the recorder never records PDT's OWN windows
     // (operator panel / dialogs) as interactions. All of PDT's
     // Electron processes share this exe name. Normalization is the analyst-side
     // safety net (process_filter) for sessions captured before this existed.
     host_process: require("node:path").basename(process.execPath),
+    // { folder, quality }: a picture at each click that may end a step.
+    ...(clickShots ? { click_shots: clickShots } : null),
   });
 
   return {
@@ -286,7 +294,8 @@ function spawnRecorder({ sessionId, recorderPath, verbose, debounceMs, ocr, onEv
     /* A screenshot taken by the recorder in its own process, so this one
        never waits for it. `path`: the absolute .jpg to write; `screen`:
        "active" (the screen holding the point x, y, else the window in
-       front) or "primary". Resolves { ok, path, error }: ok false when the
+       front) or "primary". Resolves { ok, path, error, screen, window } (the
+       last two [x, y, width, height] on the desktop): ok false when the
        recorder could not, did not answer within `timeoutMs`, or ended. */
     screenshot: ({ path: shotPath, quality = 60, screen = "active", x, y, timeoutMs = 4000 } = {}) =>
       new Promise((resolve) => {

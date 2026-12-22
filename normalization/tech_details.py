@@ -78,8 +78,8 @@ NOT_RECORDED = "Not recorded"
 
 STEPS_HEADER = ("Step", "Step name", "Action", "Value", "Control type", "Automation id", "Name",
                 "Class name", "Identity source", "Confidence", "Window title", "Program", "System",
-                "Activity", "Code", "Done by")
-_STEPS_WIDTHS = (9, 30, 9, 24, 14, 24, 26, 22, 15, 11, 40, 16, 16, 30, 12, 22)
+                "Activity", "Code", "Done by", "Column", "Row", "Chosen for", "Page")
+_STEPS_WIDTHS = (9, 30, 9, 24, 14, 24, 26, 22, 15, 11, 40, 16, 16, 30, 12, 22, 20, 24, 20, 50)
 INFO_HEADER = ("Step", "Information", "Example", "Where it goes", "From")
 _INFO_WIDTHS = (36, 28, 24, 40, 20)
 EXC_HEADER = ("Step", "When", "What is done")
@@ -209,7 +209,9 @@ def steps_rows(s) -> list[list[Any]]:
     the name and the code of the library activity the row's step is
     (contract C21, `library_activity`), empty when it is none. Done by
     (contract C25) is who does the row's step (its Done by, else the
-    recording's role; empty when neither is set)."""
+    recording's role; empty when neither is set). Column, Row, Chosen for and
+    Page (contract C32) say where a control stood: its grid column and row,
+    the field whose list it was chosen from, and the address of the page."""
     labels = _sub_labels(s)
     rows: list[list[Any]] = []
     seen: set[str] = set()
@@ -232,7 +234,8 @@ def steps_rows(s) -> list[list[Any]]:
                          _number(data.get("confidence")), title, app, system,
                          activity.name if activity is not None else "",
                          activity.code if activity is not None else "",
-                         s.ctx.done_by(holder)])
+                         s.ctx.done_by(holder), _text(data.get("column")), _text(data.get("row")),
+                         _text(data.get("chosen_for")), _text(data.get("url"))])
     return rows
 
 

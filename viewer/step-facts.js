@@ -19,6 +19,7 @@
 
 const { valueFree } = require("./process-map-levels.js");
 const { sinceStart, formatDuration } = require("./dom.js");
+const Words = require("./control-words.js");
 
 const ELLIPSIS = String.fromCharCode(0x2026);
 const NOISE = new Set(["null", "(null)", "undefined", "(undefined)"]);
@@ -68,11 +69,15 @@ function _or(...vals) {
    value the recorder did not record both read "cleared" (step_suggest
    _describe_interaction). */
 function _phrase(d, legacy) {
+  // A choice in a list a field opened, a cell of a grid (C32).
+  const said = Words.phrase(d);
+  if (said) return said;
   const kind = d.kind;
   const name = _or(d.meaningful_name, d.name);
   const ctl = d.control_type || "";
-  const target = name || _or(d.automation_id);
-  const field = target || "a control";
+  const target = Words.fieldName(d) || _or(d.automation_id);
+  const row = Words.inRow(d, name);
+  const field = (target || "a control") + row;
   if (kind === "value_changed") {
     const raw = _or(d.value);
     let value = _display(raw);
@@ -88,9 +93,9 @@ function _phrase(d, legacy) {
   if (kind === "text_changed") return "edited " + field;
   if (kind === "invoked") {
     if (!name) return null;
-    if (ctl === "MenuItem") return "opened " + name;
-    if (ctl === "Hyperlink") return "followed " + name;
-    return "clicked " + name;
+    if (ctl === "MenuItem") return "opened " + name + row;
+    if (ctl === "Hyperlink") return "followed " + name + row;
+    return "clicked " + name + row;
   }
   if (kind === "selection_changed") {
     const sel = _or(d.selected_value);

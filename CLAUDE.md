@@ -19,7 +19,7 @@ Project context for Claude Code. Read *Start here* first. Full docs index:
   [COMPANION-CRITIQUE-2026-09-23.md](docs/To-Do/COMPANION-CRITIQUE-2026-09-23.md).
 - **Cycle state** (lanes, the autonomous decisions AD-1 to AD-50, the merge
   gates): [.claude/agent-findings/2026-09-23_ba-helper-cycle-resume-state.md](.claude/agent-findings/2026-09-23_ba-helper-cycle-resume-state.md).
-  Data contracts C1 to C31:
+  Data contracts C1 to C32:
   [.claude/agent-findings/2026-09-23_ba-helper-contracts.md](.claude/agent-findings/2026-09-23_ba-helper-contracts.md).
 - **Baseline** (health, CI history, code review RP-01 to RP-36):
   [docs/To-Do/RESTART-POINT-2026-09-22.md](docs/To-Do/RESTART-POINT-2026-09-22.md).
@@ -123,7 +123,7 @@ the folder.
 | `normalization/` | Analyst side Python pipeline: `normalize.py` and its stage modules; `transcript_import.py`; `golden_check.py` and `golden/`. |
 | `viewer/` | Analyst side Electron app. `viewer/python/` is the bundled Python (gitignored, built by `scripts/build-python-embeddable.ps1`). |
 | `e2e/` | The in-repo Playwright gate: the smokes against the real viewer, all run by `run-all.js`. |
-| `shared/` | Cross-layer contracts: [SCHEMA.md](shared/SCHEMA.md) (authoritative); `recognition-patterns.json`; `system-names.json`; `process-label-patterns.json` and `screen-label-patterns.json` with their goldens; `run-differences-golden.json` (pins the viewer and the PDD to one alignment rule); `flow-links-golden.json` (pins the viewer and the step BPMN to one step flow rule); `sub-process-maps-golden.json` (pins the maps a project holds, C19); `process-steps-golden.json` (pins the rule that keeps a step written once, C28). |
+| `shared/` | Cross-layer contracts: [SCHEMA.md](shared/SCHEMA.md) (authoritative); `recognition-patterns.json`; `system-names.json`; `process-label-patterns.json` and `screen-label-patterns.json` with their goldens; `run-differences-golden.json` (pins the viewer and the PDD to one alignment rule); `flow-links-golden.json` (pins the viewer and the step BPMN to one step flow rule); `sub-process-maps-golden.json` (pins the maps a project holds, C19); `process-steps-golden.json` (pins the rule that keeps a step written once, C28); `control-words-golden.json` (pins the words for what an action was on, C32). |
 | `docs/` | Docs, ADRs, plans and audits; index at [docs/README.md](docs/README.md). |
 | `scripts/` | Build and release scripts, plus the structure-only data scripts. |
 | `demo/` | The demo project that ships with the viewer (`Order to cash`, recorded live, finished by a script driving the viewer; see `demo/README.md`). Open, *Open the demo project* copies it into Documents\PDT demo, a fresh copy each time (`viewer/demo-project.js`, `PDT_DEMO_DIR` for tests). |
@@ -165,6 +165,19 @@ the folder.
   for a bare Save, "Filter by Owner", "Search by Customer ID", one name per
   key; else "<screen>: <button>". A draft that only signs in is left out
   (`sign_in`, hidden; *Unhide* brings it back for good).
+- **What is under the click** (C32, [ADR-0034](docs/adr/0034-what-is-under-the-click.md)).
+  The recorder asks whether the left mouse button is down (`ButtonWatch.cs`: no
+  hook, never a key) and reads the control under the pointer
+  (`ControlSight.cs`): its label, the cell's `column` and `row`, its place
+  (`rect`), the page's `url`. One press is one act: it joins the event the
+  control reports, else it is written itself (`seen_by: "pointer"`). A choice
+  in a list a field or a cell opened says so (`chosen_for`). A picture is taken
+  at each click on a button or a link (`press` on both). `picture_places.py`
+  decides the part of a picture that is shown (`stats.json` meta `pictures`);
+  the step card, the Document (`picture-part.js`) and Word (`word_picture.py`)
+  draw it, the click marked, the file never cut. The words are one rule
+  (`control_words.py`, `control-words.js`). Off: `interactions.read_clicks`,
+  `screenshots.on_click`.
 - **Step states:** `auto_suggested` (a draft), `confirmed`, `edited`,
   `manually_authored`, `hidden`. All but drafts survive re-analysis; drafts
   are hidden, not deleted, so an analysis cannot bring them back.
@@ -590,8 +603,9 @@ the folder.
   PANE; `steps-view.js` `showStepAt`) gives a step written first the
   playhead's moment, its place in the process kept; the right-click menu's
   *"<step>" starts here* (`show-here.js`) does it at the moment clicked.
-- **`analysis.json` `format`** (`pipeline_stages.ANALYSIS_FORMAT`, 7 now):
-  the viewer analyzes a folder on open when it is missing or lower. 7: the
+- **`analysis.json` `format`** (`pipeline_stages.ANALYSIS_FORMAT`, 8 now):
+  the viewer analyzes a folder on open when it is missing or lower. 8: what
+  is under the click (C32). 7: the
   process steps, each stored once (C28). 6: the
   drafts' names, the sign-in, the page systems and the screen's map. 5 (2.0.1)
   cut `pdd_data`, `pdd_time` and `steps_signature`, the rows the Overview

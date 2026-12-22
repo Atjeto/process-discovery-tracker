@@ -43,6 +43,7 @@ const { DRAFT_STATES } = require("./runs-model.js");
 const StepFlow = require("./step-flow.js");
 const AC = require("./analyst-content.js");
 const { isBlankValue } = require("./step-facts.js");
+const Words = require("./control-words.js");
 const StepOrder = require("./step-order.js");
 const StepInfo = require("./step-information.js");
 const StepExc = require("./step-exceptions.js");
@@ -66,13 +67,16 @@ function _newId(opts) {
 
 /* A control's words without values: its meaningful name, else its name. */
 function _label(d) { return valueFree(d.meaningful_name) || valueFree(d.name); }
-/* A field's words without values, its automation_id last. */
-function _field(d) { return _label(d) || valueFree(d.automation_id); }
+/* A field's words without values, its automation_id last; a grid's cell is
+   its column (C32). */
+function _field(d) { return valueFree(Words.fieldName(d)) || valueFree(d.automation_id); }
 /* A field as the recording names it (a description may carry values). */
-function _rawField(d) { return _t(d.meaningful_name) || _t(d.name) || _t(d.automation_id); }
+function _rawField(d) { return (Words.fieldName(d) || _t(d.automation_id)) + Words.inRow(d, _t(d.name)); }
 /* The control in an action_key: the C1 identity ladder (automation_id, else
-   name, else class_name), each without values, else "?". */
+   name, else class_name), each without values, else "?"; a cell with no id is
+   its column, never what it holds. */
 function _identity(d) {
+  if (Words.isCell(d) && !_t(d.automation_id) && valueFree(d.column)) return valueFree(d.column);
   for (const k of ["automation_id", "name", "class_name"]) {
     const v = valueFree(d[k]);
     if (v) return v;
@@ -108,6 +112,8 @@ function parentPrefix(parent, datas) {
   return i > 0 ? dk.slice(0, i) : null;
 }
 
+function _sentence(s) { return s.charAt(0).toUpperCase() + s.slice(1) + "."; }
+
 /* The action of one interaction: { key, name, description }, or null for a
    focus change, a control with no name or an empty value. */
 function actionOf(data, prefix) {
@@ -115,6 +121,15 @@ function actionOf(data, prefix) {
   const pre = prefix || eventPrefix(d);
   const kind = _t(d.kind);
   const ct = _t(d.control_type);
+  // A choice in a list a field or a cell opened fills that field in (C32).
+  const chosen = Words.choice(d);
+  if (chosen && valueFree(chosen.field)) {
+    const field = valueFree(chosen.field);
+    return { key: pre + "|enter:" + field, name: "Enter " + field, description: _sentence(Words.phrase(d)) };
+  }
+  if ((kind === "invoked" || kind === "selection_changed") && Words.isCell(d) && valueFree(d.column)) {
+    return { key: pre + "|click:" + _identity(d), name: "Click " + valueFree(d.column), description: _sentence(Words.phrase(d) || "clicked " + d.column) };
+  }
   if (kind === "value_changed" || kind === "text_changed") {
     const secret = d.value_redacted === true;
     const value = _t(d.value);
@@ -153,7 +168,7 @@ function actionOf(data, prefix) {
     const [verb, past, noun] = ct === "MenuItem" ? ["Open", "Opened", "a menu item"]
       : ct === "Hyperlink" ? ["Follow", "Followed", "a link"]
         : ["Click", "Clicked", ct === "Button" ? "a button" : "a control"];
-    return { key: pre + "|click:" + _identity(d), name: verb + " " + (label || noun), description: past + " " + raw + "." };
+    return { key: pre + "|click:" + _identity(d), name: verb + " " + (label || noun), description: past + " " + raw + Words.inRow(d, raw) + "." };
   }
   if (kind === "toggle_changed") {
     const field = _field(d);

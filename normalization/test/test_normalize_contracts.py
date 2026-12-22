@@ -249,7 +249,7 @@ def test_analysis_json_holds_what_the_viewer_and_the_pdd_read(tmp_path):
     analysis = _read(session, "analysis.json")
     assert set(analysis) == {"meta", "case_quality", "coverage_caveat",
                              "library_version", "stage_errors", "format"}
-    assert analysis["format"] == pipeline_stages.ANALYSIS_FORMAT == 7
+    assert analysis["format"] == pipeline_stages.ANALYSIS_FORMAT == 8
     assert analysis["coverage_caveat"] is None and analysis["stage_errors"] == []
     assert analysis["library_version"] is None
 

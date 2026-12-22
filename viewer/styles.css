@@ -1191,6 +1191,15 @@ body.tl-edge-dragging .tl-case-label { visibility: hidden; }
 .doc-map { display: block; width: 100%; margin: 8px 0; padding: 0; background: #fff; border: 1px solid var(--line); overflow: hidden; }
 .doc-map:hover { background: #fff; border-color: var(--act); }
 .doc-map img { display: block; width: auto; max-width: 100%; height: auto; margin: 0 auto; min-height: 60px; }
+/* A screenshot by the part the work was in, the click marked (picture-part.js). */
+.pic-part { position: relative; display: block; overflow: hidden; }
+.pic-part > img { position: absolute; max-width: none; display: block; }
+.pic-mark {
+  position: absolute; box-sizing: content-box; margin: -5px; padding: 3px; pointer-events: none;
+  border: 2px solid #e8590c; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+}
+.doc-shot-part { margin: 8px 0; }
+.doc-shot-part > .pic-part { border: 1px solid var(--line); }
 .doc-shot { display: block; max-width: 100%; height: auto; margin: 8px 0; border: 1px solid var(--line); }
 .doc-foot { display: flex; gap: 16px; margin-top: 28px; padding-top: 12px; border-top: 1px dashed var(--line); }
 /* The attachments' rows on the page. */
@@ -1596,7 +1605,8 @@ input[aria-invalid="true"], input.time-field[aria-invalid="true"] { border-color
   aspect-ratio: 16 / 10;
 }
 .step-shot:hover:not(:disabled) { border-color: var(--accent); background: var(--bg-3); }
-.step-shot img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.step-shot > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.step-shot > .pic-part { margin: 0 auto; }
 .step-shot .stamp {
   position: absolute; bottom: 3px; left: 3px; padding: 1px 5px; border-radius: 2px;
   background: rgba(0, 0, 0, 0.62); color: #fff; font-family: var(--font-mono); font-size: 11px;

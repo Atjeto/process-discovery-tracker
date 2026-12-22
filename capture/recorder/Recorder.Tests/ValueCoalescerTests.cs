@@ -43,6 +43,19 @@ public class ValueCoalescerTests {
         Assert.Equal(2, emitted.Count);
     }
 
+    // C32: a click writes what was typed before it, and only that.
+    [Fact]
+    public void Flush_writes_the_named_keys_now_and_leaves_the_others_waiting() {
+        var emitted = new ConcurrentQueue<object>();
+        var coalescer = new ValueCoalescer(TimeSpan.FromSeconds(30), emitted.Enqueue);
+        coalescer.Submit("1|aid|a", "x");
+        coalescer.Submit("nav|1", "address");
+        coalescer.Flush(k => !k.StartsWith("nav|", StringComparison.Ordinal));
+        Assert.Equal(new object[] { "x" }, emitted.ToArray());
+        coalescer.FlushAll();
+        Assert.Equal(new object[] { "x", "address" }, emitted.ToArray());
+    }
+
     // Live finding 5: a value typed 250 ms before a click was written after
     // the click (it waited out its quiet window). EmitAfterFlush writes the
     // waiting values first, in the order they were first typed, then the

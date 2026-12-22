@@ -26,6 +26,7 @@ function pageText(session) {
   const stats = s.stats || {};
   return JSON.stringify({
     annotations, case_stats: stats.case_stats || null, app_names: (stats.meta && stats.meta.app_names) || null,
+    pictures: (stats.meta && stats.meta.pictures) || null,
     manifest: s.manifest || {}, as_is: !!s.asIs, to_be: !!s.toBe, handoff: s.handoff || null,
   });
 }

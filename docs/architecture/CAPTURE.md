@@ -147,10 +147,10 @@ draining) is absorbed, not queued.
 | Source | Mechanism | Produces |
 |---|---|---|
 | Foreground window | `active-win` polled every 5 s | `activity` events |
-| UI interactions | The C# UI Automation recorder sidecar | `interaction` events |
+| UI interactions | The C# UI Automation recorder sidecar: what the controls report, and what is under each click (C32) | `interaction` events |
 | Transactions (runs) | One start per transaction, End transaction, Stop, a long idle stretch | `marker` events (`start` / `end`) |
 | Lifecycle | Start and stop, pause, idle, OBS, recorder health, dropped writes, programs the recorder cannot see | `system` events |
-| Screen | The recorder (its `screenshot` command, GDI, in its own process), else Electron `desktopCapturer`: on an app switch, on another screen in the same program, when a transaction starts or ends, on resume after a long idle stretch, and by hand | screenshots |
+| Screen | The recorder (its `screenshot` command, GDI, in its own process), else Electron `desktopCapturer`: on an app switch, on another screen in the same program, when a transaction starts or ends, on resume after a long idle stretch, and by hand. The recorder itself at each click on a button or a link (C32) | screenshots |
 | Video (optional) | OBS Studio over `ws://127.0.0.1:4455` | a video file and `obs/sync.json` |
 
 Events are appended to `events.jsonl` through a small batching queue:
@@ -174,6 +174,16 @@ missed. A screenshot a poll asked for (an app switch, another screen) is
 kept only while that window is still in front when the grab is done;
 otherwise its file is deleted and nothing is written (a page left meanwhile
 would show under the step before).
+
+**The picture at the click** (contract C32,
+[ADR-0034](../adr/0034-what-is-under-the-click.md)). As a button, a link, a
+menu command or a tile goes down, the recorder copies the screen by itself
+(`PressShots.cs`, at most one every 0.4 s, `<time>_click.jpg`) and sends one
+`screenshot` line; the capture app writes it as a `screenshot` system event
+stamped at the click, with the screen, the window and the place of the button
+(`recorder.js` `onClickShot`). This is the form as it was when Save was
+clicked. It is no part of the debounce above. Off with
+`screenshots.on_click: false`; none is taken while paused.
 
 The recorder takes the screenshots (the owner, 2026-09-26): Electron's
 `desktopCapturer` held the capture app's main process for about 0.4 s a
@@ -375,12 +385,13 @@ Settings come in layers, each merged over the one before:
 | `idle_threshold_seconds` | `60` | OS idle time before an `idle_start` is recorded. |
 | `storage_warn_gb` | `50` | Setup (analyst) flags the recordings on this computer when their total size is above it. |
 | `hotkeys.start_picker`, `.end_innermost`, `.manual_screenshot` | `Control+Shift+S`, `Control+Shift+E`, `Control+Shift+P` | Start recording, then the next transaction; End transaction; Take a screenshot. |
-| `screenshots.enabled`, `.quality`, `.on_app_switch`, `.on_screen_change`, `.on_marker_fire`, `.on_idle_resume_minutes`, `.display` | `true`, `60`, `true`, `true`, `true`, `5`, `"active"` | The screenshot triggers, JPEG quality, and the monitor: `active` (the display with the focused window), `primary`, or `all` (one screenshot per display). |
+| `screenshots.enabled`, `.quality`, `.on_app_switch`, `.on_screen_change`, `.on_click`, `.on_marker_fire`, `.on_idle_resume_minutes`, `.display` | `true`, `60`, `true`, `true`, `true`, `true`, `5`, `"active"` | The screenshot triggers, JPEG quality, and the monitor: `active` (the display with the focused window), `primary`, or `all` (one screenshot per display). |
 | `obs.required`, `.websocket_url`, `.websocket_password`, `.scene_name`, `.auto_create_scene` | `false`, `ws://127.0.0.1:4455`, none, the default scene named in `config.js`, `true` | OBS (below). |
 | `consent.mode`, `.version`, `.text` | `"off"`, `2`, the default text | The consent gate (below). |
 | `interactions.enabled`, `.required`, `.auto_restart`, `.max_restarts_per_session` | `true`, `false`, `true`, `3` | The recorder sidecar's lifecycle. |
 | `interactions.exclude_processes` | `[]` | More programs to leave out, applied by the pipeline on its derived stream (PDT's own windows are always left out). |
 | `interactions.verbose` | `false` | The forensic firehose: `focus_changed`, `text_changed`, a `value_changed` per keystroke (three to five times the events). |
+| `interactions.read_clicks` | `true` | Whether the recorder reads what is under each click (C32). Off, it reads only what the controls report and takes no picture at a click. |
 | `interactions.debounce_ms` | `750` | The recorder's `value_changed` coalescing window, sent in `hello`. |
 | `interactions.ocr` | `false` | The OCR last rung (below). Off by default; turn on only for a program known to expose little to UI Automation. |
 | `taxonomy_version` | `"v0"` | Stamped into the config snapshot; nothing reads it. |
@@ -466,7 +477,8 @@ used from .NET ([ADR-0001](../adr/0001-click-recorder-sidecar-language.md)).
 
 - `Program.cs`: the entry point, an **NDJSON control loop** over stdin and
   stdout. The capture app sends `hello`, `pause`, `resume`, `snapshot`,
-  `screenshot` and `shutdown` (`hello` carries `verbose`, `debounce_ms`, `ocr` and
+  `screenshot` and `shutdown` (`hello` carries `verbose`, `debounce_ms`, `ocr`,
+  `read_clicks`, `click_shots` (the folder and the quality) and
   `host_process`, the capture app's own executable, so the recorder never
   records PDT's own windows); the recorder answers with `ready`,
   `interaction`, `stats`, `activity` and `warning` lines. A `stats` line
@@ -507,6 +519,23 @@ used from .NET ([ADR-0001](../adr/0001-click-recorder-sidecar-language.md)).
   first interaction written per process carries a `coverage_hint` (`rich`,
   `basic`, `minimal`); a value clamped at 256 characters is flagged
   `value_truncated`; `toggle_state` is `on`, `off` or `indeterminate`.
+- **What is under the click** (contract C32, ADR-0034;
+  `UiaSubscriber.Clicks.cs`). `ButtonWatch.cs` asks Windows whether the left
+  mouse button is down, every 8 ms: no hook, and never a key. At a press the
+  element under the pointer is read on a thread of its own, before the
+  program answers (`UiaSeen.cs`), and `ControlSight.cs`, pure rules over the
+  `ISeen` seam, finds the control it is part of, its name (its own, the label
+  the page declares, the text beside it, the text on it), its hint, its place,
+  the column and the row of a cell and the address of a web page (without its
+  query). One press is one act (`PressRules`): it joins the event the control
+  reports within 1.2 s; when none comes the click is written itself,
+  `seen_by: "pointer"`. The pointer let go elsewhere (a drag, marked text) or
+  a click into a field to fill it in is no act. A choice in the list a field
+  or a cell opened carries `chosen_for`; a form's own buttons and check boxes
+  never do. An event about a field asks the same rules for its words. The time
+  of an act is the press, not the moment the event came (`at`). A password's
+  value is never read. Off with `interactions.read_clicks: false`, and in the
+  forensic mode.
 - **What the user acted on** (`IntentGate.cs`, lane LF-SME). A value change
   is the user's when its field has the keyboard focus, had it within 2 s, or
   holds the focused element (a combo box around its edit or its open list);

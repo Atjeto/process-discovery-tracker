@@ -26,6 +26,7 @@ from _dt import parse_ts_or_none as _parse_ts_or_none
 # crashing. The boundary (load_events) already coerces timestamp to a string;
 # this guards the remaining "string but not ISO" case. Mirrors the same choice
 # in case_assignment._parse_ts.
+import control_words
 from app_names import display_name, is_browser
 from library import collapse
 from recognition import is_browser_chrome
@@ -169,6 +170,9 @@ def step_grain_keys(interactions: list[dict[str, Any]]) -> dict[str, str]:
 # Control types whose `invoked` event commits the work done on a screen: a
 # button (Save, Search, Submit), a split button, a menu command, a link.
 COMMIT_CONTROL_TYPES = frozenset({"Button", "SplitButton", "MenuItem", "Hyperlink"})
+# What a clickable tile or icon of a web page reads as (C32): one the user
+# clicked on, by its own words, ends a step as a button does.
+_TILE_TYPES = frozenset({"Group", "Custom", "Image", "Text"})
 
 # The three ways a drafted step ends (C1 `end_reason`).
 END_COMMIT = "commit"
@@ -199,8 +203,15 @@ def _is_commit(data: dict[str, Any]) -> bool:
     old word match ended a step at a "Lookup" or "Booking" control because
     the name contains "ok". A click without identity (no automation_id, name
     or class name: a web click whose page had already gone) ends no step:
-    it would end one as a commit named after nothing (lane LF-PIPE)."""
+    it would end one as a commit named after nothing (lane LF-PIPE). A choice
+    in a list a field opened fills that field in and ends nothing; a tile the
+    recorder saw clicked (`press`) is a button, a grid's cell is not (C32)."""
+    if control_words.choice(data):
+        return False
     ct = data.get("control_type")
+    if (data.get("kind") == "invoked" and data.get("press") is not None and ct in _TILE_TYPES
+            and _first_text(data, ("meaningful_name", "name"))[1] and not control_words.is_cell(data)):
+        return True
     if (data.get("kind") == "invoked" and isinstance(ct, str)
             and ct in COMMIT_CONTROL_TYPES and _has_identity(data)):
         return True
@@ -248,8 +259,12 @@ def _commit_part(data: dict[str, Any]) -> tuple[str, str]:
     that identified it ("?" when none did). Each rung is taken value-free
     (_value_free): a link named "INC0010010" or an automation_id
     "incident-INC0010010" must not give every run a key of its own, so a rung
-    that is nothing but a record value falls through to the next one."""
+    that is nothing but a record value falls through to the next one. A link
+    named as the row it is in is the record of that row, whatever its name
+    ("Contoso Ltd", C32)."""
     _f, ct = _first_text(data, ("control_type",))
+    if control_words.opens_record(data):
+        return f"{ct}:{OPEN_A_RECORD}", "name"
     for rung in ("automation_id", "name", "class_name"):
         _f, text = _first_text(data, (rung,))
         ident = _value_free(text)
@@ -264,7 +279,9 @@ def _commit_label(data: dict[str, Any]) -> str:
     value-free like the identity (_commit_part), so a draft name never
     carries the record a link opened; a link or list item whose name is
     nothing but a record's number ("INC0010010" in a ServiceNow list) is
-    "Open a record" (lane LF-PIPE)."""
+    "Open a record" (lane LF-PIPE), and so is one named as its row (C32)."""
+    if control_words.opens_record(data) and not _first_text(data, ("meaningful_name",))[1]:
+        return OPEN_A_RECORD
     for field in ("meaningful_name", "name"):
         _f, text = _first_text(data, (field,))
         label = _value_free(text)
@@ -276,9 +293,10 @@ def _commit_label(data: dict[str, Any]) -> str:
     return ct or "?"
 
 
-def _screenshot_index(events: list[dict[str, Any]]) -> tuple[list[datetime], list[str]]:
-    """(times, paths) of the session's screenshot events, sorted by time."""
-    shots: list[tuple[datetime, str]] = []
+def _screenshot_index(events: list[dict[str, Any]]) -> list[tuple[datetime, str, Any]]:
+    """(time, path, press) of the session's screenshot events, sorted by time;
+    the press is the click a screenshot was taken at (C32), else None."""
+    shots: list[tuple[datetime, str, Any]] = []
     for ev in events:
         if ev.get("type") != "system":
             continue
@@ -287,30 +305,42 @@ def _screenshot_index(events: list[dict[str, Any]]) -> tuple[list[datetime], lis
             continue
         path = d.get("path")
         if isinstance(path, str) and path.strip():
-            shots.append((parse_ts(ev.get("timestamp")), path))
+            shots.append((parse_ts(ev.get("timestamp")), path, d.get("press")))
     shots.sort(key=lambda s: s[0])
-    return [t for t, _p in shots], [p for _t, p in shots]
+    return shots
 
 
 def _attach_screenshots(drafts: list[dict[str, Any]],
-                        index: tuple[list[datetime], list[str]],
-                        excluded: list[tuple[datetime, datetime]]) -> None:
+                        shots: list[tuple[datetime, str, Any]],
+                        excluded: list[tuple[datetime, datetime]],
+                        presses: dict[Any, str] | None = None) -> None:
     """Lane LF-PIPE: every screenshot goes to one draft, the recorder's and
     the SME's own (the screenshot key) alike: the draft whose time range
     holds it; else the draft it precedes (the next to start after it: a
     transaction's first screenshot comes a moment before its first action);
     else, taken after every draft, the last one. A screenshot inside a
-    stretch left out of the analysis goes to none."""
-    times, paths = index
+    stretch left out of the analysis goes to none. One taken at a click goes
+    to the draft of that click (`presses`: the click to its event's id), and
+    comes first in it when the draft ended there: the screen as it was filled
+    in is the one the step card shows and the PDD prints (C32)."""
     spans = []
+    of_event: dict[str, tuple[dict[str, Any], bool]] = {}
     for d in drafts:
+        ids = d["evidence"]["interaction_event_ids"]
+        for i in ids:
+            of_event[i] = (d, i == ids[-1])
         tr = d.get("time_range") or {}
         start, end = _parse_ts_or_none(tr.get("start")), _parse_ts_or_none(tr.get("end"))
         if start is not None:
             spans.append((start, end if end is not None and end >= start else start, d))
     spans.sort(key=lambda s: (s[0], s[1]))
-    for t, path in zip(times, paths):
+    for t, path, press in shots:
         if not spans or any(a <= t <= b for a, b in excluded):
+            continue
+        at_click = of_event.get((presses or {}).get(press, "")) if press is not None else None
+        if at_click:
+            refs = at_click[0]["evidence"]["screenshot_refs"]
+            refs.insert(0 if at_click[1] else len(refs), path)
             continue
         holder = (next((d for a, b, d in spans if a <= t <= b), None)
                   or next((d for a, _b, d in spans if a > t), None)
@@ -494,18 +524,24 @@ def _field_label(data: dict[str, Any]) -> str:
     """The name of the field this interaction filled in, for a draft's name;
     "" when it filled in none that names itself: a password, a spreadsheet
     cell, a choice named by its own option, a label that is a value or a
-    sentence. A field known only by its date format is "date"."""
+    sentence. A field known only by its date format is "date". A cell is its
+    column, and a choice the field that opened its list (C32)."""
     kind = data.get("kind")
-    if data.get("value_redacted") is True or data.get("control_type") in ("TabItem", "Tab", "DataItem"):
+    chosen = control_words.choice(data)
+    typed_cell = kind == "value_changed" and control_words.is_cell(data)
+    if data.get("value_redacted") is True or (not chosen and not typed_cell
+                                              and data.get("control_type") in ("TabItem", "Tab", "DataItem")):
         return ""
-    if kind in ("value_changed", "text_changed"):
+    if chosen:
+        value = chosen[1]
+    elif kind in ("value_changed", "text_changed"):
         value = data.get("value")
     elif kind == "selection_changed":
         value = data.get("selected_value")
     else:
         return ""
     value = value.strip() if isinstance(value, str) else ""
-    _f, label = _first_text(data, ("meaningful_name", "name"))
+    label = chosen[0] if chosen else control_words.field_name(data)
     if not label or not value or value.lower() in _NOISE_VALUES or value == label:
         return ""
     if _DATE_FORMAT.match(label):
@@ -664,6 +700,7 @@ def auto_suggest_steps(
     remembered = dict(session_names or {})
     excluded = _parse_excluded_ranges(excluded_ranges)
     shots = _screenshot_index(events)
+    presses: dict[Any, str] = {}
     # Group by top-level case (last case_id in case_ids list, or None)
     by_case: dict[str | None, list[dict[str, Any]]] = {}
     for ev in events:
@@ -675,6 +712,8 @@ def auto_suggest_steps(
             continue
         if filter_browser_chrome and is_browser_chrome(ev.get("data", {})):
             continue
+        if ev["data"].get("press") is not None:
+            presses[ev["data"]["press"]] = ev["event_id"]
         cids = ev.get("data", {}).get("case_ids") or []
         top = cids[-1] if cids else None
         by_case.setdefault(top, []).append(ev)
@@ -703,7 +742,7 @@ def auto_suggest_steps(
         if stretch:
             close(END_RUN_END)                 # (c)
     _name_drafts(steps, remembered)
-    _attach_screenshots(steps, shots, excluded)
+    _attach_screenshots(steps, shots, excluded, presses)
     return steps
 
 
@@ -818,12 +857,19 @@ def _describe_interaction(data: dict[str, Any], legacy: bool = False) -> str | N
     (hidden)', and a value the recorder did not record (no value at all)
     'edited Password', never 'cleared' (lane LF-PIPE). `legacy` narrates
     both as the drafting did before, 'cleared Password', so a description
-    drafted then still reads as the drafting's (is_drafted_description)."""
+    drafted then still reads as the drafting's (is_drafted_description).
+
+    A choice in a list a field opened and a cell of a grid say the field, the
+    column and the row (control_words, C32)."""
+    said = control_words.phrase(data)
+    if said:
+        return said
     kind = data.get("kind")
     name = (data.get("meaningful_name") or data.get("name") or "").strip()
     ctl = data.get("control_type") or ""
-    target = name or (data.get("automation_id") or "").strip()
-    field = target or "a control"
+    target = control_words.field_name(data) or (data.get("automation_id") or "").strip()
+    row = control_words.in_row(data, name)
+    field = (target or "a control") + row
 
     if kind == "value_changed":
         raw = (data.get("value") or "").strip()
@@ -851,10 +897,10 @@ def _describe_interaction(data: dict[str, Any], legacy: bool = False) -> str | N
         if not name:
             return None
         if ctl == "MenuItem":
-            return f"opened {name}"
+            return f"opened {name}{row}"
         if ctl == "Hyperlink":
-            return f"followed {name}"
-        return f"clicked {name}"
+            return f"followed {name}{row}"
+        return f"clicked {name}{row}"
 
     if kind == "selection_changed":
         sel = (data.get("selected_value") or "").strip()

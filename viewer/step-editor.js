@@ -2,6 +2,7 @@
 
 (function () {
   const PdtRecognize = require("./recognition.js");
+  const Words = require("./control-words.js");
   const { stepChip } = require("./runs-model.js");
   const TM = require("./transcript-model.js");
   const StepFlow = require("./step-flow.js");
@@ -1257,13 +1258,16 @@
      degrades to a humanized fallback. Exported for unit tests. */
   function describeInteraction(ev) {
     const d = (ev && ev.data) || {};
+    const said = Words.phrase(d);
+    if (said) return said.charAt(0).toUpperCase() + said.slice(1);
     const kind = d.kind || "";
     const name = String(d.meaningful_name || d.name || "").trim();
     const ctl = d.control_type || "";
     // Fall back to the recognised framework/platform type (e.g. "data-grid
     // cell", "form field") rather than a meaningless "a control" when the
     // element has no visible name or id (ADR-0011).
-    const field = name || String(d.automation_id || "").trim() || PdtRecognize.recognize(d).typeLabel;
+    const row = Words.inRow(d, name);
+    const field = (Words.fieldName(d) || String(d.automation_id || "").trim() || PdtRecognize.recognize(d).typeLabel) + row;
     if (kind === "value_changed") {
       let value = String(d.value || "").trim();
       if (value.length > 300) value = value.slice(0, 299) + "…";
@@ -1276,9 +1280,9 @@
     if (kind === "text_changed") return `Edited ${field}`;
     if (kind === "invoked") {
       if (!name) return `Clicked a ${PdtRecognize.recognize(d).typeLabel}`;
-      if (ctl === "MenuItem") return `Opened ${name}`;
-      if (ctl === "Hyperlink") return `Followed ${name}`;
-      return `Clicked ${name}`;
+      if (ctl === "MenuItem") return `Opened ${name}${row}`;
+      if (ctl === "Hyperlink") return `Followed ${name}${row}`;
+      return `Clicked ${name}${row}`;
     }
     if (kind === "selection_changed") {
       const sel = String(d.selected_value || "").trim();
