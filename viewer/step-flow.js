@@ -3,7 +3,8 @@
  * pure half. A step may carry `only_when` (a condition: the step happens only
  * then) and `links` ([{ to: step_id | "end", when }]: after the step, when
  * the condition holds, the process goes back to an earlier step, skips to a
- * later one or ends). Here: what the step card's What happens next
+ * later one or ends; with `always`, C31, it goes there in place of the next
+ * step). Here: what the step card's What happens next
  * says, the steps a link can go to, the edits, and the repairs when a target
  * step is hidden, removed, merged or split. No DOM, no State:
  * views/steps-view.js and step-editor.js use it; the
@@ -12,7 +13,7 @@
 
 "use strict";
 
-const { stepLinks } = require("./process-map-levels.js");
+const { stepLinks, alwaysTo } = require("./process-map-levels.js");
 
 /* A link's `to` for the end of the process. */
 const END = "end";
@@ -93,12 +94,16 @@ function linkVerb(list, step, link, others) {
   return p.kind === "end" ? "Then" : VERB[p.kind] || "Goes to";
 }
 
-/* The sentence a link row reads: "Goes back to step 4, Enter the sales order
-   in SAP, when the check fails", "Skips to step 6, ..., when ...", "Ends here
+/* The sentence a link row reads: "Always skips to step 6, Book" (C31),
+   "Goes back to step 4, Enter the sales order in SAP, when the check fails", "Skips to step 6, ..., when ...", "Ends here
    when ...". Without its `when` the sentence stops before it. */
 function linkReading(list, step, link, others, numbers) {
   const p = linkPlace(list, step, link, others, numbers);
   const when = _text(link && link.when);
+  if (link && link.always === true) {
+    const s = linkReading(list, step, { to: link.to }, others, numbers);
+    return "Always " + s[0].toLowerCase() + s.slice(1);
+  }
   if (p.kind === "end") return "Ends here" + (when ? " when " + when : "");
   if (p.kind === "other") return "Goes to " + p.name + (when ? ", when " + when : "");
   if (p.kind === "missing") return "Goes to a step no longer in this transaction" + (when ? ", when " + when : "");
@@ -136,6 +141,28 @@ function _setLinks(step, list) {
 function addLink(step, to, when) {
   if (!step || typeof to !== "string" || !to || to === step.step_id) return false;
   _setLinks(step, links(step).concat([{ to, when: _text(when) }]));
+  return true;
+}
+
+/* C31: link `i` always holds (the process goes there in place of the next
+   step), or only when its `when` does. One link of a step can. */
+function setLinkAlways(step, i, on) {
+  const list = links(step);
+  if (!list[i] || (list[i].always === true) === !!on) return false;
+  const when = (l) => { const o = Object.assign({}, l); delete o.always; return o; };
+  _setLinks(step, list.map((l, k) => (k === i ? (on ? Object.assign({}, l, { when: "", always: true }) : when(l)) : on ? when(l) : l)));
+  return true;
+}
+
+/* C31: a step added right after `after`, which closes one side of a decision
+   (the process always goes elsewhere from it), joins that side: it happens
+   under the same condition, and the process goes on from it instead. */
+function joinSide(after, step) {
+  const at = links(after).findIndex((l) => l.always === true);
+  if (at < 0) return false;
+  _setLinks(step, links(step).concat([links(after)[at]]));
+  removeLink(after, at);
+  if (onlyWhen(after)) setOnlyWhen(step, onlyWhen(after));
   return true;
 }
 
@@ -269,7 +296,7 @@ function mergedLinks(members) {
 }
 
 module.exports = {
-  END, onlyWhen, links,
+  END, onlyWhen, links, alwaysTo, setLinkAlways, joinSide,
   linkChoices, linkPlace, linkReading, linkVerb, inheritedLine,
   setOnlyWhen, addLink, setLinkTarget, setLinkWhen, removeLink,
   dropLinksTo, repointLinks, retargetLinks, splitFlow, mergedLinks,

@@ -825,6 +825,26 @@ def test_a_decision_to_a_step_only_another_transaction_did_reads_its_number():
     assert "Then goes on to step 2, Sheet - Log: Save, when the order needs logging." in steps
 
 
+def test_a_decision_reads_on_both_its_sides():
+    """C31: one side says when it is done and where it goes on, the other
+    when it is not; a side that ends the process says so."""
+    if not _HAVE_DOCX:
+        return
+
+    def sides(end):
+        def flow(a):
+            a["steps"] = [s for s in a["steps"] if s.get("case_id") != "case-0002" and s["step_id"] in ("a1", "a2", "a3")]
+            steps = {s["step_id"]: s for s in a["steps"]}
+            steps["a1"]["only_when"] = ""
+            steps["a2"]["only_when"] = "the order is new"
+            steps["a2"]["links"] = [{"to": end, "when": "", "always": True}]
+        return flow
+    _blocks_, steps = _steps_section(sides("end"))
+    assert "Only when the order is new." in steps and "The process ends here." in steps
+    assert [t for t in steps if t.startswith("Not when")] == ["Not when the order is new."]
+    assert steps.index("Not when the order is new.") > steps.index("The process ends here.")
+
+
 def test_a_step_without_flow_prints_no_flow_line():
     if not _HAVE_DOCX:
         return

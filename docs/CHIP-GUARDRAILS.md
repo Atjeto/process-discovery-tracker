@@ -574,6 +574,13 @@ menu's play item is *Play* (it read *Watch*).
   its table opening above that line), `#event-table`, `#event-filter`.
 
 **Steps** (`#session-layout-steps`, `views/steps-view.js`):
+- A project without a recording and without a step shows the start from notes
+  instead of the toolbar, the map and the card (C31): `#notes-start` with
+  `.notes-text`, `.notes-read`, `.notes-hints`, `#btn-use-notes`,
+  `#btn-start-video`, `#btn-start-step` (the first step: `#btn-add-manual-step`
+  is not visible there) and `.notes-canvas[data-state]` (`empty`, `drawing`,
+  `drawn`, `failed`; its viewer is `.__bpmnViewer`). `#btn-paste-notes` opens
+  the same box in `.modal-notes` (`.notes-text`, `.modal-ok`).
 - Toolbar: `#btn-add-manual-step`, `#btn-delete-selected-steps`,
   `#btn-merge-selected` and `#btn-group-selected` (Group into a
   sub-process..., contract C19; shown with two or more ticked rows),
@@ -653,7 +660,9 @@ menu's play item is *Play* (it read *Watch*).
   .flow-link[data-i]` (`data-i="new"` for the row being added), each with
   `.flow-link-text`, the dropdown `select.flow-link-to`
   (`#flow-link-to-<i>`, its options the transaction's steps and `end`),
-  `input.flow-link-when` (`#flow-link-when-<i>`) and `.flow-link-remove`),
+  `select.flow-link-how` (`#flow-link-how-<i>`, `when` or `always`, C31),
+  `input.flow-link-when` (`#flow-link-when-<i>`, not there for `always`) and
+  `.flow-link-remove`),
   the tick No longer needed `input#flag-waste` in `label.step-waste` (C25:
   `flags.waste`; read only, the text `#step-not-needed-text`, "No longer
   needed", only when ticked); on the line of facts

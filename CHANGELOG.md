@@ -8,6 +8,25 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Your notes draw the map** (contract C31, ADR-0033). An empty project opens
+  on a box for what you know about the process, one step on each line, and the
+  map draws beside it as you type.
+  - *in SAP* at the end of a line is the step's system; *If the amounts
+    differ, send the invoice back* is a decision; *Otherwise*, *go back to
+    step 2* and *and stop* say where each side goes; a first line over a
+    numbered list is the document's title.
+  - Click a step of the map to go to its line. Under the box is what was read
+    from the notes, and any line that may need another word.
+  - *Use these steps* puts them in the project, and one Ctrl+Z takes them
+    back. What you wrote stays in the box until then.
+  - *Paste notes...* opens the same box and map in a project that has steps.
+  - A video of a call and the first step by hand are offered under the box.
+- **A decision reads as one.** Steps one after the other under one condition
+  are one side of it. A step can always go to another step or to the end, with
+  no condition (*always*, under *What happens next*). Decisions one after the
+  other each have their own gateways, where the lines used to cross, and a side
+  that ends has an end of its own. The PDD says the other side too: "Not when
+  the amounts differ."
 - **The Overview is the Document, and you write in it** (contract C30,
   ADR-0032): the PDD as it will print, every section in the order of the Word
   file, its map and the steps' pictures included.

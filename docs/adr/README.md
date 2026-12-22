@@ -50,6 +50,7 @@ distinct branch — see [CONTRIBUTING](../../CONTRIBUTING.md)).
 | 0030 | A step of the process is stored once, with its occurrences | Accepted |
 | 0031 | The map is the steps: one Process page, drawn at once | Accepted |
 | 0032 | The document is written on its page, made by the PDD's own writer | Accepted |
+| 0033 | Notes that draw the map | Accepted |
 
 ## Why 0020–0022 are dead gaps
 
@@ -58,4 +59,4 @@ pluggable storage backend, calibration config), but that work shipped as direct 
 + the Fit Analysis, never as standalone ADRs. 0019 was later (re)used for Reference Maps;
 the numbering drifted **once** because "reserved" lived only in prose. 0020–0022 are now
 permanent dead gaps under the `max+1` rule, and this registry + its CI guard exist so the
-drift can't recur. **The next ADR is 0033.**
+drift can't recur. **The next ADR is 0034.**

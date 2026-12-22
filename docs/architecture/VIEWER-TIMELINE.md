@@ -131,7 +131,8 @@ on the Timeline says "Step added at 6:20."
   with *Attach video...* (`#tl-empty`). The bar of the whole length hides,
   and so do the controls that act on a drawn timeline (Lanes, the zoom) and
   the video band (lane FX3); the pane's Steps tab
-  offers *Add step* and *Paste notes...* (lane PANE), and the Steps list
+  offers *Add step* and *Paste notes...* (lane PANE), which opens the notes box
+  and its map in a dialog (contract C31), and the Steps list
   says that transactions are marked on the timeline once a video is
   attached.
 

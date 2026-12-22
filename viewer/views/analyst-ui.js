@@ -81,7 +81,7 @@ function notesOf(step) {
 
 /* The systems this session's steps are in (the one vocabulary, C14, and the
    systems set by hand). */
-function _sessionSystems() {
+function sessionSystems() {
   const s = _sess();
   const inter = {};
   for (const ev of (s && s.events) || []) if (ev && ev.type === "interaction") inter[ev.event_id] = ev;
@@ -95,7 +95,7 @@ function _sessionSystems() {
    the recording gives, shown while the step has none of its own. */
 function systemFieldHtml(step, derived) {
   const own = typeof step.system === "string" ? step.system : "";
-  const choices = AC.systemChoices(_sessionSystems(), SystemNames.knownSystems());
+  const choices = AC.systemChoices(sessionSystems(), SystemNames.knownSystems());
   return '<input type="text" class="step-system-inline" id="step-system" list="step-system-list" value="' + escapeAttr(own) + '"' +
     ' placeholder="' + escapeAttr(derived && !own ? derived : "Set the system") + '" aria-label="System"' +
     ' title="' + escapeAttr("The system this step is done in" + (derived ? " (recorded: " + derived + ")" : "") +
@@ -737,7 +737,7 @@ function wireAttachments(host) {
 }
 
 module.exports = {
-  fileUrl, shotsOf, notesOf, systemFieldHtml, stepShotsHtml, stepAttachedHtml, wireStepPane, setSystem,
+  fileUrl, shotsOf, notesOf, sessionSystems, systemFieldHtml, stepShotsHtml, stepAttachedHtml, wireStepPane, setSystem,
   addScreenshot, togglePdd, removeShot, addNote, editNote, deleteNote,
   attachFile, openAttachment, removeAttachment, attachmentsHtml, wireAttachments,
   // C24 (lane C): the SME's example files.

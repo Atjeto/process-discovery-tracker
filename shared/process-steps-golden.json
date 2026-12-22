@@ -2316,6 +2316,149 @@
     "joined": [],
     "notes": 0
    }
+  },
+  {
+   "name": "contract C31: a link that always holds stays one",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "a1",
+        "when": "wrong"
+       },
+       {
+        "to": "end",
+        "when": "",
+        "always": true
+       }
+      ]
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save",
+      "links": [
+       {
+        "to": "A",
+        "when": "wrong"
+       },
+       {
+        "to": "end",
+        "when": "",
+        "always": true
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "a1",
+        "when": "wrong"
+       },
+       {
+        "to": "end",
+        "when": "",
+        "always": true
+       }
+      ]
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "a2",
+        "when": "wrong"
+       },
+       {
+        "to": "end",
+        "when": "",
+        "always": true
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
   }
  ]
 }

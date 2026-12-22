@@ -1,5 +1,5 @@
 {
-  "about": "Contract C17 (step flow): the edges the process map draws from the transactions' step order plus the conditions and links the analyst sets on steps. Pinned for both renderers: the viewer's live map (viewer/process-map-levels.js) and the pipeline's step BPMN (normalization). A step is named here by its map node name; real data links by step_id. observed: the edge follows from the step order of at least one transaction. label: the analyst's condition text (only_when on the step the edge enters, or a link's when), 'otherwise' on the path around a conditional step, or null. Consecutive steps with one node are one visit, as on the map, so the previous step and the step after are the neighbouring visits; a path around a step between two visits of one node would join them into one visit and is not drawn. A condition set on a step holds for its node in every transaction. A hidden step is not on the map, and a link to it, to its own step or to no step draws nothing; a link without a when is an edge with no label. Lane FX1: a case with `excluded_ranges` gives `run_spans` (each transaction's start and end, in order) and steps with a `time_range`: each range cut to a transaction's span is a stretch left out of the analysis, which cuts that transaction's trace. A stretch falls between the steps as the differences place it (a step is before it when it starts before the stretch starts; a step without a time is after it), and no edge crosses it: not from the step before it to the step after it, not from the start into the first step after a stretch that opens the transaction, not from the last step before a stretch that closes it into the end. A step next to a cut has no previous step (or no step after it) on that side, so a condition labels no edge there. Contract C22: a step's `placed_after` names (here by its map node name) the step it comes after in its transaction, whatever its time (step-order.js, shared/step-order-golden.json); a placed step falls among the stretches where the step it was placed after does.",
+  "about": "Contract C17 (step flow): the edges the process map draws from the transactions' step order plus the conditions and links the analyst sets on steps. Pinned for both renderers: the viewer's live map (viewer/process-map-levels.js) and the pipeline's step BPMN (normalization). A step is named here by its map node name; real data links by step_id. observed: the edge follows from the step order of at least one transaction. label: the analyst's condition text (only_when on the step the edge enters, or a link's when), 'otherwise' on the path around a conditional step, or null. Consecutive steps with one node are one visit, as on the map, so the previous step and the step after are the neighbouring visits; a path around a step between two visits of one node would join them into one visit and is not drawn. A condition set on a step holds for its node in every transaction. A hidden step is not on the map, and a link to it, to its own step or to no step draws nothing; a link without a when is an edge with no label. Lane FX1: a case with `excluded_ranges` gives `run_spans` (each transaction's start and end, in order) and steps with a `time_range`: each range cut to a transaction's span is a stretch left out of the analysis, which cuts that transaction's trace. A stretch falls between the steps as the differences place it (a step is before it when it starts before the stretch starts; a step without a time is after it), and no edge crosses it: not from the step before it to the step after it, not from the start into the first step after a stretch that opens the transaction, not from the last step before a stretch that closes it into the end. A step next to a cut has no previous step (or no step after it) on that side, so a condition labels no edge there. Contract C22: a step's `placed_after` names (here by its map node name) the step it comes after in its transaction, whatever its time (step-order.js, shared/step-order-golden.json); a placed step falls among the stretches where the step it was placed after does. Contract C31: steps one after the other under one condition are one branch, a path around comes to another condition by the same rule, a link with `always` takes the place of the line to the next step (kept where nothing else leads to that step), and a link 'otherwise' is the only path around.",
   "cases": [
     {
       "name": "one transaction: a conditional step and a loop back",
@@ -313,6 +313,141 @@
         {"from": "Search", "to": "Open", "label": null, "observed": true},
         {"from": "Open", "to": "Note", "label": null, "observed": true},
         {"from": "Enter", "to": "end", "label": null, "observed": true}
+      ]
+    },
+    {
+      "name": "contract C31: two conditions one after the other: either, both or neither",
+      "transactions": [
+        [
+          {"name": "A"},
+          {"name": "B", "only_when": "X"},
+          {"name": "C", "only_when": "Y"},
+          {"name": "D"}
+        ]
+      ],
+      "expected_edges": [
+        {"from": "start", "to": "A", "label": null, "observed": true},
+        {"from": "A", "to": "B", "label": "X", "observed": true},
+        {"from": "A", "to": "C", "label": "Y", "observed": false},
+        {"from": "A", "to": "D", "label": "otherwise", "observed": false},
+        {"from": "B", "to": "C", "label": "Y", "observed": true},
+        {"from": "B", "to": "D", "label": "otherwise", "observed": false},
+        {"from": "C", "to": "D", "label": null, "observed": true},
+        {"from": "D", "to": "end", "label": null, "observed": true}
+      ]
+    },
+    {
+      "name": "contract C31: two steps under one condition are one branch",
+      "transactions": [
+        [
+          {"name": "A"},
+          {"name": "B", "only_when": "X"},
+          {"name": "C", "only_when": "X"},
+          {"name": "D"}
+        ]
+      ],
+      "expected_edges": [
+        {"from": "start", "to": "A", "label": null, "observed": true},
+        {"from": "A", "to": "B", "label": "X", "observed": true},
+        {"from": "A", "to": "D", "label": "otherwise", "observed": false},
+        {"from": "B", "to": "C", "label": null, "observed": true},
+        {"from": "C", "to": "D", "label": null, "observed": true},
+        {"from": "D", "to": "end", "label": null, "observed": true}
+      ]
+    },
+    {
+      "name": "contract C31: one side of a decision goes past the other",
+      "transactions": [
+        [
+          {"name": "A"},
+          {"name": "B", "only_when": "X", "links": [{"to": "D", "when": "", "always": true}]},
+          {"name": "C"},
+          {"name": "D"}
+        ]
+      ],
+      "expected_edges": [
+        {"from": "start", "to": "A", "label": null, "observed": true},
+        {"from": "A", "to": "B", "label": "X", "observed": true},
+        {"from": "A", "to": "C", "label": "otherwise", "observed": false},
+        {"from": "B", "to": "D", "label": null, "observed": false},
+        {"from": "C", "to": "D", "label": null, "observed": true},
+        {"from": "D", "to": "end", "label": null, "observed": true}
+      ]
+    },
+    {
+      "name": "contract C31: one side of a decision ends the process",
+      "transactions": [
+        [
+          {"name": "A"},
+          {"name": "B", "only_when": "X", "links": [{"to": "end", "when": "", "always": true}]},
+          {"name": "C"}
+        ]
+      ],
+      "expected_edges": [
+        {"from": "start", "to": "A", "label": null, "observed": true},
+        {"from": "A", "to": "B", "label": "X", "observed": true},
+        {"from": "A", "to": "C", "label": "otherwise", "observed": false},
+        {"from": "B", "to": "end", "label": null, "observed": false},
+        {"from": "C", "to": "end", "label": null, "observed": true}
+      ]
+    },
+    {
+      "name": "contract C31: a step that says where the process goes otherwise has no other path around",
+      "transactions": [
+        [
+          {"name": "A"},
+          {"name": "B", "links": [{"to": "A", "when": "otherwise"}]},
+          {"name": "C", "only_when": "X"},
+          {"name": "D"}
+        ]
+      ],
+      "expected_edges": [
+        {"from": "start", "to": "A", "label": null, "observed": true},
+        {"from": "A", "to": "B", "label": null, "observed": true},
+        {"from": "B", "to": "C", "label": "X", "observed": true},
+        {"from": "B", "to": "A", "label": "otherwise", "observed": false},
+        {"from": "C", "to": "D", "label": null, "observed": true},
+        {"from": "D", "to": "end", "label": null, "observed": true}
+      ]
+    },
+    {
+      "name": "contract C31: a next step nothing else leads to keeps its line",
+      "transactions": [
+        [
+          {"name": "A", "links": [{"to": "C", "when": "", "always": true}]},
+          {"name": "B"},
+          {"name": "C"}
+        ]
+      ],
+      "expected_edges": [
+        {"from": "start", "to": "A", "label": null, "observed": true},
+        {"from": "A", "to": "B", "label": null, "observed": true},
+        {"from": "A", "to": "C", "label": null, "observed": false},
+        {"from": "B", "to": "C", "label": null, "observed": true},
+        {"from": "C", "to": "end", "label": null, "observed": true}
+      ]
+    },
+    {
+      "name": "contract C31: a side that goes on to a step with a condition carries it there, and goes around it",
+      "transactions": [
+        [
+          {"name": "A"},
+          {"name": "B", "only_when": "X", "links": [{"to": "D", "when": "", "always": true}]},
+          {"name": "C"},
+          {"name": "D", "only_when": "Y"},
+          {"name": "E"}
+        ]
+      ],
+      "expected_edges": [
+        {"from": "start", "to": "A", "label": null, "observed": true},
+        {"from": "A", "to": "B", "label": "X", "observed": true},
+        {"from": "A", "to": "C", "label": "otherwise", "observed": false},
+        {"from": "B", "to": "D", "label": "Y", "observed": false},
+        {"from": "B", "to": "E", "label": "otherwise", "observed": false},
+        {"from": "C", "to": "D", "label": "Y", "observed": true},
+        {"from": "C", "to": "E", "label": "otherwise", "observed": false},
+        {"from": "D", "to": "E", "label": null, "observed": true},
+        {"from": "E", "to": "end", "label": null, "observed": true}
       ]
     }
   ]

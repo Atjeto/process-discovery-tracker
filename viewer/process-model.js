@@ -251,26 +251,28 @@ function settle(annotations, opts) {
     while (alias.has(at)) at = alias.get(at);
     return at === END || (entries.has(at) && (members.get(at) || []).length) ? at : null;
   };
-  const add = (list, one) => { if (!list.some((x) => x.to === one.to && x.when === one.when)) list.push(one); };
+  const add = (list, one) => { if (!list.some((x) => x.to === one.to && x.when === one.when && x.always === one.always)) list.push(one); };
+  // A link's own words: `always` (C31) stands in place of a `when`.
+  const said = (l) => (l.always === true ? { when: "", always: true } : { when: _text(l.when) });
   const linksOf = (s) => {
     const out = [];
     for (const l of Array.isArray(s.links) ? s.links : []) {
       const to = l && typeof l === "object" ? l.to : null;
       const id = to === END ? END : byStep.get(to);
-      if (id && id !== s.process_step) add(out, { to: id, when: _text(l.when) });
+      if (id && id !== s.process_step) add(out, Object.assign({ to: id }, said(l)));
     }
     return out;
   };
   const writeLinks = (s, links) => {
     const old = (Array.isArray(s.links) ? s.links : []).filter(_isStep);
     const out = links.map((l) => {
-      if (l.to === END) return { to: END, when: l.when };
+      if (l.to === END) return Object.assign({ to: END }, said(l));
       const times = members.get(l.to), ids = times.map((m) => m.step_id);
       const kept = old.find((x) => ids.includes(x.to));
       const seen = times.filter((m) => m.state !== "hidden");
       const caseOf = (m) => (m.case_id === undefined ? null : m.case_id);
       const here = seen.find((m) => caseOf(m) === caseOf(s));
-      return { to: kept ? kept.to : (here || seen[0] || times[0]).step_id, when: l.when };
+      return Object.assign({ to: kept ? kept.to : (here || seen[0] || times[0]).step_id }, said(l));
     });
     if (out.length) s.links = out; else delete s.links;
   };
@@ -279,7 +281,7 @@ function settle(annotations, opts) {
     let have = [];
     for (const l of Array.isArray(e.links) ? e.links : []) {
       const to = known(l.to);
-      if (to && to !== id) add(have, { to, when: _text(l.when) });
+      if (to && to !== id) add(have, Object.assign({ to }, said(l)));
     }
     const own = mine.map(linksOf);
     if (!Array.isArray(e.links)) for (const links of own) for (const l of links) add(have, l);

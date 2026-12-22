@@ -464,7 +464,9 @@ The viewer says *transaction* for one pass through the process and
   the analyst sets *Only when...* (a condition: the map draws a decision
   with an "otherwise" path around the step) or *Go to...* (after the step,
   when a condition holds, back to an earlier step, on to a later one, or
-  the end). A link to a step that is hidden or deleted is dropped, and the
+  the end; with *always*, in place of the next step). Steps one after the
+  other under one condition are one side of one decision, and the map draws
+  decisions one after the other, each with its own gateway. A link to a step that is hidden or deleted is dropped, and the
   toast says so; Ctrl+Z brings both back.
 - **Sub-processes**: a step can hold steps of its own, at any depth. *Open
   as a sub-process* gives a step one step per action recorded in it (a
@@ -484,9 +486,23 @@ The viewer says *transaction* for one pass through the process and
   steps lane follow the level shown.
 - **Steps by hand**: *+ Add step* without a time (moved with Alt+Up and
   Alt+Down), or *Add step* at the video's playhead. *Paste notes...* makes
-  many at once: a line of the notes is a step (the text after its first
-  colon its description), a line that starts with a document field's name
-  goes to that field, as one undoable edit.
+  many at once, as one undoable edit.
+- **Notes that draw the map** (contract C31, ADR-0033): an empty project
+  opens on a box for the analyst's notes, with the map of their steps drawn
+  beside it while they are written; in a project with steps, *Paste notes...*
+  opens the same in a dialog.
+  - A line is a step, the text after its first colon its description; a line
+    that starts with a document field's name goes to that field; a first line
+    over a numbered list is the title.
+  - *in SAP* at the end of a line is the step's system.
+  - *If ..., ...* is a decision, *Otherwise, ...* its other side, the lines
+    indented under *If ...:* the steps of one side; *go back to step 2* and
+    *and stop* say where a side goes.
+  - The step of the line being written is marked on the map; a click on a
+    step goes to its line. Under the box is what was read, and each line that
+    may have been read wrongly with the words that change it.
+  - *Use these N steps* puts them in the project. The notes stay in the box
+    of that project on this computer until then, and come back with Ctrl+Z.
 - **Step names**: a name given to a drafted step names the same drafted
   step (the same screen and button) in the project's other transactions at
   once. *Apps outside the process...* drops an application used during the

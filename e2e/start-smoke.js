@@ -280,11 +280,16 @@ function freshRecording(dest) {
   const pasteAndCount = async (text) => {
     await level("steps");
     const before = await page.evaluate(() => (require("./state.js").getSession().annotations.steps || []).filter((s) => s.state === "manually_authored").map((s) => s.name)).then((names) => new Set(names).size);
-    await page.click("#btn-paste-notes");
-    await page.waitForSelector(".modal-prompt .modal-textarea", { timeout: T });
-    await page.fill(".modal-prompt .modal-textarea", text);
-    await page.click(".modal-prompt .modal-ok");
-    await page.waitForSelector(".modal-prompt", { state: "detached", timeout: T });
+    // A project without a step has the box on the page, any other in a dialog.
+    if (await page.isVisible("#notes-start")) {
+      await page.fill("#notes-start .notes-text", text);
+      await page.click("#btn-use-notes");
+    } else {
+      await page.click("#btn-paste-notes");
+      await page.fill(".modal-notes .notes-text", text);
+      await page.click(".modal-notes .modal-ok");
+      await page.waitForSelector(".modal-notes", { state: "detached", timeout: T });
+    }
     await wait(600);
     const after = await page.evaluate(() => (require("./state.js").getSession().annotations.steps || []).filter((s) => s.state === "manually_authored").map((s) => s.name)).then((names) => new Set(names).size);
     return after - before;
@@ -388,7 +393,7 @@ function freshRecording(dest) {
     JSON.stringify(f));
   record("(f) a dropped transcript alone says it goes with its video", !f.err && f.other === "none" && /drop the video with it/.test(f.otherToast), f.otherToast);
 
-  // ================= (g) Paste notes... in a project made from nothing =================
+  // ================= (g) A project made from nothing starts from its notes =================
   const BLANK = path.join(TMP, "projects", "Notes only");
   const g = {};
   const NOTES = Array.from({ length: 20 }, (_, i) => (i + 1) + ". Step of the call " + (i + 1) + (i === 0 ? ": from the shared inbox" : "")).join("\n") +
@@ -397,22 +402,43 @@ function freshRecording(dest) {
     await stubDialogs({ open: [], save: [BLANK] });
     await newMenu("#btn-new-blank");
     await opened(BLANK);
+    g.level = await activeLevel();
     await settled();
+    g.focused = await page.evaluate(() => document.activeElement && document.activeElement.classList.contains("notes-text"));
+    const box = () => page.evaluate(() => ({ read: document.querySelector("#notes-start .notes-read").textContent, use: document.getElementById("btn-use-notes").textContent,
+      ok: !document.getElementById("btn-use-notes").disabled, hints: [...document.querySelectorAll("#notes-start .notes-hints li")].map((x) => x.textContent) }));
+    const drawn = (n) => page.waitForFunction((k) => document.querySelector("#notes-start .notes-canvas").dataset.state === "drawn" &&
+      document.querySelectorAll('#notes-start .djs-shape[data-element-id^="id"], #notes-start .djs-shape').length >= k, n, { timeout: 60000 });
+    const mapNow = () => page.evaluate(() => {
+      const reg = document.querySelector("#notes-start .notes-canvas").__bpmnViewer.get("elementRegistry");
+      const name = (x) => (/Gateway/.test(x.type) ? "X" : /EndEvent/.test(x.type) ? "end" : /StartEvent/.test(x.type) ? "start" : x.businessObject.name);
+      return { flows: reg.filter((x) => x.type === "bpmn:SequenceFlow").map((x) => name(x.source) + ">" + name(x.target) + (x.businessObject.name ? " [" + x.businessObject.name + "]" : "")).sort(),
+        systems: reg.filter((x) => x.type === "bpmn:TextAnnotation").map((x) => x.businessObject.text).sort() };
+    });
+    g.box0 = await box();
+    await shot("notes-empty");
+    await page.keyboard.type("Invoice check\n1. Open the invoice in Outlook\n2. Compare the amounts\n3. If the amounts differ, send the invoice back\n4. Book the invoice in SAP");
+    await drawn(8);
+    g.box1 = await box();
+    g.map1 = await mapNow();
+    // A click on a step goes to its line, and the line's step is marked.
+    const at = await page.evaluate(() => { const v = document.querySelector("#notes-start .notes-canvas").__bpmnViewer;
+      const r = v.get("elementRegistry").getGraphics(v.get("elementRegistry").find((x) => x.businessObject.name === "Compare the amounts")).getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await page.mouse.click(at[0], at[1]);
+    g.line = await page.evaluate(() => { const a = document.querySelector("#notes-start .notes-text"); return a.value.slice(a.selectionStart, a.selectionEnd); });
+    g.marked = await page.evaluate(() => [...document.querySelectorAll("#notes-start .pdt-selected")].map((x) => x.textContent.replace(/\s+/g, "")));
+    // What is written waits while another page shows.
+    await level("overview");
     await level("steps");
-    g.empty = await page.evaluate(() => (document.getElementById("map-message").textContent || "").replace(/\s+/g, " ").trim());
-    await shot("steps-empty");
-    await page.click("#btn-paste-notes");
-    await page.waitForSelector(".modal-prompt .modal-textarea", { timeout: T });
-    // The dialog takes the focus a tick after it is drawn (modals.js), so wait for it.
-    g.focused = await page.waitForFunction(() => !!document.activeElement && document.activeElement.classList.contains("modal-textarea"), null, { timeout: 3000 }).then(() => true, () => false);
-    g.preview0 = await page.evaluate(() => ({ text: document.querySelector(".modal-preview").textContent, ok: !document.querySelector(".modal-prompt .modal-ok").disabled }));
-    await page.fill(".modal-prompt .modal-textarea", "Open SAP");
-    g.preview1 = await page.evaluate(() => document.querySelector(".modal-preview").textContent);
-    await page.fill(".modal-prompt .modal-textarea", NOTES);
-    g.preview2 = await page.evaluate(() => ({ text: document.querySelector(".modal-preview").textContent, ok: !document.querySelector(".modal-prompt .modal-ok").disabled }));
+    g.kept = await page.evaluate(() => document.querySelector("#notes-start .notes-text").value.split("\n").length);
+    await page.fill("#notes-start .notes-text", NOTES);
+    g.box2 = await box();
+    await drawn(20);
+    await shot("notes");
     await shot("paste-dialog");
-    await page.click(".modal-prompt .modal-ok");
-    await page.waitForSelector(".modal-prompt", { state: "detached", timeout: T });
+    await page.click("#btn-use-notes");
+    await page.waitForFunction(() => (require("./state.js").getSession().annotations.steps || []).length === 20, null, { timeout: T });
     await wait(800);
     const disk = () => readJson(path.join(BLANK, "annotations.json"));
     const s1 = disk();
@@ -425,6 +451,7 @@ function freshRecording(dest) {
     await page.keyboard.press("Control+Z");
     await wait(1000);
     const s2 = disk();
+    g.back = await page.evaluate(() => document.getElementById("notes-start").checkVisibility() && document.querySelector("#notes-start .notes-text").value);
     g.undone = { steps: (s2.steps || []).length, trigger: (s2.document || {}).trigger || "" };
     await page.keyboard.press("Control+Y");
     await wait(1000);
@@ -434,13 +461,18 @@ function freshRecording(dest) {
     await page.waitForSelector('#ov-doc[data-state="written"]', { timeout: 60000 });
     g.ovTrigger = await page.evaluate(() => { const el = document.querySelector('[data-doc="trigger"]'); return el ? el.value : null; });
   } catch (err) { g.err = errText(err); }
-  record("(g) the empty Process page of a project made from nothing names Add step and Paste notes...",
-    !g.err && /No steps yet\. Add step adds one, and Paste notes\.\.\. one for each line of your notes\./.test(g.empty), g.empty || g.err);
-  record("(g) Paste notes... opens on its box with the keyboard in it; the line under it says what it will make as the text changes",
-    !g.err && g.focused && g.preview0.text === "Nothing to add yet" && !g.preview0.ok && g.preview1 === "1 step" &&
-      g.preview2.text === "20 steps and 3 document fields: Trigger, Result, Volume and effort" && g.preview2.ok,
-    JSON.stringify({ p0: g.preview0, p1: g.preview1, p2: g.preview2, err: g.err }));
-  record("(g) OK makes twenty steps added by hand in the order pasted (no time, an order), the indented line in the last one's description, three field texts; the first step is selected",
+  record("(g) a project made from nothing opens on Process, on the box for its notes with the keyboard in it",
+    !g.err && g.level === "steps" && g.focused && g.box0.use === "Use these steps" && !g.box0.ok && g.box0.read === "", JSON.stringify({ level: g.level, focused: g.focused, box: g.box0, err: g.err }));
+  record("(g) the map draws as the notes are written: the systems over their steps, the If a decision whose side ends there, and the line under the box says what was read",
+    !g.err && g.box1.use === "Use these 4 steps" && g.box1.read === "Read from your notes: the title, 2 systems and 1 decision." && g.box1.hints.length === 1 &&
+      JSON.stringify(g.map1.systems) === '["Outlook","SAP"]' && JSON.stringify(g.map1.flows) === JSON.stringify(["Book the invoice>end", "Compare the amounts>X", "Open the invoice>Compare the amounts",
+        "Send the invoice back>end", "X>Book the invoice", "X>Send the invoice back [the amounts differ]", "start>Open the invoice"]),
+    JSON.stringify({ box: g.box1, map: g.map1, err: g.err }));
+  record("(g) a click on a step of the map goes to its line, whose step is marked; the notes wait while another page shows",
+    !g.err && g.line === "2. Compare the amounts" && JSON.stringify(g.marked) === '["Comparetheamounts"]' && g.kept === 5, JSON.stringify({ line: g.line, marked: g.marked, kept: g.kept }));
+  record("(g) twenty lines and three fields are said under the box",
+    !g.err && g.box2.use === "Use these 20 steps" && g.box2.read === "Read from your notes: the trigger, the result and the volume and effort.", JSON.stringify(g.box2));
+  record("(g) Use these steps makes twenty steps added by hand in the order pasted (no time, an order), the indented line in the last one's description, three field texts; the first step is selected",
     !g.err && g.steps.length === 20 && g.steps.every((x) => x.time_range === null && Number.isFinite(x.order)) &&
       g.steps.slice().sort((x, y) => x.order - y.order).map((x) => x.name).join("|") === Array.from({ length: 20 }, (_, i) => "Step of the call " + (i + 1)).join("|") &&
       g.steps.find((x) => x.name === "Step of the call 1").description === "from the shared inbox" &&
@@ -449,9 +481,9 @@ function freshRecording(dest) {
       g.selected === g.steps.slice().sort((x, y) => x.order - y.order)[0].step_id && /Ctrl\+Z takes it all back/.test(g.toast),
     JSON.stringify(g.err || { n: g.steps.length, doc: g.doc, toast: g.toast, selected: g.selected,
       steps: g.steps.map((x) => [x.name, x.order, x.time_range, x.description, x.step_id]) }));
-  record("(g) one Ctrl+Z takes every step and every field text back; Ctrl+Y brings them again, and the Document shows the field",
-    !g.err && g.undone.steps === 0 && g.undone.trigger === "" && g.redone.steps === 20 && g.redone.trigger === "an order mail arrives" &&
-      g.ovTrigger === "an order mail arrives", JSON.stringify({ undone: g.undone, redone: g.redone, ov: g.ovTrigger }));
+  record("(g) one Ctrl+Z takes every step and every field text back and gives the notes back in their box; Ctrl+Y brings them again, and the Document shows the field",
+    !g.err && g.undone.steps === 0 && g.undone.trigger === "" && g.back === NOTES && g.redone.steps === 20 && g.redone.trigger === "an order mail arrives" &&
+      g.ovTrigger === "an order mail arrives", JSON.stringify({ err: g.err, back: g.back, undone: g.undone, redone: g.redone, ov: g.ovTrigger }));
 
   record("zero PAGE ERRORs", errs.length === 0, errs.slice(0, 5).join(" | "));
 

@@ -8,7 +8,9 @@ of its transaction; on top of that a step may carry
 - `only_when` (a string): the step happens only under this condition;
 - `links` (a list of {"to": <step_id> or "end", "when": <string>}): after the
   step, when the condition holds, the process goes to that step (an earlier
-  one: a loop back; a later one: a skip ahead) or ends.
+  one: a loop back; a later one: a skip ahead) or ends. A link with
+  `always: true` has no condition: the process goes there in place of the
+  next step (contract C31: one side of a decision goes past the other).
 
 flow_edges turns the transactions' steps and those keys into the edges of the
 step map. One rule draws the viewer's live map (viewer/process-map-levels.js)
@@ -20,9 +22,17 @@ pins it for both:
 2. A step with `only_when`: in every transaction where its node appears, the
    edge entering it from the previous step (the start when it is first)
    carries the condition, and an edge from that previous step to the step
-   after it (the end when it is last) is added, labelled "otherwise".
+   after it (the end when it is last) is added, labelled "otherwise". Steps
+   one after the other under one condition are one branch: only the edge
+   into the first carries it, and the path around goes past them all. A path
+   around that comes to another step with a condition carries that one in
+   and goes around it too, so either, both or neither can happen. A step
+   that says itself where the process goes "otherwise" (a link with that
+   `when`) has no other path around.
 3. A link adds an edge from its step to the target step (the end for "end"),
-   labelled with its `when`.
+   labelled with its `when`. A link that always holds takes the place of the
+   edge to the next step (which is not drawn, unless nothing else leads
+   there), and comes to its target by rule 2.
 4. Edges are keyed by (from node, to node): a declared edge that coincides
    with an observed one is that edge, still observed, carrying the label;
    the same declaration from several transactions is one edge; different
@@ -102,7 +112,35 @@ def links_of(step: Any) -> list[tuple[str, str]]:
     for link in links if isinstance(links, list) else []:
         to = link.get("to") if isinstance(link, dict) else None
         if isinstance(to, str) and to.strip():
-            out.append((to.strip(), _line(link.get("when"))))
+            out.append((to.strip(), "" if link.get("always") is True else _line(link.get("when"))))
+    return out
+
+
+def always_to(step: Any) -> str:
+    """Where the process always goes after the step in place of the next one:
+    a step id or "end"; "" when it goes on to the next step."""
+    links = step.get("links") if isinstance(step, dict) else None
+    for link in links if isinstance(links, list) else []:
+        to = link.get("to") if isinstance(link, dict) and link.get("always") is True else None
+        if isinstance(to, str) and to.strip() and to.strip() != step.get("step_id"):
+            return to.strip()
+    return ""
+
+
+def otherwise_nodes(edges: list[dict]) -> dict[str, list[str]]:
+    """{node: the conditions that must not hold for it}: the steps every way
+    into which is "otherwise" (the other side of a decision, contract C31)."""
+    into: dict[str, list[dict]] = {}
+    for e in edges:
+        into.setdefault(e["to"], []).append(e)
+    out: dict[str, list[str]] = {}
+    for node, ways in into.items():
+        if node == END or any(e["label"] != OTHERWISE for e in ways):
+            continue
+        sources = {e["from"] for e in ways}
+        labels = [part for e in edges if e["from"] in sources for part in e.get("labels") or [] if part != OTHERWISE]
+        if labels:
+            out[node] = list(dict.fromkeys(labels))
     return out
 
 
@@ -253,33 +291,90 @@ def flow_edges(transactions: Any, left_out: Any = None) -> list[dict]:
         if label and label not in edge["labels"]:
             edge["labels"].append(label)
 
+    # Where a visit goes in place of the next one (always_to), as a node.
+    def goes_to(steps: list[dict] | None, node: str) -> str | None:
+        for step in steps or []:
+            to = always_to(step)
+            target = END if to == "end" else node_by_id.get(to) if to else None
+            if target is not None and target != node:
+                return target
+        return None
+
+    says_otherwise = {node for _t, paths in runs for path in paths for node, steps in path
+                      for step in steps or [] for to, when in links_of(step)
+                      if when.lower() == OTHERWISE and (to == "end" or node_by_id.get(to, node) != node)}
+
+    def enter(path: list, prev: str, j: int, label: str | None = None) -> None:
+        """The edge from `prev` into the visit `j` of `path` (rule 2)."""
+        while True:
+            node = path[j][0]
+            held = conditions.get(prev, [])
+            own = conditions.get(node, [])
+            unmet = [] if any(c in held for c in own) else own
+            if label == OTHERWISE and prev in says_otherwise:
+                return
+            if not unmet:
+                add(prev, node, label)
+                return
+            for cond in unmet:
+                add(prev, node, cond)
+            j += 1
+            while j < len(path) and any(c in own for c in conditions.get(path[j][0], [])):
+                j += 1
+            if j == len(path) or path[j][0] == prev:
+                return
+            label = OTHERWISE
+
+    unused: list[tuple[str, str, int]] = []
     for t, paths in runs:
         for path in paths:
-            nodes = [node for node, _steps in path]
-            for a, b in zip(nodes, nodes[1:]):
-                add(a, b, taken_in=t)
+            for (a, steps), (b, _next) in zip(path, path[1:]):
+                if goes_to(steps, a) in (None, b):
+                    add(a, b, taken_in=t)
+                else:
+                    unused.append((a, b, t))
     for _t, paths in runs:
         for path in paths:
             for i, (node, steps) in enumerate(path):
-                if steps is None:
-                    continue
-                prev = path[i - 1][0] if i > 0 else None
-                after = path[i + 1][0] if i + 1 < len(path) else None
-                if prev is not None:
-                    for cond in conditions.get(node, []):
-                        add(prev, node, cond)
-                        if after is not None and after != prev:
-                            add(prev, after, OTHERWISE)
-                for step in steps:
-                    own = step.get("step_id")
+                if i and goes_to(path[i - 1][1], path[i - 1][0]) is None:
+                    enter(path, path[i - 1][0], i)
+                for step in steps or []:
+                    own_id, always = step.get("step_id"), always_to(step)
                     for to, when in links_of(step):
-                        target = END if to == "end" else (None if to == own else node_by_id.get(to))
-                        if target is not None:
+                        target = END if to == "end" else (None if to == own_id else node_by_id.get(to))
+                        if target is not None and to != always:
                             add(node, target, when or None)
+                target = goes_to(steps, node)
+                if target is not None:
+                    at = [k for k, (other, _s) in enumerate(path) if other == target]
+                    if at:
+                        enter(path, node, at[0])
+                    else:
+                        add(node, target)
+                    if target == END:
+                        edges[(node, END)]["ends"] = True
+    _keep_reached(edges, unused, [path[0][0] for _t, paths in runs for path in paths], add)
     return [{"from": e["from"], "to": e["to"],
              "label": " or ".join(e["labels"]) or None, "labels": list(e["labels"]),
-             "observed": bool(e["taken"]), "transactions": len(e["taken"])}
+             "observed": bool(e["taken"]), "transactions": len(e["taken"]),
+             "ends": e.get("ends", False)}
             for e in edges.values()]
+
+
+def _keep_reached(edges: dict[tuple[str, str], dict], unused: list[tuple[str, str, int]],
+                  openers: list[str], add: Any) -> None:
+    """Draw the edges to a next step that a link took the place of (`unused`)
+    where nothing else leads to that step: every step stays on the map."""
+    for a, b, t in unused:
+        reached, todo = set(openers), list(openers)
+        while todo:
+            at = todo.pop()
+            for source, target in edges:
+                if source == at and target not in reached:
+                    reached.add(target)
+                    todo.append(target)
+        if b not in reached:
+            add(a, b, taken_in=t)
 
 
 def cuts_change_map(transactions: Any, left_out: Any) -> bool:

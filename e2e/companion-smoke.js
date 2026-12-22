@@ -220,7 +220,7 @@ function xlsxRows(files, sheetName) {
   // are asked for again.
   const addSteps = async (names) => {
     for (const n of names) {
-      await page.click("#btn-add-manual-step");
+      await page.click(await page.isVisible("#btn-start-step") ? "#btn-start-step" : "#btn-add-manual-step");
       await prompt(n);
       await P.view("list");
       await page.waitForFunction((name) => [...document.querySelectorAll("#step-list .step-row .step-name")].some((x) => x.textContent === name), n, { timeout: T });
@@ -325,11 +325,11 @@ function xlsxRows(files, sheetName) {
   let a2 = {};
   try {
     await level("steps");
-    a2.map = await page.evaluate(() => (document.getElementById("map-message").textContent || "").replace(/\s+/g, " ").trim());
+    a2.map = await page.evaluate(() => [...document.querySelectorAll("#notes-start h2, #notes-start h3, #notes-start button")].filter((x) => x.checkVisibility()).map((x) => x.textContent.trim()).join(" | "));
     a2.others = await page.evaluate(() => ["step-detail", "step-list", "map-asis-canvas"].filter((id) => document.getElementById(id).getClientRects().length > 0));
   } catch (e) { a2.err = errText(e); }
-  record("(a2) Before the first step: Process says there are no steps yet and how to add them, once (not that the transactions are not marked), over no empty list, card or map",
-    !a2.err && a2.map === "No steps yet. Add step adds one, and Paste notes... one for each line of your notes." && a2.others.length === 0,
+  record("(a2) Before the first step: Process starts from the notes, a video or the first step (not saying that the transactions are not marked), over no empty list, card or map",
+    !a2.err && a2.map === "Start from your notes | Use these steps | Or start from | A video of a call... | The first step" && a2.others.length === 0,
     JSON.stringify(a2));
 
   // (a3) Lane FX3: a project with nothing recorded offers nothing that has

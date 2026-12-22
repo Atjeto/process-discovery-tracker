@@ -171,11 +171,19 @@ function mapNodeLabel(step) {
    the pipeline's step_flow._line. */
 function _line(v) { return typeof v === "string" ? v.replace(/\s+/g, " ").trim() : ""; }
 
-/* A step's links (C17): [{ to, when }] with `to` a step_id or "end"; an entry
-   without a target is left out. */
+/* A step's links (C17): [{ to, when, always }] with `to` a step_id or "end";
+   an entry without a target is left out. */
 function stepLinks(step) {
   return (Array.isArray(step && step.links) ? step.links : [])
     .filter((l) => l && typeof l.to === "string" && l.to.trim());
+}
+
+/* Where the process always goes after the step in place of the next one (C31,
+   the pipeline's step_flow.always_to): a step_id or "end"; "" when it goes on
+   to the next step. */
+function alwaysTo(step) {
+  const l = stepLinks(step).find((x) => x.always === true && x.to.trim() !== step.step_id);
+  return l ? l.to.trim() : "";
 }
 
 /* An ISO time in ms, NaN when it cannot be read. A time without a zone is
@@ -291,6 +299,22 @@ function buildAnnotationDfg(runs, opts) {
     runParts.push(parts);
   });
 
+  // Every visible step's node, and where a visit goes in place of the next
+  // one (alwaysTo), as a node; null when it goes on.
+  const nodeOf = new Map();
+  for (const parts of runParts) for (const part of parts) for (const v of part.visits) for (const st of v.steps) {
+    if (typeof st.step_id === "string" && st.step_id && !nodeOf.has(st.step_id)) nodeOf.set(st.step_id, v.node);
+  }
+  const goesTo = (v) => {
+    for (const st of v.steps) {
+      const to = alwaysTo(st), target = to === "end" ? END : to ? nodeOf.get(to) : null;
+      if (target && target !== v.node) return target;
+    }
+    return null;
+  };
+  // The edges to a next step that a link took the place of: [from, to, draw].
+  const unused = [];
+
   // C17 rule 1, the observed edges: consecutive visits of each part, start
   // to the first and the last to end where the part holds them.
   for (const parts of runParts) {
@@ -304,6 +328,12 @@ function buildAnnotationDfg(runs, opts) {
         s.freq += 1;
       }
       for (let i = 0; i < visits.length - 1; i++) {
+        const elsewhere = goesTo(visits[i]);
+        if (elsewhere && elsewhere !== visits[i + 1].node) {
+          const from = visits[i].node, to = visits[i + 1].node;
+          unused.push([from, to, () => { const e = edge(from, to); e.observed = true; e.freq += 1; }]);
+          continue;
+        }
         const cur = edge(visits[i].node, visits[i + 1].node);
         cur.observed = true;
         cur.freq += 1;
@@ -327,9 +357,9 @@ function buildAnnotationDfg(runs, opts) {
       }
       if (part.end) {
         endAct[last] = (endAct[last] || 0) + 1;
-        const e = edge(last, END);
-        e.observed = true;
-        e.freq += 1;
+        const draw = () => { const e = edge(last, END); e.observed = true; e.freq += 1; };
+        const elsewhere = goesTo(visits[visits.length - 1]);
+        if (elsewhere && elsewhere !== END) unused.push([last, END, draw]); else draw();
       }
     }
   }
@@ -339,12 +369,10 @@ function buildAnnotationDfg(runs, opts) {
   // link's target is the node of a visible step of any run (the pipeline's
   // step_flow.flow_edges); a hidden or unknown step draws nothing.
   const conditions = new Map();
-  const nodeOf = new Map();
   for (const parts of runParts) {
     for (const part of parts) {
       for (const v of part.visits) {
         for (const st of v.steps) {
-          if (typeof st.step_id === "string" && st.step_id && !nodeOf.has(st.step_id)) nodeOf.set(st.step_id, v.node);
           const c = _line(st.only_when);
           if (!c) continue;
           const list = conditions.get(v.node) || [];
@@ -355,37 +383,65 @@ function buildAnnotationDfg(runs, opts) {
     }
   }
 
+  const conds = (node) => conditions.get(node) || [];
+  const shares = (a, b) => conds(a).some((c) => conds(b).includes(c));
+  const saysOtherwise = new Set();
+  for (const parts of runParts) for (const part of parts) for (const v of part.visits) for (const st of v.steps) {
+    for (const l of stepLinks(st)) {
+      const id = l.to.trim();
+      if (l.always !== true && _line(l.when).toLowerCase() === OTHERWISE && (id === "end" || (nodeOf.get(id) || v.node) !== v.node)) saysOtherwise.add(v.node);
+    }
+  }
+  // Rule 2: the edge from `prev` into the place `j` of a part (its nodes,
+  // START and END among them). A step with a condition carries it there, and a
+  // path around it and the steps after it under the same condition reads
+  // "otherwise", by the same rule where it comes to another condition.
+  const enter = (nodes, prev, j, label) => {
+    for (let at = j, text = label; ; text = OTHERWISE) {
+      const node = nodes[at];
+      if (text === OTHERWISE && saysOtherwise.has(prev)) return;
+      if (!conds(node).length || shares(prev, node)) { addLabel(edge(prev, node), text); return; }
+      for (const c of conds(node)) addLabel(edge(prev, node), c);
+      for (at += 1; at < nodes.length && shares(node, nodes[at]);) at += 1;
+      if (at === nodes.length || nodes[at] === prev) return;
+    }
+  };
+
   // The declarations, walked in step order so the labels of one edge join
   // in step order (rule 4).
   for (const parts of runParts) {
     for (const part of parts) {
-      const visits = part.visits;
-      visits.forEach((v, i) => {
-        const conds = conditions.get(v.node);
-        if (conds) {
-          // The edge entering the step from its previous step carries the
-          // condition, and a path around it reads "otherwise"; next to a
-          // cut there is no previous step (or no step after it) there.
-          const prev = i > 0 ? visits[i - 1].node : part.start ? START : null;
-          const next = i < visits.length - 1 ? visits[i + 1].node : part.end ? END : null;
-          if (prev !== null) {
-            const into = edge(prev, v.node);
-            for (const c of conds) addLabel(into, c);
-            if (next !== null && prev !== next) addLabel(edge(prev, next), OTHERWISE);
-          }
-        }
-        // Rule 3: a link goes from the step to its target, or to the end.
+      const nodes = (part.start ? [START] : []).concat(part.visits.map((v) => v.node), part.end ? [END] : []);
+      const first = part.start ? 1 : 0;
+      part.visits.forEach((v, i) => {
+        // From the step before (next to a cut there is none), when the process
+        // goes on from there.
+        if (first + i > 0 && !(i > 0 && goesTo(part.visits[i - 1]))) enter(nodes, nodes[first + i - 1], first + i);
+        // Rule 3: a link goes from the step to its target, or to the end; one
+        // that always holds comes there by rule 2.
         for (const st of v.steps) {
+          const always = alwaysTo(st);
           for (const l of stepLinks(st)) {
             const id = l.to.trim();
-            if (id === st.step_id) continue;   // a link never points at its own step
+            if (id === st.step_id || id === always) continue;   // a link never points at its own step
             const to = id === "end" ? END : nodeOf.get(id);
-            if (!to) continue;
-            addLabel(edge(v.node, to), l.when);
+            if (to) addLabel(edge(v.node, to), l.always === true ? "" : l.when);
           }
+        }
+        const target = goesTo(v);
+        if (target) {
+          const at = nodes.indexOf(target);
+          if (at >= 0) enter(nodes, v.node, at); else edge(v.node, target);
         }
       });
     }
+  }
+  // Every step stays on the map: an edge left out comes back where nothing
+  // else leads to its step.
+  for (const [, to, draw] of unused) {
+    const reached = new Set(runParts.flatMap((parts) => parts.map((p) => (p.start ? START : p.visits[0].node))));
+    for (const at of reached) for (const rec of order) if (rec.from === at) reached.add(rec.to);
+    if (!reached.has(to)) draw();
   }
 
   const edges = [], startEdges = [], endEdges = [];
@@ -415,7 +471,7 @@ function flowEdges(dfg) {
 }
 
 module.exports = {
-  buildAnnotationDfg, flowEdges, stepLinks, mapNodeLabel, processLabel, cutPositions,
+  buildAnnotationDfg, flowEdges, stepLinks, alwaysTo, mapNodeLabel, processLabel, cutPositions,
   START, END, OTHERWISE,
   // Used by the Process page (steps-view.js): the value-free screen label and
   // the view-time fallback for a step's screen / app keys.

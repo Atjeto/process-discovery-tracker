@@ -330,6 +330,16 @@ step with several ways in; each label (a condition, "otherwise", a link's
 `when`) names its flow, cut after a whole word within 48 characters and
 whole in the flow's documentation.
 
+**Decisions (C17 as contract C31 amended it).** Steps one after the other
+under one condition are one side of one decision: the way around goes past
+all of them, and a way around that comes to a step with another condition
+meets that condition. A link that always holds (`always_to`) takes the place
+of the edge to the next step. Where all the ways of one decision can be taken
+from several steps, those steps come to one merge gateway and the decision
+leaves one split after it (`bpmn_observed._meet`), so three conditions in a row
+are three pairs of gateways and no line crosses another. A side that ends
+(`ends` on its edge) has an end event of its own, without a name.
+
 **A stretch left out of the analysis (lane FX1).** A stretch the analyst
 left out (`annotations.excluded_ranges`, cut to a transaction's span with
 `step_flow.left_out_stretches`) cuts that transaction's trace: no edge joins

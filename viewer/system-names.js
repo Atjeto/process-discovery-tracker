@@ -258,7 +258,12 @@ function namesSystem(name, system) {
   return new RegExp("(?<![\\w])" + sys.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\w])", "i").test(nm);
 }
 
+/* The systems the web addresses name (the file's `sites`), each once. */
+function siteSystems() {
+  return [...new Set(Object.entries(_doc.sites || {}).filter(([k]) => !k.startsWith("_")).map(([, v]) => v))];
+}
+
 module.exports = {
-  appKey, displayName, systemName, siteName, screenOf, whereData, whereOfStep, fallbackName, knownSystems, appSystems,
+  siteSystems, appKey, displayName, systemName, siteName, screenOf, whereData, whereOfStep, fallbackName, knownSystems, appSystems,
   namesSystem,
 };

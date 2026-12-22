@@ -538,6 +538,8 @@ map editor. The default after a step is always the next step in its transaction.
   `normalization/step_flow.py` `flow_edges`; the step BPMN is drawn from its edges only
   when they differ from the observed ones (`changes_map`), else it stays the chain or the
   mined model. Re-normalization keeps a draft that carries either key as `edited`.
+  Amended by C31 (2026-12-22): a link may hold always, consecutive steps under one
+  condition are one branch, and the way around goes past them all.
 - **Where it shows**: the step pane (a Flow line: "Always · then the next step", "Only
   when…", "Go to…" with a dropdown of the transaction's steps in order plus End), the
   live map (labels on the lines), the step BPMN and its image (exclusive gateways, the
@@ -1236,3 +1238,18 @@ Why: the PDD's fields were a form in a panel, and the document itself was first 
 - `#ov-doc[data-state]` is `writing`, `written` or `failed`. Failed: the reason, and the fields alone.
 - The level's key stays `overview` (`State.getLevel()`, `data-level`), shown as *Document*.
 - The checklist's rules (`pathState`, `nextAct`, `nextActText`, `DOC_FIELDS`) are in `viewer/checklist.js`, pure. The contents carry them (`document-page.js` `contents`, `todos`); pictures and systems are asked for once everything else is done or a version went out.
+
+## C31. Notes that draw the map, and what a decision means (piece 5 of the whole-app design, approved by the owner, 2026-12-22)
+
+Why: the notes of a call became a straight line of steps, and what was read showed only after the steps were made. The decision is ADR-0033.
+
+- **The flow rule** (C17 amended), in `normalization/step_flow.py` `flow_edges` and `viewer/process-map-levels.js` `buildAnnotationDfg`, pinned by the "contract C31" cases of `shared/flow-links-golden.json`:
+  - A link `{ to, when: "", always: true }` takes the place of the edge to the next step, unless nothing else leads to that step.
+  - Consecutive steps under one `only_when` are one branch; its way around, "otherwise", goes past them all. A way around that comes to a step with another condition carries that condition in and goes around it too.
+  - A link whose `when` is "otherwise" is the only way around.
+  - `always` is kept in `process_steps` (C28).
+- **The map** (`bpmn_observed.py`): `_meet` draws a decision that comes right after another as one merge and one split; an edge with `ends` that no transaction took gets an end event of its own, without a name. No line of the viewer decides this.
+- **The PDD**: "Not when <condition>." on the other side of a decision; an always link reads "Then goes on to step N, <name>." or "The process ends here."
+- **The reader** (`viewer/notes-paste.js` `parseNotes(text, fields, { systems, title })`), pure and rule based: `{ steps: [{ name, description, system?, only_when?, links? }], lines, fields, decisions, unread: [{ line, text }] }`, a link's `to` an index or "end". A new wording is a rule and a test there. Where a rule guesses, `unread` says so with the words that change it.
+- **The box** (`viewer/views/notes-box.js`): `#notes-start` on Process while a `blank` or `video` project has no step, `.modal-notes` from *Paste notes...* elsewhere. Its canvas and its drawing are its own; nothing is written to the folder before *Use these N steps*, one undoable edit.
+- An always link needs no condition in `readiness.js`.

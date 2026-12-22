@@ -139,8 +139,8 @@ from session_io import has_recording, session_source
 from step_context import (StepContext, clock, has_video, place_starts, process_order,
                           recording_role, step_exceptions, step_information, step_not_needed, step_start,
                           step_system, untimed_key, video_count)
-from step_flow import (END, START, condition_of, cut_positions, left_out_stretches, links_of,
-                       node_of)
+from step_flow import (END, START, always_to, condition_of, cut_positions, flow_edges,
+                       left_out_stretches, links_of, node_of, otherwise_nodes)
 from recognition import is_browser_chrome
 from recorder_noise import is_blank_value
 from step_suggest import is_drafted_description, step_identity
@@ -504,6 +504,8 @@ class _Level:
                     self.node_by_id.setdefault(sid, node)
         self.steps = [entry["step"] for entry in m["steps"]]
         self._done_in = {id(entry["step"]): entry["transaction"] for entry in m["steps"]}
+        # C31: the steps on the other side of a decision, and its conditions.
+        self.otherwise = otherwise_nodes(flow_edges(self.traces))
 
     def transaction_of(self, step):
         """The index of the transaction a printed step is taken from: the
@@ -1570,7 +1572,8 @@ def _link_lines(s, step, number, steps, level=None) -> list[str]:
     """One line per link on the step (contract C17), in their order: "Then
     goes back to step N, <name>, when <when>." for an earlier step (or the
     step itself), "Then goes on to step N ..." for the next one, "Then skips
-    to step N ..." for a later one, "The process ends here when <when>."
+    to step N ..." for a later one ("goes on to" when it always does, C31),
+    "The process ends here when <when>."
     for the end; without a `when`, the line ends at the step's name. A
     target takes the number the document prints it with (`steps`, the
     printed steps): its own, else that of the first printed step with its
@@ -1605,7 +1608,7 @@ def _link_lines(s, step, number, steps, level=None) -> list[str]:
                 lines.append(f"{target}, when {_sentence(when)}" if when else f"{target}.")
             continue
         verb = ("goes back to" if n <= number
-                else "goes on to" if n == number + 1 else "skips to")
+                else "goes on to" if n == number + 1 or always_to(step) == to else "skips to")
         target = f"Then {verb} step {_step_number(n, level)}, {_step_name(steps[n - 1])}"
         lines.append(f"{target}, when {_sentence(when)}" if when else f"{target}.")
     return lines
@@ -1623,7 +1626,8 @@ def _step_number(number, level=None) -> str:
 
 def _write_step(doc, s, step, number, steps, level=None):
     """One printed step: its heading ("Step 2: <name>"), its context line,
-    "Only when" its condition, its description when the analyst wrote it
+    "Only when" its condition ("Not when" on the other side of a decision,
+    C31), its description when the analyst wrote it
     (else its library activity's, C21), the information it uses or enters
     (contract C26: "Information: Customer number, Order lines.", the fields
     recorded in it and the lines the analyst typed, names only), its
@@ -1645,6 +1649,9 @@ def _write_step(doc, s, step, number, steps, level=None):
     if condition:
         # C17: the step happens only under this condition.
         doc.add_paragraph(f"Only when {_sentence(condition)}")
+    elif level is not None and level.otherwise.get(node_of(step)):
+        # C31: the other side of a decision.
+        doc.add_paragraph(f"Not when {_sentence(' or '.join(level.otherwise[node_of(step)]))}")
     desc = s.description(step)
     if isinstance(doc, Page):
         doc.description(desc, bool(s.analyst_description(step)))

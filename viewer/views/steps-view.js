@@ -57,15 +57,17 @@ const SystemNames = require("../system-names.js");
 const StepFacts = require("../step-facts.js");
 const StepSeen = require("./step-seen.js");
 const ProcessMap = require("./process-map.js");
+const NotesBox = require("./notes-box.js");
 const MapLinks = require("../map-links.js");
 const AC = require("../analyst-content.js");
 const AnalystUI = require("./analyst-ui.js");
 const Video = require("./flow-view-video.js");
 const StepFlow = require("../step-flow.js");
+const VideoChain = require("../video-chain.js");
 const PaneSplitter = require("../pane-splitter.js");
 const SPM = require("../sub-process-maps.js");
 const SPV = require("../sub-process-verbs.js");
-const { processLabel, mapNodeLabel } = require("../process-map-levels.js");
+const { processLabel, mapNodeLabel, buildAnnotationDfg, flowEdges, END: MAP_END, OTHERWISE } = require("../process-map-levels.js");
 const RO = require("../read-only.js");
 const Readiness = require("../readiness.js");
 const Library = require("../library.js");
@@ -686,7 +688,9 @@ function renderStepsLevel() {
   const message = _mapMessage(session, path, containers);
   const view = message != null ? "list" : open === OUTSIDE ? "list" : _view();
   const page = $("#session-layout-steps");
+  const fromNotes = _startsFromNotes(session, path);
   if (page) {
+    page.classList.toggle("from-notes", fromNotes);
     page.dataset.view = view;
     page.classList.toggle("no-map", message != null);
     page.classList.toggle("no-steps", message != null && !visible.length);
@@ -695,6 +699,8 @@ function renderStepsLevel() {
   const toggle = $("#btn-process-view");
   if (toggle) toggle.hidden = message != null || open === OUTSIDE;
   _renderRows($("#step-list"), block, path, visible, diffs.marks);
+
+  if (State.getLevel() === "steps" || !fromNotes) NotesBox.syncStart(fromNotes ? session.sessionFolder : null, NOTES_START);
 
   const selId = State.getSelectedStepId();
   const selected = selId && visibleIds.has(selId) ? _findStep(selId) : null;
@@ -1409,6 +1415,7 @@ function stepDetailCallbacks(selected, interactionsById) {
     onFlowAddLink: (id, to) => _flowEdit(id, "add a link", (s) => StepFlow.addLink(s, to, "")),
     onFlowLinkTarget: (id, i, to) => _flowEdit(id, "change a link", (s) => StepFlow.setLinkTarget(s, i, to)),
     onFlowLinkWhen: (id, i, when) => _flowEdit(id, "change a link", (s) => StepFlow.setLinkWhen(s, i, when)),
+    onFlowLinkAlways: (id, i, on) => _flowEdit(id, "change a link", (s) => StepFlow.setLinkAlways(s, i, on)),
     onFlowRemoveLink: (id, i) => _flowEdit(id, "remove a link", (s) => StepFlow.removeLink(s, i)),
     // C22: its place in the process.
     onBackToTime: (id) => backToTimeAction(id),
@@ -1525,7 +1532,7 @@ function _flowFor(step) {
     onlyWhen: StepFlow.onlyWhen(step),
     inherited,
     links: StepFlow.links(step).map((l) => ({
-      to: l.to, when: typeof l.when === "string" ? l.when : "",
+      to: l.to, when: typeof l.when === "string" ? l.when : "", always: l.always === true,
       reading: StepFlow.linkReading(list, step, l, others, numbers),
       // 2.0.1: the words before the row's fields.
       verb: StepFlow.linkVerb(list, step, l, others),
@@ -1553,6 +1560,8 @@ function _placeLine(step) {
    decisions the analyst wrote are their own rows below (`links`). */
 function _nextRows(step, places, place, path) {
   const node = mapNodeLabel(step);
+  // C31: the process always goes elsewhere from here: the link says where.
+  if (StepFlow.alwaysTo(step)) return [];
   const numbers = stepNumbersAt(path);
   const written = new Set(StepFlow.links(step).map((l) => (l.to === "end" ? "" : mapNodeLabel(_findStep(l.to) || {}))));
   const ways = new Map();
@@ -1568,6 +1577,7 @@ function _nextRows(step, places, place, path) {
     });
   }
   const all = [...ways.values()].sort((a, b) => b.n - a.n);
+  if (all.length === 1 && all[0].next && StepFlow.onlyWhen(all[0].next)) return _decisionRows(node, place, path, numbers, written);
   const usual = all.length > 1 && all[0].n > all[1].n;
   return all.filter((w, i) => i === 0 || !written.has(w.key)).map((w, i) => {
     const cond = w.next ? StepFlow.onlyWhen(w.next) : "";
@@ -1580,6 +1590,22 @@ function _nextRows(step, places, place, path) {
         : (num ? num + ". " : "") + (String(w.next.name || "").trim() || "(unnamed step)"),
     };
   });
+}
+
+/* The ways on from a step whose next one happens only under a condition, as
+   the map draws them (process-map-levels.js, the flow rule): "When the
+   amounts differ, 4. Send the invoice back", "Otherwise, 5. Book it". */
+function _decisionRows(node, place, path, numbers, written) {
+  return flowEdges(buildAnnotationDfg([place.visible]))
+    .filter((e) => e.from === node && !written.has(e.to === MAP_END ? "" : e.to))
+    .map((e) => {
+      const to = place.visible.find((s) => mapNodeLabel(s) === e.to), num = to && numbers.get(to.step_id);
+      return {
+        lead: !e.label ? "Then" : e.label === OTHERWISE ? "Otherwise" : "When " + e.label,
+        to: to ? (num ? num + ". " : "") + (String(to.name || "").trim() || "(unnamed step)")
+          : path.length ? "The end of the sub-process" : "The end of the process",
+      };
+    });
 }
 
 /* The process's steps (one per map box) that the transaction `list` did
@@ -3145,10 +3171,26 @@ function _addManualSteps(anno, entries) {
   return first;
 }
 
+/* What the notes say of the steps they made besides name and text (C31): the
+   system, the condition and where the process goes from each. A step put on
+   one side of a decision (StepFlow.joinSide) keeps that side's condition; its
+   own way on wins over the side's. */
+function _setNotesFlow(made, entries) {
+  entries.forEach((e, i) => {
+    const step = made[i];
+    if (e.system) step.system = e.system;
+    if (e.only_when) StepFlow.setOnlyWhen(step, e.only_when);
+    if (!e.links) return;
+    const kept = e.links.some((l) => l.always) ? StepFlow.links(step).filter((l) => l.always !== true) : StepFlow.links(step);
+    step.links = kept.concat(e.links.map((l) => Object.assign({}, l, { to: l.to === StepFlow.END ? l.to : made[l.to].step_id })));
+  });
+  return made;
+}
+
 function _addMainSteps(anno, model, c, after, entries) {
   const caseId = c.run ? c.run.caseId : c.caseId || null;
   const members = c.members.slice();
-  return entries.map((e) => {
+  return _setNotesFlow(entries.map((e) => {
     const step = makeStep(e.name, null, null, [], caseId);
     if (e.description) step.description = e.description;
     AC.placeUntimed(members, step, after);
@@ -3156,9 +3198,10 @@ function _addMainSteps(anno, model, c, after, entries) {
     anno.steps.push(step);
     members.push(step);
     _placeNewAfter(step, after);
+    StepFlow.joinSide(after, step);   // C31
     after = step;
     return step;
-  });
+  }), entries);
 }
 
 /* Inside a sub-process (C19): steps without a time in the visit `c`, right
@@ -3166,7 +3209,7 @@ function _addMainSteps(anno, model, c, after, entries) {
    visit's transaction. Not a fix of the main level. (The Timeline's Add step
    puts one at the video's playhead, with its time, lane FX2.) */
 function _addSubSteps(anno, c, after, entries) {
-  return entries.map((e) => {
+  return _setNotesFlow(entries.map((e) => {
     const loc = after ? SPM.findStep(anno.steps, after.step_id) : null;
     const parent = (loc && loc.parent) || c.parents[c.parents.length - 1];
     const step = makeStep(e.name, null, null, [], parent.case_id != null ? parent.case_id : null);
@@ -3174,37 +3217,36 @@ function _addSubSteps(anno, c, after, entries) {
     AC.placeUntimed(parent.sub_steps, step, after);
     parent.sub_steps.push(step);
     _placeNewAfter(step, after);
+    StepFlow.joinSide(after, step);   // C31
     after = step;
     return step;
-  });
+  }), entries);
 }
 
-/* Paste notes... (lane E1): one dialog takes the notes the analyst already
-   has (notes-paste.js reads them: a line a step, the text after its first
-   colon its description, a line that starts with a document field's name
-   that field's text), says under the box what it will make, and OK makes
-   it all as ONE undoable edit: the steps where + Add step puts one, in the
-   order pasted, and the field texts after what the fields hold. The first
-   new step is selected. */
-async function pasteNotes() {
+/* ===== The notes (lane E1, C31: views/notes-box.js) ===================== */
+
+/* What helps to read them: the systems of the project and of its library,
+   and the title the document has. */
+function _notesReadOpts() {
   const sess = State.getSession();
-  if (!sess || RO.isReadOnly(sess)) return;
+  const anno = (sess && sess.annotations) || {};
+  return {
+    systems: [...AnalystUI.sessionSystems(), ...((_library().applications || []).map((s) => s && s.name))].filter(Boolean),
+    title: (anno.document || {}).title,
+  };
+}
+
+/* The steps and the field texts of the notes read, as ONE undoable edit: the
+   steps where Add step puts one, in the order written, the field texts after
+   what the fields hold. The first new step is selected. False when nothing
+   was saved. */
+async function _useNotes(parsed) {
   const NotesPaste = require("../notes-paste.js");
   const { DOC_FIELDS } = require("../checklist.js");
-  const read = (t) => NotesPaste.parseNotes(t, DOC_FIELDS);
-  const text = await promptModal({
-    title: "Paste notes",
-    message: "Paste or type your notes: each line becomes a step, the text after its first colon its description.",
-    detail: "A line that starts with a document field's name and a colon (Trigger:, Volume:) goes to that field. " +
-      "A line indented under another adds to it. List marks and numbers are dropped.",
-    multiline: true,
-    placeholder: "Open the order mail: from the shared inbox\nFind the customer in SAP\nTrigger: an order arrives by mail",
-    okLabel: "Add",
-    preview: (t) => { const p = read(t); return { text: NotesPaste.summary(p), ok: p.steps.length + p.fields.length > 0 }; },
-  });
-  if (text == null || State.getSession() !== sess) return;
-  const parsed = read(text);
-  if (!parsed.steps.length && !parsed.fields.length) return;
+  const sess = State.getSession();
+  if (!sess || RO.isReadOnly(sess)) return false;
+  await _transactionKnown(sess);
+  if (State.getSession() !== sess) return false;
   const anno = ensureAnnoShape(sess.annotations);
   const made = parsed.steps.length ? _addManualSteps(anno, parsed.steps) : [];
   if (parsed.fields.length) anno.document = NotesPaste.mergeDocument(anno.document, parsed.fields, DOC_FIELDS);
@@ -3212,7 +3254,7 @@ async function pasteNotes() {
   try {
     await persistAnnotations(anno, "paste notes");
   } catch (_) {
-    return;   // already shown to the analyst by session.js
+    return false;   // already shown to the analyst by session.js
   }
   // The Recents entry is named by the document title once it is written.
   if (parsed.fields.some((f) => f.key === "title")) {
@@ -3220,9 +3262,58 @@ async function pasteNotes() {
     require("../recent.js").pushRecent(sess.sessionFolder, require("../session-summary.js").recentLabel(sess, base));
   }
   toast("Added " + NotesPaste.summary(parsed) + ". Ctrl+Z takes it all back.", "success");
+  return true;
 }
 
-/* C22: a step added without a time right after `after`, when `after` is
+/* A project made a moment ago has its one transaction once its first
+   analysis is done: the steps of the notes go into it. */
+async function _transactionKnown(sess) {
+  const Flow = require("./flow-view.js");
+  while (State.getSession() === sess && !_model().runs.length && Flow.analysisBusy()) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
+/* Whether Process shows the notes box in place of the map: a project without
+   a recording that has no step yet. */
+function _startsFromNotes(session, path) {
+  const source = (session.manifest || {}).source;
+  return !path.length && (source === "blank" || source === "video") && !RO.isReadOnly(session) &&
+    !((session.annotations || {}).steps || []).length;
+}
+
+/* The start page: the notes, a video, or the first step by hand. */
+const _toTimeline = () => { const b = document.querySelector('.view-mode-btn[data-level="flow"]'); if (b) b.click(); };
+const _hasVideo = () => VideoChain.clipsOf((State.getSession() || {}).annotations).length > 0;
+const NOTES_START = {
+  readOpts: _notesReadOpts,
+  onUse: _useNotes,
+  acts: [
+    { id: "btn-start-video", get label() { return _hasVideo() ? "The video" : "A video of a call..."; },
+      get title() { return _hasVideo() ? "Mark the steps on the Timeline as you watch." : "Add a video, then mark its steps on the Timeline."; },
+      run: async () => { if (!_hasVideo()) await Video.attachVideo(); if (_hasVideo()) _toTimeline(); } },
+    { id: "btn-start-step", label: "The first step", title: "Name the first step yourself.", run: () => addManualStep() },
+  ],
+};
+
+/* Where the steps of a paste go, said in its dialog. */
+function _notesPlace() {
+  const path = State.getMapPath();
+  const sel = _findStep(State.getSelectedStepId());
+  const n = sel && stepNumbersAt(path).get(sel.step_id);
+  const many = _containers(_model(), path).filter((c) => c.run).length > 1;
+  return "The steps are added " + (sel ? "after step " + (n ? n + ", " : "") + sel.name : "at the end") +
+    (many && _inAll() ? ", in every transaction." : ".");
+}
+
+/* Paste notes...: the notes box in a dialog. */
+async function pasteNotes() {
+  const sess = State.getSession();
+  if (!sess || RO.isReadOnly(sess)) return;
+  await NotesBox.openDialog({ where: _notesPlace(), readOpts: _notesReadOpts, onUse: _useNotes });
+}
+
+/* C22: a step added without a time right after `after`,/* C22: a step added without a time right after `after`, when `after` is
    ordered by a time or a placement (a step without one follows the steps
    without a time by its `order`): it is placed there. */
 function _placeNewAfter(step, after) {
@@ -4190,7 +4281,7 @@ module.exports = {
   renderStepInto, paneProject, stepNumbersAt, openTransaction,
   CHECK_ALL, CHECK_ALL_TITLE, checkAllAction, checkStepAction, differentStepAction,
   beginSplit, toggleStepHidden, runTimesEl: (run) => _runTimesEl(run), isStepOpen: (s) => _stepOpen(s),
-  initStepsView, renderStepsLevel, beginRenameOnSelected, addManualStep, pasteNotes,
+  initStepsView, renderStepsLevel, beginRenameOnSelected, addManualStep, pasteNotes, focusNotes: NotesBox.focusStart,
   deleteSelectedSteps, deleteStep, splitStep, mergeStepWithNext, mergeSelectedSteps,
   addStepAtTimestamp, setStepTimes, describeStepAction,
   // Lane E (E5): "<step>" starts here, on the Timeline.

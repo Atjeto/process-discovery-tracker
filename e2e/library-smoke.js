@@ -170,7 +170,7 @@ const st = (id, state, name, more) => Object.assign({ step_id: id, state, name, 
     await page.waitForSelector(".modal-prompt", { state: "detached", timeout: T });
   };
   const addStep = async (name) => {
-    await page.click("#btn-add-manual-step");
+    await page.click(await page.isVisible("#btn-start-step") ? "#btn-start-step" : "#btn-add-manual-step");
     await prompt(name);
     await page.waitForFunction((n) => (require("./state.js").getSession().annotations.steps || []).some((x) => x.name === n), name, { timeout: T });
     await wait(300);

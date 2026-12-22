@@ -23,7 +23,7 @@ require("./layout-controls.js"); // side-effect import: self-wires resize handle
 
 const { $, $$, escapeHtml, escapeAttr, formatDuration, fillTable, cryptoRandomId, toast, placeToast } = require("./dom.js");
 const { initRecent, getRecent, renderRecent } = require("./recent.js");
-const { initStepsView, renderStepsLevel, addManualStep, splitStep, mergeStepWithNext, mergeSelectedSteps, addStepAtTimestamp, visibleSelectedStepId, moveSelection, renameSelectedStep, checkAllFromKeyboard, moveSelectedStep } = require("./views/steps-view.js");
+const { initStepsView, renderStepsLevel, addManualStep, splitStep, mergeStepWithNext, mergeSelectedSteps, addStepAtTimestamp, visibleSelectedStepId, moveSelection, renameSelectedStep, checkAllFromKeyboard, moveSelectedStep, focusNotes } = require("./views/steps-view.js");
 const { initSession, resetUndoStack, canUndo, canRedo, saveAnnotationsWithUndo, performUndo, performRedo, ensureAnnoShape, persistAnnotations } = require("./session.js");
 const { initFlowView, loadSessionIntoView, openInNewWindow, renderTimeline, renderSessionPills, seekToTimestamp, jumpToStepInFlow, addStepAtPlayhead, analyzeSession, runPipeline, UPDATING, syncRawEventsShown, scheduleAutoApply, yieldAutoApply, markersReverted } = require("./views/flow-view.js");
 const StepSeen = require("./views/step-seen.js");
@@ -275,6 +275,8 @@ function applyLevel(name) {
   } else {
     rerenderActiveLevel();
   }
+  // C31: a project without a step starts from its notes.
+  if (name === "steps" && prev !== "steps") focusNotes();
 }
 
 /* ============ Theme toggle ======================================== */

@@ -158,3 +158,26 @@ test("C28 repointLinks: a link to a step taken out goes to another time of that 
   SF.repointLinks(steps, ["a2"]);
   assert.deepEqual(steps[1].links, [{ to: "a1", when: "w" }], "never a hidden time");
 });
+
+test("C31: a link that always holds has no condition, reads so, and only one of a step can", () => {
+  const s = mk("s2", "Check", { links: [{ to: "s4", when: "wrong" }, { to: "end", when: "", always: true }] });
+  assert.equal(F.alwaysTo(s), "end");
+  assert.equal(F.setLinkAlways(s, 0, true), true);
+  assert.deepEqual(s.links, [{ to: "s4", when: "", always: true }, { to: "end", when: "" }]);
+  assert.equal(F.setLinkAlways(s, 0, true), false, "nothing to change");
+  assert.equal(F.linkReading(LIST, LIST[1], s.links[0]), "Always skips to step 4, Send the confirmation");
+  assert.equal(F.linkReading(LIST, LIST[1], { to: "end", when: "", always: true }), "Always ends here");
+  assert.equal(F.setLinkAlways(s, 0, false), true);
+  assert.deepEqual(s.links[0], { to: "s4", when: "" });
+  assert.equal(F.alwaysTo(s), "");
+});
+
+test("C31: a step added after the last one of a decision's side joins that side", () => {
+  const last = mk("s2", "Send it back", { only_when: "the amounts differ", links: [{ to: "s1", when: "asked" }, { to: "end", when: "", always: true }] });
+  const added = mk("n", "Tell the supplier");
+  assert.equal(F.joinSide(last, added), true);
+  assert.deepEqual(last.links, [{ to: "s1", when: "asked" }]);
+  assert.deepEqual(added.links, [{ to: "end", when: "", always: true }]);
+  assert.equal(added.only_when, "the amounts differ");
+  assert.equal(F.joinSide(LIST[0], mk("m", "Other")), false, "a step that goes on to the next one closes no side");
+});

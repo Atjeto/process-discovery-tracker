@@ -1542,7 +1542,7 @@ const written = (pg) => pg.waitForSelector('#ov-doc[data-state="written"]', { ti
     w0b.blank = await topBar(page4);
     // + Add step asks for the name; the step then has a name of its own and
     // no description, so it is not written yet.
-    await page4.locator("#btn-add-manual-step").click({ timeout: T });
+    await page4.locator("#btn-start-step").click({ timeout: T });
     await page4.waitForSelector(".modal-prompt .modal-input", { timeout: T });
     await page4.fill(".modal-prompt .modal-input", "Check the customer");
     await page4.click(".modal-prompt .modal-ok");

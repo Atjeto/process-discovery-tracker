@@ -954,7 +954,8 @@
      to..." adds a row: a dropdown of the transaction's steps in order,
      numbered, and "End the process" (the step itself is not offered), with a
      "when" field; the row reads where it goes ("Goes back to step 4, ...,
-     when ..."). A condition or a link saves when its field is left or Enter
+     when ..."), or "always" in place of "when" (C31: the process goes there
+     instead of the next step). A condition or a link saves when its field is left or Enter
      is pressed, a target when it is picked; each has Remove. The steps view
      makes each change one undoable edit (callbacks.onFlow*); `callbacks.flow`
      is { onlyWhen, inherited, links: [{ to, when, reading, missing }],
@@ -980,6 +981,7 @@
     removeCondition: "Remove the condition: the step always happens",
     target: "Where the process goes after this step",
     when: "When the process goes there.",
+    how: "Only when something holds, or every time in place of the next step.",
     removeLink: "Remove this link: the next step follows",
     inherited: "A condition set on another step holds here in every transaction: change it there.",
     // C22 (2.0.5): its place in the process, apart from its time.
@@ -1012,9 +1014,11 @@
       '<span class="flow-link-edit">' +
         '<select class="flow-link-to" id="flow-link-to-' + key + '" aria-label="Goes to" title="' + escapeAttr(FLOW_TITLES.target) + '">' +
           _targetOptions(choices, isNew ? null : link.to, !isNew && link.missing) + "</select>" +
-        '<label class="flow-when-label" for="flow-link-when-' + key + '">when</label>' +
-        '<input type="text" class="flow-link-when" id="flow-link-when-' + key + '" value="' + escapeAttr(isNew ? "" : link.when) + '"' +
-          ' placeholder="for example: the check fails" title="' + escapeAttr(FLOW_TITLES.when) + '"' + (isNew ? " disabled" : "") + ">" +
+        (isNew ? '<span class="flow-when-label">when</span>'
+          : '<select class="flow-link-how" id="flow-link-how-' + key + '" aria-label="When it goes there" title="' + escapeAttr(FLOW_TITLES.how) + '">' +
+            '<option value="when"' + (link.always ? "" : " selected") + '>when</option><option value="always"' + (link.always ? " selected" : "") + '>always</option></select>') +
+        (link && link.always ? "" : '<input type="text" class="flow-link-when" id="flow-link-when-' + key + '" value="' + escapeAttr(isNew ? "" : link.when) + '"' +
+          ' placeholder="for example: the check fails" title="' + escapeAttr(FLOW_TITLES.when) + '" aria-label="The condition"' + (isNew ? " disabled" : "") + ">") +
         '<button type="button" class="link-btn flow-link-remove" title="' + escapeAttr(FLOW_TITLES.removeLink) + '">Remove</button>' +
       "</span></li>";
   }
@@ -1178,6 +1182,12 @@
         });
         whenEl.addEventListener("blur", commitWhen);
       }
+      const how = row.querySelector(".flow-link-how");
+      if (how) how.addEventListener("change", () => {
+        if (!live(how)) return;
+        if (how.value === "when") _flowFocus = { stepId: id, id: "flow-link-when-" + i };
+        if (callbacks.onFlowLinkAlways) callbacks.onFlowLinkAlways(id, i, how.value === "always");
+      });
       row.querySelector(".flow-link-remove").addEventListener("click", () => {
         if (isNew) { open.link = false; redraw(); return; }
         if (callbacks.onFlowRemoveLink) callbacks.onFlowRemoveLink(id, i);

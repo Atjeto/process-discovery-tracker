@@ -50,8 +50,10 @@ on this computer, in every window.
   It opens on the Timeline, where you mark the steps as you watch (*Mark a
   video as you watch it*, below).
 - **From nothing.** Choose *New*, *New empty project...* and name the project.
-  You add the steps by hand, or paste your notes: in Process, click *Paste
-  notes...* and paste them, and each line becomes a step.
+  It opens on a box for your notes. Write or paste what you know about the
+  process, one step on each line, and the map draws beside them as you type
+  (*Write notes that draw the map*, below). Click *Use these steps* when the
+  map is right. Without notes, click *The first step* and name it.
 - **The demo.** Choose *Open*, *Open the demo project*. A finished project
   opens: four orders entered in the Order Desk web app and an Excel
   tracking sheet, with its video, transcript, flow, sub-process, notes,
@@ -301,11 +303,32 @@ what is left in each section.
    *Look up the SAP material* in transaction 2 was added at its moment: the
    recorder saw no action there. Right-clicking a step on the Timeline also
    offers to open it in Process, or to delete it (a recorded step is hidden).
-5. To add many steps at once, click *Paste notes...* in Process and paste your
-   notes from Notepad or Teams: each line becomes a step, the text after its
-   first colon its description, and a line that starts with a document field's
-   name and a colon (*Trigger:*, *Volume:*) goes to that field. The line under
-   the box says what it will make. One Ctrl+Z takes it all back.
+5. To add many steps at once, click *Paste notes...* in Process: the box and
+   its map open, and the steps go after the step you selected.
+
+### Write notes that draw the map
+
+Each line is a step. The map beside the box shows how your notes were read, so
+change a line and look again. In a project without steps the box is on the
+Process page; in any other, *Paste notes...* opens it.
+
+1. Name the process in the first line and number the steps under it: the first
+   line becomes the document's title.
+2. End a line with the system: *Look up the order in SAP*.
+3. Write a decision with *If* and a comma: *If the amounts differ, call the
+   supplier*. Write its other side on the next line: *Otherwise, book the
+   invoice*. For several steps on one side, write *If the amounts differ:* and
+   indent the steps under it.
+4. End a side with *and stop*, or send it back: *If something is missing, go
+   back to step 2*. A side that sends the work back or rejects it ends there,
+   unless you add *and go on*.
+5. Put what else you know after a colon (*Check the order: compare it with the
+   mail*): it becomes the step's description. A line that starts with a
+   document field's name and a colon (*Trigger:*, *Volume:*) goes to that field.
+6. Click a step of the map to go to its line. The lines under the box say what
+   was read, and which line may need another word.
+7. Click *Use these steps*. One Ctrl+Z takes them all back, and your notes are
+   still in the box.
 
 ### Change when a transaction or a step starts or ends
 

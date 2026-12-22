@@ -153,7 +153,11 @@ async function newProject(kind) {
     toast("Project made: " + path.basename(r.folder) + ". Play the video and press S, or click Add step, where each step starts.", "success");
     return;
   }
-  toast("Project made: " + path.basename(r.folder) + ". Add its steps in Process.", "success");
+  // One made from nothing opens where its work starts too: Process, the
+  // keyboard in the box for the notes (C31).
+  const steps = document.querySelector('.view-mode-btn[data-level="steps"]');
+  if (steps) steps.click();
+  toast("Project made: " + path.basename(r.folder) + ".", "success");
 }
 if ($("#btn-new-from-video")) $("#btn-new-from-video").addEventListener("click", () => newProject("video"));
 if ($("#btn-new-blank")) $("#btn-new-blank").addEventListener("click", () => newProject("blank"));

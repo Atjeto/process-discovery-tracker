@@ -1424,6 +1424,8 @@ async function laneE(TMP) {
   const ms = (iso) => Date.parse(iso);
 
   // (k) The one unmarked transaction of a new project: both fields at once.
+  // Process has them once there is a step (C31: before it, the page starts
+  // from notes): one is added for this, and deleted again.
   let kT = {};
   try {
     await stubOpen(VIDEO);
@@ -1436,6 +1438,10 @@ async function laneE(TMP) {
     origin2 = Date.parse(readJson(path.join(PROJ2, "manifest.json")).started_at);
     await level("flow");
     await page.waitForFunction(() => /^Video · /.test((document.getElementById("timeline-summary") || {}).textContent || ""), null, { timeout: 30000 });
+    await level("steps");
+    await page.click("#btn-start-step");
+    await prompt("Look at the order");
+    await page.waitForFunction(() => (require("./state.js").getSession().annotations.steps || []).length === 1, null, { timeout: T });
     await openTransaction();
     kT.before = await page.evaluate(() => [...document.querySelectorAll("#process-line .run-times input")]
       .map((i) => ({ side: i.dataset.side, value: i.value, ph: i.placeholder })));
@@ -1444,6 +1450,10 @@ async function laneE(TMP) {
     const r = await runs();
     kT.runs = r.map((x) => ({ implicit: !!x.implicit, start: x.start_ts, end: x.end_ts }));
     kT.marked = r.length === 1 && !r[0].implicit && ms(r[0].start_ts) === at2("0:02") && r[0].end_ts == null;
+    await selectStep((await anno()).steps[0].step_id);
+    await P.change("Delete step");
+    await page.locator(".modal-confirm .modal-ok").click({ timeout: T });
+    await page.waitForFunction(() => (require("./state.js").getSession().annotations.steps || []).length === 0, null, { timeout: T });
   } catch (e) { kT.err = errText(e); }
   record("(k) a new project's one unmarked transaction shows Starts at and Ends at (\"open\") before any marker; a start typed marks it, and it applies itself with no question",
     !kT.err && kT.before.length === 2 && kT.before[0].side === "start" && kT.before[0].ph === "0:00" &&

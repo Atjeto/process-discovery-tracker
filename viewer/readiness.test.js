@@ -109,6 +109,7 @@ test("conditions: a link whose condition is empty is a decision that does not sa
   assert.equal(miss([step("a", "c1", 1, { links: [{ to: "end" }] })])[0].text, "1 decision does not say when: Do a.");
   // A link without a target is no link (step-flow.js links), so it asks nothing.
   assert.deepEqual(miss([step("a", "c1", 1, { links: [{ to: "", when: "" }] })]), []);
+  assert.deepEqual(miss([step("a", "c1", 1, { links: [{ to: "end", when: "", always: true }] })]), [], "C31: one that always holds needs no condition");
 });
 
 test("document: every empty field by name, no and N more, leading to the first empty field", () => {

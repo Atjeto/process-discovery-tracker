@@ -5,6 +5,7 @@ Run with: pytest normalization/test/test_bpmn_observed.py
 
 from __future__ import annotations
 
+import io
 import math
 import os
 import re
@@ -1573,3 +1574,53 @@ def test_a_step_done_again_right_away_carries_the_loop_marker_and_says_so():
     tasks = {t.get("name"): t for t in root.iterfind(".//b:task", ns)}
     assert [n for n, t in tasks.items() if t.find("b:standardLoopCharacteristics", ns) is not None] == ["Save"]
     assert "Done again right away in 1 of 2 transactions." in tasks["Save"].find("b:documentation", ns).text
+
+
+# ---- contract C31: decisions one after the other, and a side that ends ----------
+
+def _flow_names(steps):
+    """{(from, to): name} of the map of one transaction's `steps`, a merge as
+    "merge" and a split as "split"."""
+    out = io.BytesIO()
+    annotated = [{"step_id": f"s{i}", "case_id": "c", "state": "manually_authored", "order": i,
+                  "time_range": None, **s} for i, s in enumerate(steps, start=1)]
+    assert write_observed_bpmn({"steps": annotated}, out, implicit_runs=["c"], screen=True)
+    root = ET.fromstring(out.getvalue())
+    process = next(e for e in root.iter() if e.tag.endswith("}process"))
+    kinds, flows = {}, []
+    for e in process:
+        kind = e.tag.split("}")[1]
+        if kind == "sequenceFlow":
+            flows.append((e.get("sourceRef"), e.get("targetRef"), e.get("name") or ""))
+        elif kind != "textAnnotation" and e.get("id"):
+            kinds[e.get("id")] = (kind, e.get("name") or "")
+    into = {}
+    for _s, t, _n in flows:
+        into[t] = into.get(t, 0) + 1
+
+    def name(i):
+        kind, text = kinds[i]
+        return ("merge" if into.get(i, 0) > 1 else "split") if "Gateway" in kind else text or kind
+    return sorted((name(s), name(t), n) for s, t, n in flows)
+
+
+def test_decisions_in_a_row_meet_before_the_next_one():
+    """Three conditions one after the other take one merge and one split
+    each, never a line from every step to every later one."""
+    flows = _flow_names([{"name": "A"}, {"name": "B", "only_when": "x"}, {"name": "C", "only_when": "y"},
+                         {"name": "D", "only_when": "z"}, {"name": "E"}])
+    assert flows == sorted([
+        ("startEvent", "A", ""), ("A", "split", ""), ("split", "B", "x"), ("B", "merge", ""),
+        ("split", "merge", ""), ("merge", "split", ""), ("split", "C", "y"), ("C", "merge", ""),
+        ("split", "merge", ""), ("merge", "split", ""), ("split", "D", "z"), ("D", "merge", ""),
+        ("split", "merge", ""), ("merge", "E", ""), ("E", "End", "")])
+
+
+def test_a_side_that_ends_has_an_end_of_its_own():
+    flows = _flow_names([{"name": "Compare"},
+                         {"name": "Send it back", "only_when": "they differ",
+                          "links": [{"to": "end", "when": "", "always": True}]},
+                         {"name": "Book it"}])
+    assert flows == sorted([
+        ("startEvent", "Compare", ""), ("Compare", "split", ""), ("split", "Send it back", "they differ"),
+        ("Send it back", "endEvent", ""), ("split", "Book it", ""), ("Book it", "End", "")])

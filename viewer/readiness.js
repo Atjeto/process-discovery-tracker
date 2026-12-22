@@ -119,7 +119,7 @@ function missing(project, lookups) {
   const descriptions = steps.filter((s) => (!_text(s.description) || !!isNarration(s)) && !_text(libraryDescription(s)));
   const pictures = steps.filter((s) => asked(s) && !(Number(shotCount(s)) > 0));
   const systems = steps.filter((s) => asked(s) && !_text(systemOf(s)));
-  const conditions = steps.filter((s) => StepFlow.links(s).some((l) => !_text(l.when)));
+  const conditions = steps.filter((s) => StepFlow.links(s).some((l) => l.always !== true && !_text(l.when)));
   const doc = look.document || {};
   const docMissing = Array.isArray(doc.missing) ? doc.missing : [];
 

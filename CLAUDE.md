@@ -19,7 +19,7 @@ Project context for Claude Code. Read *Start here* first. Full docs index:
   [COMPANION-CRITIQUE-2026-09-23.md](docs/To-Do/COMPANION-CRITIQUE-2026-09-23.md).
 - **Cycle state** (lanes, the autonomous decisions AD-1 to AD-50, the merge
   gates): [.claude/agent-findings/2026-09-23_ba-helper-cycle-resume-state.md](.claude/agent-findings/2026-09-23_ba-helper-cycle-resume-state.md).
-  Data contracts C1 to C30:
+  Data contracts C1 to C31:
   [.claude/agent-findings/2026-09-23_ba-helper-contracts.md](.claude/agent-findings/2026-09-23_ba-helper-contracts.md).
 - **Baseline** (health, CI history, code review RP-01 to RP-36):
   [docs/To-Do/RESTART-POINT-2026-09-22.md](docs/To-Do/RESTART-POINT-2026-09-22.md).
@@ -71,9 +71,9 @@ attachments, edited maps) lives in it too. No AI ships inside the product.
    start a project with *New project from a video...* (the videos and
    their transcripts in one pick, lane B4b) or *New empty project...*
    (New menu, and the page shown while no project is open, which also
-   takes the same files dropped on it, lane B4c). Process' *Paste notes...*
-   turns the analyst's notes into steps and document fields in one
-   undoable edit (lane E1, `notes-paste.js`). The analysis runs by itself (on open when it is missing or
+   takes the same files dropped on it, lane B4c). An empty project opens
+   on Process, on a box for the analyst's notes whose map draws as they
+   type (C31); *Paste notes...* opens the same box in a project with steps. The analysis runs by itself (on open when it is missing or
    older, after Apps outside the process, after a stretch is left out of
    the analysis or included again, inside Draw the To-Be map, before a PDD export, a map export or a
    hand-off, and a moment after a change to the transactions, in a
@@ -300,13 +300,24 @@ the folder.
   `annotations.sme_answers_dismissed`), and the SME's example files
   (`manifest.sme_files`) become attachments `from: "sme"` when an editable
   project opens (`analyst-ui.js` `adoptSmeFiles`, not on the undo stack).
-- **Step flow** (C17, AD-31). A step may carry `only_when` (a condition)
+- **Notes that draw the map** (C31, [ADR-0033](docs/adr/0033-notes-that-draw-the-map.md)):
+  `notes-paste.js` reads the notes by written rules, no model (a line a step,
+  "in SAP" its system, "If ..., ..." a decision, "Otherwise", "go back to
+  step 2", "and stop", an indented side, the title in the first line; a line
+  it had to guess at is named with the words that change it).
+  `views/notes-box.js` is the box and its live map: `#notes-start` on Process
+  while a project without a recording has no step, `.modal-notes` elsewhere.
+  Nothing is in the project before *Use these N steps*, one undoable edit.
+- **Step flow** (C17 as C31 amended it, AD-31). A step may carry `only_when` (a condition)
   and `links` (`[{ to: step_id | "end", when }]`: a loop back, a skip or an
   early end), set in the step card's *What happens next* (*Condition*, *Decision*,
   its targets grouped back, ahead, another transaction's step and End).
   A draft that gets either becomes `edited`. One edge rule for the viewer
   (`process-map-levels.js`) and the step BPMN (`step_flow.py`), pinned by
-  `shared/flow-links-golden.json`. The map draws the conditions on its lines
+  `shared/flow-links-golden.json`: a link may hold `always` (in place of the
+  next step), steps in a row under one condition are one side of a decision,
+  the way around goes past them all, and the map gives each decision its own
+  merge and split (`bpmn_observed._meet`). The map draws the conditions on its lines
   and, where something was recorded, a dashed line for a path no
   transaction took; the step BPMN gets exclusive gateways; the PDD prints the flow under
   the step.

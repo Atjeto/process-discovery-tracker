@@ -383,6 +383,9 @@ try { require("./app-zoom.js").applyStored(); } catch (e) {}
              the steps in rows beside the card, in place of the map
              (views/steps-view.js). ========= -->
         <div class="session-layout-process" id="session-layout-steps" style="display:none">
+          <!-- A project without a recording and without a step starts from its
+               notes, in place of the map card (views/notes-box.js). -->
+          <section class="notes-start" id="notes-start" aria-label="Start from your notes" hidden></section>
           <section class="proc-map" id="proc-map" aria-label="The process">
             <div class="proc-bar">
               <!-- The whole process, or one transaction's way through it; only
@@ -394,7 +397,7 @@ try { require("./app-zoom.js").applyStored(); } catch (e) {}
               <button id="btn-group-selected" hidden title="Move the ticked steps into a new sub-process, in every transaction.">Group into a sub-process...</button>
               <span class="flex-spacer"></span>
               <button id="btn-add-manual-step" title="Add a step by hand, after the selected step.">Add step</button>
-              <button id="btn-paste-notes" type="button" title="Paste your notes: each line becomes a step.">Paste notes...</button>
+              <button id="btn-paste-notes" type="button" title="Write or paste notes: the map of their steps draws as you type.">Paste notes...</button>
               <button id="btn-ignored-apps" class="tool-btn" type="button" title="Pick the apps that are not part of the process, such as Teams used during the call.">Apps outside the process...</button>
               <!-- The To-Be map (refmap-ui.js): a copy of the process map in the
                    editor; once there is one, the list of the edited maps. -->
@@ -514,7 +517,7 @@ try { require("./app-zoom.js").applyStored(); } catch (e) {}
           <ul class="help-list">
             <li><strong>From the SME's recording.</strong> The SME records with the capture app and sends you the zip it makes (<em>Make a zip for the analyst</em>). In PDT, choose <em>Open</em>, <em>Open a zip...</em> and pick the zip, then say where its folder is made (beside the zip unless you choose another place). PDT unzips it, opens it and analyzes the recording by itself: the top bar says <em>Updating steps and map...</em> until it is done. You can also drop the zip on the page shown while no project is open. The SME can answer four short questions and add example files when the recording stops: the answers wait beside their places in the Document, the files are in Files.</li>
             <li><strong>From a video.</strong> Choose <em>New</em>, <em>New project from a video...</em> and pick the video, for example a Teams recording of the SME at work, with its transcript if you have one: pick both at once. Several videos go one after the other in the order of their names, and each transcript goes with the video whose name it shares. Then name the project: its folder is made where you save it, with a copy of the videos and the transcripts attached. It opens on the Timeline, where you mark the steps as you watch (<em>Mark a video as you watch it</em>, below).</li>
-            <li><strong>From nothing.</strong> Choose <em>New</em>, <em>New empty project...</em> and name the project. You add the steps by hand, or paste your notes: in Process, click <em>Paste notes...</em> and paste them, and each line becomes a step.</li>
+            <li><strong>From nothing.</strong> Choose <em>New</em>, <em>New empty project...</em> and name the project. It opens on a box for your notes. Write or paste what you know about the process, one step on each line, and the map draws beside them as you type (<em>Write notes that draw the map</em>, below). Click <em>Use these steps</em> when the map is right. Without notes, click <em>The first step</em> and name it.</li>
             <li><strong>The demo.</strong> Choose <em>Open</em>, <em>Open the demo project</em>. A finished project opens: four orders entered in the Order Desk web app and an Excel tracking sheet, with its video, transcript, flow, sub-process, notes, attachments, document and maps. Each time you get a fresh copy in <em>Documents\PDT demo</em>, so change anything.</li>
           </ul>
           <p>Help, <em>Recording keys</em>, lists what to tell the SME before they record.</p>
@@ -564,7 +567,18 @@ try { require("./app-zoom.js").applyStored(); } catch (e) {}
             <li>Click <em>Add step</em> (or press N), type its name and click <em>Add step</em>. While <em>The process</em> is chosen above the map, the step is added to every transaction; choose a transaction first to add it only there.</li>
             <li>Set its system: type it first on the line under the step's name. Alt+Up and Alt+Down move the step.</li>
             <li>With a video, you can instead pause the video at that moment on the Timeline and click <em>Add step</em> (or press S), or right-click the timeline there and choose <em>Add a step here</em>: the step gets that time. In the demo, <em>Look up the SAP material</em> in transaction 2 was added at its moment: the recorder saw no action there. Right-clicking a step on the Timeline also offers to open it in Process, or to delete it (a recorded step is hidden).</li>
-            <li>To add many steps at once, click <em>Paste notes...</em> in Process and paste your notes from Notepad or Teams: each line becomes a step, the text after its first colon its description, and a line that starts with a document field's name and a colon (<em>Trigger:</em>, <em>Volume:</em>) goes to that field. The line under the box says what it will make. One Ctrl+Z takes it all back.</li>
+            <li>To add many steps at once, click <em>Paste notes...</em> in Process: the box and its map open, and the steps go after the step you selected.</li>
+          </ol>
+          <p><strong>Write notes that draw the map</strong></p>
+          <p>Each line is a step. The map beside the box shows how your notes were read, so change a line and look again. In a project without steps the box is on the Process page; in any other, <em>Paste notes...</em> opens it.</p>
+          <ol class="help-steps">
+            <li>Name the process in the first line and number the steps under it: the first line becomes the document's title.</li>
+            <li>End a line with the system: <em>Look up the order in SAP</em>.</li>
+            <li>Write a decision with <em>If</em> and a comma: <em>If the amounts differ, call the supplier</em>. Write its other side on the next line: <em>Otherwise, book the invoice</em>. For several steps on one side, write <em>If the amounts differ:</em> and indent the steps under it.</li>
+            <li>End a side with <em>and stop</em>, or send it back: <em>If something is missing, go back to step 2</em>. A side that sends the work back or rejects it ends there, unless you add <em>and go on</em>.</li>
+            <li>Put what else you know after a colon (<em>Check the order: compare it with the mail</em>): it becomes the step's description. A line that starts with a document field's name and a colon (<em>Trigger:</em>, <em>Volume:</em>) goes to that field.</li>
+            <li>Click a step of the map to go to its line. The lines under the box say what was read, and which line may need another word.</li>
+            <li>Click <em>Use these steps</em>. One Ctrl+Z takes them all back, and your notes are still in the box.</li>
           </ol>
           <p><strong>Change when a transaction or a step starts or ends</strong></p>
           <ol class="help-steps">

@@ -62,6 +62,11 @@ def _text(value: Any) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _said(link: dict) -> dict:
+    """A link's own words: `always` (contract C31) stands in place of a `when`."""
+    return {"when": "", "always": True} if link.get("always") is True else {"when": _text(link.get("when"))}
+
+
 def _name_key(name: Any) -> str:
     return " ".join(str(name or "").split()).lower()
 
@@ -310,7 +315,7 @@ class _Run:
         for link in step.get("links") if isinstance(step.get("links"), list) else []:
             to = link.get("to") if isinstance(link, dict) else None
             pid = END if to == END else by_step.get(to) if isinstance(to, str) else None
-            entry = {"to": pid, "when": _text(link.get("when"))} if pid else None
+            entry = {"to": pid, **_said(link)} if pid else None
             if entry and pid != step.get("process_step") and entry not in out:
                 out.append(entry)
         return out
@@ -326,7 +331,7 @@ class _Run:
             have: list[dict] = []
             for link in entry.get("links") if isinstance(entry.get("links"), list) else []:
                 to = self._known(link.get("to"))
-                one = {"to": to, "when": _text(link.get("when"))}
+                one = {"to": to, **_said(link)}
                 if to and to != pid and one not in have:
                     have.append(one)
             if absorb:
@@ -357,7 +362,7 @@ class _Run:
                 here = next((m.get("step_id") for m in times if m.get("case_id") == step.get("case_id")
                              and m.get("state") != "hidden"), None)
                 to = kept or here or next((m.get("step_id") for m in times if m.get("state") != "hidden"), ids[0])
-            out.append({"to": to, "when": link["when"]})
+            out.append({"to": to, **_said(link)})
         if out:
             step["links"] = out
         else:

@@ -451,8 +451,9 @@ def _arcs(edges: list[dict]) -> list[tuple[Any, Any, Any, dict]]:
     Contract C18: an edge into the end that no transaction took and that a
     link to the end declared is one arc per label: each link's `when` to an
     end event of its own (the key (END, n)), "otherwise" (the path around a
-    last step that happens only under a condition) to the main end. Every
-    other edge is one arc, its labels joined as the edge's label."""
+    last step that happens only under a condition) to the main end. A step a
+    side of a decision ends at (`ends`, C31) has an end of its own, without a
+    name. Every other edge is one arc, its labels joined as the edge's label."""
     arcs: list[tuple[Any, Any, Any, dict]] = []
     early = 0
     for e in edges:
@@ -465,9 +466,52 @@ def _arcs(edges: list[dict]) -> list[tuple[Any, Any, Any, dict]]:
                 else:
                     arcs.append((e["from"], (step_flow.END, early), part, e))
                     early += 1
-        else:
+        elif not (e.get("ends") and not e["observed"]):
             arcs.append((e["from"], e["to"], e["label"], e))
+        if e.get("ends") and not e["observed"]:
+            arcs.append((e["from"], (step_flow.END, early), None, e))
+            early += 1
     return arcs
+
+
+class _Meet:
+    """Where the ways through one decision meet before the next one (_meet):
+    a merge gateway and a split right after it."""
+
+
+def _meet(arcs: list[tuple[Any, Any, Any, dict]]) -> list[tuple[Any, Any, Any, dict]]:
+    """The arcs with one decision after the other drawn as such (contract
+    C31). The step flow rule gives every step a decision can be reached from
+    each of its ways: with conditions on three steps in a row that is ten
+    lines. Where all of one step's ways on, a condition each and an
+    "otherwise", are ways on from other steps too, they leave one split, and
+    those steps come to the merge before it (_Meet) instead."""
+    outs: dict[Any, dict[tuple, dict]] = {}
+    for source, target, label, e in arcs:
+        outs.setdefault(source, {})[(target, label)] = e
+
+    def decides(ways: dict[tuple, dict]) -> bool:
+        labels = [label for _target, label in ways]
+        return len(labels) > 1 and None not in labels and labels.count(step_flow.OTHERWISE) == 1
+
+    def joined(edges: list[dict]) -> dict:
+        return {"observed": any(e["observed"] for e in edges),
+                "transactions": sum(e["transactions"] for e in edges)}
+
+    while True:
+        shared = [(len(ways), list(ways)) for ways in outs.values() if decides(ways)
+                  and sum(all(w in other for w in ways) for other in outs.values()) > 1]
+        if not shared:
+            return [(source, target, label, e) for source, ways in outs.items()
+                    for (target, label), e in ways.items()]
+        _n, ways = min(shared, key=lambda s: s[0])
+        meet = _Meet()
+        froms = [source for source, other in outs.items() if all(w in other for w in ways)]
+        out = {w: joined([outs[source][w] for source in froms]) for w in ways}
+        for source in froms:
+            taken = joined([outs[source].pop(w) for w in ways])
+            outs[source][(meet, step_flow.OTHERWISE if outs[source] else None)] = taken
+        outs[meet] = out
 
 
 def _weight(label: Any, edge: dict) -> tuple[int, int]:
@@ -501,7 +545,8 @@ def _flow_bpmn(edges: list[dict], runs: int, count_runs: bool = True, screen: bo
     end event and (C18) an end event for each link to the end (_arcs), named
     by its `when` (_flow_name; the whole `when` its documentation when cut);
     an exclusive gateway after a node with several ways out (a split) and
-    before a node with several ways in (a join); each arc one sequence flow
+    before a node with several ways in (a join), and both where a decision
+    comes right after another (_meet); each arc one sequence flow
     from its source's split (else the source) to its target's join (else the
     target). A flow is named by the arc's declared label (_flow_name; a
     label cut for the map is whole in the flow's documentation), except a
@@ -517,7 +562,7 @@ def _flow_bpmn(edges: list[dict], runs: int, count_runs: bool = True, screen: bo
     branch comes back to the usual way (_screen_joins), and a flow no
     transaction took is marked (mining.export_bpmn)."""
     model = BPMN()
-    arcs = _arcs(edges)
+    arcs = _meet(_arcs(edges))
     outs: dict[Any, list] = {}
     ins: dict[Any, list] = {}
     for arc in arcs:
@@ -535,22 +580,25 @@ def _flow_bpmn(edges: list[dict], runs: int, count_runs: bool = True, screen: bo
                 node = BPMN.EndEvent(name="end")
             elif isinstance(key, tuple):
                 when = ins[key][0][2]
-                node = BPMN.EndEvent(name=_flow_name(when))
+                node = BPMN.EndEvent(name=_flow_name(when) if when else "")
                 early.add(id(node))
-                if node.get_name() != when:
+                if when and node.get_name() != when:
                     docs[id(node)] = when
+            elif isinstance(key, _Meet):
+                node = BPMN.ExclusiveGateway(gateway_direction=BPMN.Gateway.Direction.DIVERGING)
             else:
                 node = BPMN.Task(name=key)
             nodes[key] = model.add_node(node)
     entry, exit_ = dict(nodes), dict(nodes)
     joins = _screen_joins(list(nodes), arcs) if screen else set()
     for key, node in nodes.items():
-        if len(ins.get(key, [])) > 1 and (key in joins or not screen):
+        meet = isinstance(key, _Meet)
+        if len(ins.get(key, [])) > 1 and (meet or key in joins or not screen):
             join = model.add_node(BPMN.ExclusiveGateway(
                 gateway_direction=BPMN.Gateway.Direction.CONVERGING))
             model.add_flow(BPMN.Flow(join, node))
             entry[key] = join
-        if len(outs.get(key, [])) > 1:
+        if len(outs.get(key, [])) > 1 and not meet:
             split = model.add_node(BPMN.ExclusiveGateway(
                 gateway_direction=BPMN.Gateway.Direction.DIVERGING))
             model.add_flow(BPMN.Flow(node, split))

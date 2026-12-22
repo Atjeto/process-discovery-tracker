@@ -111,16 +111,11 @@ function _promptListHtml(list) {
     (list.more ? '<li class="modal-pick-more">' + escapeHtml(list.more) + "</li>" : "") + "</ul></div>";
 }
 
-/* opts.preview (lane E1, Paste notes...): a function of the text typed that
-   returns { text, ok }: `text` is said in one line under the input as the
-   text changes (a polite live region), and OK waits for `ok`. A dialog with
-   a preview is a large one (opts.multiline, a tall box), and a click beside
-   it does not close it, so a paste is not lost to a stray click. */
 function promptModal(opts) {
   opts = opts || {};
   return new Promise((resolve) => {
     const backdrop = document.createElement("div");
-    backdrop.className = "modal-backdrop modal-prompt" + (opts.preview ? " modal-large" : "");
+    backdrop.className = "modal-backdrop modal-prompt";
     const okLabel = opts.okLabel || "OK";
     const cancelLabel = opts.cancelLabel || "Cancel";
     backdrop.innerHTML =
@@ -138,7 +133,6 @@ function promptModal(opts) {
         : '<input type="text" class="modal-input"' +
           ' placeholder="' + escapeAttr(opts.placeholder || "") + '"' +
           ' value="' + escapeAttr(opts.defaultValue || "") + '">') +
-      (typeof opts.preview === "function" ? '<p class="modal-preview" aria-live="polite"></p>' : "") +
       '</div>' +
       '<footer class="modal-footer">' +
       '<button class="modal-cancel">' + escapeHtml(cancelLabel) + '</button>' +
@@ -159,25 +153,15 @@ function promptModal(opts) {
       releaseFocus();
       resolve(value);
     }
-    // opts.required (lane HV): OK waits for some text. opts.preview (lane
-    // E1): OK waits for what the preview says is something to make.
-    const previewEl = backdrop.querySelector(".modal-preview");
-    let previewOk = true;
-    const blank = () => (!!opts.required && !String(input.value).trim()) || (!!previewEl && !previewOk);
+    // opts.required (lane HV): OK waits for some text.
+    const blank = () => !!opts.required && !String(input.value).trim();
     const syncOk = () => { okBtn.disabled = blank(); };
-    const syncPreview = () => {
-      const p = opts.preview(String(input.value)) || {};
-      previewOk = !!p.ok;
-      if (previewEl.textContent !== String(p.text || "")) previewEl.textContent = String(p.text || "");
-      syncOk();
-    };
-    if (previewEl) { input.addEventListener("input", syncPreview); syncPreview(); }
     if (opts.required) { input.addEventListener("input", syncOk); syncOk(); }
     okBtn.addEventListener("click", () => { if (!blank()) done(input.value); });
     cancelBtn.addEventListener("click", () => done(null));
     closeBtn.addEventListener("click", () => done(null));
     backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop && !previewEl) done(null);
+      if (e.target === backdrop) done(null);
     });
     backdrop.querySelectorAll(".modal-pick-go").forEach((b) => {
       b.addEventListener("click", () => {

@@ -925,9 +925,13 @@ two viewer-written keys, both optional, in any state:
 - **`only_when`**: the step happens only under this condition. On the map
   the flow into the step carries the condition, and a flow around it, named
   "otherwise", goes from the step before it to the step after it (the start
-  or the end at either end of the transaction). The condition holds for the
+  or the end at either end of the transaction). Steps one after the other
+  under one condition are one side of one decision (contract C31): the flow
+  around goes past all of them. The condition holds for the
   step's map node in every transaction where it appears.
-- **`links`**: `[{ "to": <step_id> | "end", "when": <string> }]`. After the
+- **`links`**: `[{ "to": <step_id> | "end", "when": <string>, "always"?: true }]`.
+  With `always` (contract C31; `when` is then "") the process always goes
+  there after the step, in place of the next step. Otherwise, after the
   step, when `when` holds, the process goes to that step (an earlier one is
   a loop back, a later one a skip ahead) or ends. On the step map a link to
   the end from a step no transaction ended at gets an end event of its own,
