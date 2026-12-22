@@ -2,7 +2,7 @@
  * Viewer renderer -- the thin wiring entry.
  *
  * After the Phase 3 decomposition (ADR-0003) this file only wires the
- * feature modules together: the Overview / Timeline / Process level
+ * feature modules together: the Timeline / Process / Document level
  * switcher, the state-change bus subscriptions, global keyboard
  * shortcuts, the Recent menu, the export buttons, and boot. Every
  * surface lives in its own module, reached through the require() block
@@ -30,7 +30,8 @@ const StepSeen = require("./views/step-seen.js");
 const Video = require("./views/flow-view-video.js");
 const Screens = require("./views/flow-view-screenshots.js");
 const { stretchKey } = require("./views/flow-view.js");
-const { renderOverviewLevel, mapLockHtml } = require("./views/overview-view.js");
+const { renderOverviewLevel } = require("./views/document-view.js");
+const { mapLockHtml } = require("./checklist.js");
 const RunsModel = require("./runs-model.js");
 const RefmapUI = require("./refmap-ui.js");
 const SPM = require("./sub-process-maps.js");
@@ -82,7 +83,7 @@ initSession({
 
 initRecent({ onOpenSession: (folder) => loadSessionIntoView(folder) });
 
-/* ============ Session view-mode switcher (Overview / Timeline / Process) =====
+/* ============ Session view-mode switcher (Timeline / Process / Document) =====
    The view-mode bar at the top of the loaded session swaps between
    the top-level layouts, among them:
      #session-layout-flow    - video + timeline + annotations
@@ -94,7 +95,7 @@ initRecent({ onOpenSession: (folder) => loadSessionIntoView(folder) });
 /* Show a level AND mark its view-mode button active, so the level bar always
    names what is on screen. Code that switches level on the analyst's behalf
    uses this, never applyLevel alone (item 7: the PDD export used to leave
-   the Overview button lit while another level showed). */
+   the Document button lit while another level showed). */
 function selectLevel(name) {
   $$(".view-mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.level === name));
   applyLevel(name);
@@ -108,12 +109,12 @@ $$(".view-mode-btn").forEach((btn) => {
    no-op zoom accessors. MODE_VIEWPORT pairs them so snapshot/apply is one
    code path instead of copy-pasted `if (mode === ...)` arms. */
 const MODE_VIEWPORT = {
-  // Lab-phase §A5: the Overview has no timeline / zoom of its own; the
+  // Lab-phase §A5: the Document page has no timeline / zoom of its own; the
   // no-op zoom accessors let it ride the viewport-transfer path harmlessly
   // (same shape as analysis/map — an absent entry would silently SKIP the
   // render on switch, the v0.18.0 "Map opens but is empty" failure mode).
   overview: {
-    scrollSel: "#session-layout-overview",
+    scrollSel: "#doc-scroll",
     getZoom: () => 1, setZoom: () => {},
     render: renderOverviewLevel,
   },
@@ -202,7 +203,7 @@ State.subscribe("markers",  renderSessionPills);
 // 2.0.3, D4: every project applies its marker changes itself; a change
 // releases a hold a cancelled or failed run left.
 State.subscribe("markers",  () => scheduleAutoApply({ changed: true }));
-// The Overview renders the Checklist, the project line (its warnings read
+// The Document page renders the page, the checklist, the project line (its warnings read
 // analysis.json) and the document, so it follows markers, analysis and
 // steps.
 State.subscribe("markers",  renderOverviewLevel);
@@ -253,6 +254,8 @@ function applyLevel(name) {
   // the window elsewhere.
   const sessionView = document.getElementById("view-session");
   if (sessionView) sessionView.classList.toggle("on-timeline", name === "flow");
+  // The Document page's three columns scroll on their own the same way.
+  if (sessionView) sessionView.classList.toggle("on-document", name === "overview");
   placeToast();
   // P2.10: the Raw events drawer (the machine layer) shows on Flow only;
   // lane FX3: only when the project has events.
@@ -516,7 +519,7 @@ async function writeDocuments(target, { pddOut, techOut, handoff, label, pddAtta
     }
   }
   // The run wrote analysis.json too, with the rows the PDD prints in
-  // sections 5 and 6: the Overview shows those (one source, lane CC).
+  // sections 5 and 6: the Document page shows those (one source, lane CC).
   _rereadAnalysis(target);
   return { ok: true, techWritten };
 }
@@ -549,7 +552,7 @@ HandoffUI.initHandoffUI({ writeDocuments: (target, o) => writeDocuments(target, 
   writeMaps: (target, dir, names) => writeHandoffMaps(target, dir, names) });
 
 /* Read the project's analysis.json again into the project on screen (the
-   PDD's run rewrote it) and redraw what shows it: the Overview's project
+   PDD's run rewrote it) and redraw what shows it: the Document page's project
    line reads its checks. */
 function _rereadAnalysis(target) {
   const now = State.getSession();
@@ -749,7 +752,7 @@ async function writeHandoffMaps(target, dir, names) {
   return out;
 }
 
-/* PDD export (the Export menu, and the Overview's last act). Its maps are
+/* PDD export (the Export menu, and the checklist's last act). Its maps are
    drawn off screen (exportArtifact), so the analyst stays on the level they
    are on. */
 if ($("#btn-session-pdd")) {
@@ -1054,10 +1057,10 @@ SaveState.mount(document.getElementById("save-state"), { subscribe: Ipc.onProjec
 
 /* ============ Lane W0: the next act, Undo and Redo ============== */
 
-/* The top bar's next act of the Checklist and its Undo and Redo
-   (top-bar-acts.js decides what shows; overview-view.js nextActText names
-   the act from the Checklist's own stages). They follow:
-     - the topics the Checklist follows (steps, markers, analysis) and the
+/* The top bar's next act and its Undo and Redo
+   (top-bar-acts.js decides what shows; checklist.js nextActText names
+   the act from the checklist's own stages). They follow:
+     - the topics the checklist follows (steps, markers, analysis) and the
        timeline's;
      - every change of the undo and redo stacks (state.js's topic "undo"),
        a project opened or closed ("session") and a level shown ("level");
@@ -1069,7 +1072,8 @@ SaveState.mount(document.getElementById("save-state"), { subscribe: Ipc.onProjec
    One sync per tick, whatever asked for it. */
 (function wireTopBarActs() {
   const TopBarActs = require("./top-bar-acts.js");
-  const Overview = require("./views/overview-view.js");
+  const Checklist = require("./checklist.js");
+  const DocumentView = require("./views/document-view.js");
   const nextBtn = document.getElementById("btn-next-act");
   const undoBtn = document.getElementById("btn-undo");
   const redoBtn = document.getElementById("btn-redo");
@@ -1081,10 +1085,12 @@ SaveState.mount(document.getElementById("save-state"), { subscribe: Ipc.onProjec
   };
   function sync() {
     const sess = State.getSession();
-    let nextText = null, checklist = false;
-    if (sess && !RO.isReadOnly(sess) && !sess.annotationsError && Overview.hasAnalysisBlocks(sess.analysis)) {
+    let nextText = null, nextWhat = "", checklist = false;
+    if (sess && !RO.isReadOnly(sess) && !sess.annotationsError && Checklist.hasAnalysisBlocks(sess.analysis)) {
       checklist = true;
-      try { nextText = Overview.nextActText(Overview.pathState(sess)); }
+      try { const state = Checklist.pathState(sess);
+        nextText = Checklist.nextActText(state);
+        nextWhat = TopBarActs.nextWhat(Checklist.nextAct(state)); }
       catch (e) { console.error("[top bar] the next act could not be named:", e); nextText = null; }
     }
     const v = TopBarActs.topBarActs({
@@ -1106,7 +1112,7 @@ SaveState.mount(document.getElementById("save-state"), { subscribe: Ipc.onProjec
     if (nextBtn.style.maxWidth !== max) nextBtn.style.maxWidth = max;
     // An ellipsis drops whole letters, so an overflow of one pixel is a cut.
     const cut = shown && nextBtn.scrollWidth > nextBtn.clientWidth;
-    const title = TopBarActs.nextTitle(v.next.text, cut);
+    const title = TopBarActs.nextTitle(nextWhat, v.next.text, cut);
     if (nextBtn.title !== title) nextBtn.title = title;
   }
   /* The width the bar leaves the next act: its inner width less every other
@@ -1135,13 +1141,8 @@ SaveState.mount(document.getElementById("save-state"), { subscribe: Ipc.onProjec
     queueMicrotask(() => { queued = false; sync(); });
   }
 
-  nextBtn.addEventListener("click", () => {
-    const overview = document.querySelector('.view-mode-btn[data-level="overview"]');
-    if (overview) overview.click();
-    // The Overview draws the Checklist as it opens; the focus goes to its one
-    // button, the act this one named.
-    if (!Overview.focusNextAct()) requestAnimationFrame(() => Overview.focusNextAct());
-  });
+  // The act itself, from wherever the analyst is (document-view.js goNext).
+  nextBtn.addEventListener("click", () => DocumentView.goNext());
   // Exactly what Ctrl+Z and Ctrl+Y call; nothing while there is nothing to do.
   undoBtn.addEventListener("click", () => {
     if (undoBtn.getAttribute("aria-disabled") === "true") return;
@@ -1179,8 +1180,8 @@ Ipc.onOpenInitialSession((folder) => {
 
 /* ============ Attach video ====================================== */
 
-/* The Timeline's no-video band carries Attach video... (the Overview's
-   recording line carries the same act, wired there). Both run the
+/* The Timeline's no-video band carries Attach video... (the Document's
+   project card carries the same act, wired there). Both run the
    click-to-sync flow: choose the file, then click a moment in the video and
    the same moment on the timeline (flow-view-video.attachVideo). */
 if ($("#btn-link-recording")) {

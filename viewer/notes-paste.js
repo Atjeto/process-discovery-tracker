@@ -15,7 +15,7 @@
  *    "10:30", is not that colon), its description the text after it; a line
  *    whose name would be empty is a step named by the whole line;
  *  - a line that starts with a document field's name and a colon goes to
- *    that field (the labels of overview-view.js DOC_FIELDS, case blind, and
+ *    that field (the labels of checklist.js DOC_FIELDS, case blind, and
  *    a few short forms: "Volume:", "Rules:");
  *  - a line indented deeper than the step or field line above it joins that
  *    one's text on a new line (details under a step);

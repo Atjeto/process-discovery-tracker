@@ -62,7 +62,7 @@ function stepTimePlaceable(step) {
 
 /* The one words for a project's implicit run (lane FX2, validation pass 3,
    F9): a project without start markers is one transaction, said the same
-   way on the Checklist, the project line and the Timeline (and, by the
+   way in the Document's contents and card and on the Timeline (and, by the
    pipeline, in the PDD). */
 const IMPLICIT_TRANSACTION = "One transaction (not marked)";
 

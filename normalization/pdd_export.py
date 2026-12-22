@@ -134,6 +134,7 @@ except ImportError:
 from _dt import parse_ts_or_none as _parse_ts
 from handoff_versions import HISTORY_HEADER, history_rows, version_line
 from library import PROJECT_FILE as LIBRARY_FILE, load_library
+from pdd_page import MapPicture, Page
 from session_io import has_recording, session_source
 from step_context import (StepContext, clock, has_video, place_starts, process_order,
                           recording_role, step_exceptions, step_information, step_not_needed, step_start,
@@ -232,6 +233,32 @@ def write_pdd(
         s.map_file = bool(map_file)
     doc = Document()
     s.portrait = _page_of(doc.sections[0])
+    _write_document(doc, s, process_map_image, tobe_map_image)
+    doc.save(str(out_path))
+
+
+def page_blocks(session_folder: Path, *, annotations: dict, stats: dict, manifest: dict,
+                events: list[dict] | None = None, as_is: bool = False,
+                to_be: bool = False, handoff: int | None = None) -> list[dict]:
+    """The document as the viewer's Document page shows it (contract C30): the
+    blocks of pdd_page.Page, written by the section writers below, so the page
+    and the Word file say the same. A map is named, not drawn (the viewer
+    draws it): the one from the steps where a step is in a transaction, or
+    with `as_is` the edited As-Is copy the PDD prints; `to_be` says a To-Be map
+    is chosen. `handoff` is the version of a hand-off opened to read; without
+    it the document is the working copy. A gap is the place to write in."""
+    s = _Session(session_folder, annotations, stats, manifest, events)
+    s.handoff = handoff
+    which = "as_is" if as_is else "steps"
+    s.map_images = {tuple(lv.path): MapPicture(which, lv.path) for lv in s.levels
+                    if lv.steps and (lv.path or s.pattern_index is not None)}
+    page = Page()
+    _write_document(page, s, None, MapPicture("to_be") if to_be else None)
+    return page.blocks()
+
+
+def _write_document(doc, s, process_map_image, tobe_map_image):
+    """The sections, in order, into a Word document or a Page."""
     notes = bool(s.field("notes"))
     _write_title(doc, s)
     _write_document_control(doc, s)                     # 1
@@ -244,7 +271,6 @@ def write_pdd(
                        notes or bool(s.attachments))
     _write_notes(doc, s)                                # 8, only when written
     _write_attachments(doc, s, 9 if notes else 8)       # 8 or 9, only when any
-    doc.save(str(out_path))
 
 
 # ---- the session as the document sees it -----------------------------------
@@ -1050,6 +1076,9 @@ def _placeholder(doc, text):
 
 def _small(doc, text, italic=False):
     """A small line: the step context under a step heading, a caption."""
+    if isinstance(doc, Page):
+        doc.small(text, italic)
+        return None
     p = doc.add_paragraph()
     run = p.add_run(text)
     run.italic = italic
@@ -1066,9 +1095,13 @@ def _text(doc, text):
             doc.add_paragraph(line.rstrip())
 
 
-def _field_or_placeholder(doc, text, placeholder):
-    """C6: the analyst's field in place of the placeholder when it is set."""
-    if text:
+def _field_or_placeholder(doc, s, key, placeholder):
+    """C6: the analyst's field `key` in place of the placeholder when it is
+    set; on the page, the place it is written in."""
+    text = s.field(key)
+    if isinstance(doc, Page):
+        doc.field(key, text, placeholder)
+    elif text:
         _text(doc, text)
     else:
         _placeholder(doc, placeholder)
@@ -1102,6 +1135,9 @@ def _widths(table, inches):
 
 def _table(doc, header, rows, widths=None):
     """A grid table with a shaded, bold header row that repeats on every page."""
+    if isinstance(doc, Page):
+        doc.table(header, rows)
+        return None
     t = doc.add_table(rows=1, cols=len(header))
     t.style = "Table Grid"
     for cell, text in zip(t.rows[0].cells, header):
@@ -1119,8 +1155,12 @@ def _table(doc, header, rows, widths=None):
     return t
 
 
-def _kv_table(doc, rows):
-    """A two-column grid table, the labels bold and shaded."""
+def _kv_table(doc, rows, places=None):
+    """A two-column grid table, the labels bold and shaded. `places` (the
+    page only): {label: document field} of the rows written in place."""
+    if isinstance(doc, Page):
+        doc.kv(rows, places or {})
+        return None
     t = doc.add_table(rows=0, cols=2)
     t.style = "Table Grid"
     for k, v in rows:
@@ -1162,6 +1202,16 @@ def _map_page(doc, s, image, heading, alt, caption, then_portrait,
     legibly), with `alt` as the picture's alternative text. The page opens
     with `section_heading` (a level 1 heading) when given. Returns False
     (nothing written) when the image is missing or unreadable."""
+    if isinstance(doc, Page):
+        if image is None:
+            return False
+        if section_heading:
+            doc.add_heading(section_heading, level=1)
+        doc.add_heading(heading, level=2)
+        doc.map(image, alt)
+        if caption:
+            _small(doc, caption, italic=True)
+        return True
     if not image or not Path(image).exists() or Inches is None:
         return False
     px = _image_px(image)
@@ -1195,7 +1245,10 @@ def _map_page(doc, s, image, heading, alt, caption, then_portrait,
 
 def _write_title(doc, s):
     title = s.field("title")
-    if title:
+    if isinstance(doc, Page):
+        doc.title(title)
+        doc.add_paragraph("Process Definition Document", style="Subtitle")
+    elif title:
         doc.add_heading(title, level=0)
         doc.add_paragraph("Process Definition Document", style="Subtitle")
     else:
@@ -1225,18 +1278,18 @@ def _write_document_control(doc, s):
     # AD-30: the capture's engagement is the Request; "project" is only
     # what the analyst opens (the Project folder row above).
     request = s.request()
-    if request:
+    if request or isinstance(doc, Page):
         rows.append(("Request", request))
     # C20: every PDD says which version it is: the hand-off it is made for,
     # else a working copy (after the latest hand-off, or before the first).
     rows += [("Document generated", datetime.now(timezone.utc).strftime("%Y-%m-%d")),
              ("Version", version_line(s.annotations, s.handoff))]
-    _kv_table(doc, rows)
+    _kv_table(doc, rows, {"Request": "request"})
     history = history_rows(s.annotations)
     if history:
         label = doc.add_paragraph()
         label.add_run("Version history").bold = True
-        if Pt is not None:
+        if Pt is not None and not isinstance(doc, Page):
             # Clear of the table above, close to its own.
             label.paragraph_format.space_before = Pt(12)
             label.paragraph_format.space_after = Pt(4)
@@ -1259,7 +1312,7 @@ def _write_purpose_and_scope(doc, s):
     doc.add_heading("2. Purpose and scope", level=1)
     for number, title, key, gap in _INTRO_FIELDS:
         doc.add_heading(f"{number} {title}", level=2)
-        _field_or_placeholder(doc, s.field(key), gap)
+        _field_or_placeholder(doc, s, key, gap)
 
 
 # ---- 3. As-Is process -----------------------------------------------------------
@@ -1582,6 +1635,8 @@ def _write_step(doc, s, step, number, steps, level=None):
     typed on the group itself) and no screenshot: its
     chapter prints its steps with theirs. A step whose map node has a
     chapter ends with the line that points at its section."""
+    if isinstance(doc, Page):
+        doc.step = step.get("step_id")
     doc.add_heading(f"Step {_step_number(number, level)}: {_step_name(step)}", level=3)
     context = s.context_line(step, level)
     if context:
@@ -1591,7 +1646,9 @@ def _write_step(doc, s, step, number, steps, level=None):
         # C17: the step happens only under this condition.
         doc.add_paragraph(f"Only when {_sentence(condition)}")
     desc = s.description(step)
-    if desc:
+    if isinstance(doc, Page):
+        doc.description(desc, bool(s.analyst_description(step)))
+    elif desc:
         _text(doc, desc)
     group = step.get("group") is True
     # C26: the information the step uses or enters, the recorded fields and
@@ -1626,6 +1683,8 @@ def _write_step(doc, s, step, number, steps, level=None):
     chapter = s.chapters.get(tuple((level.path if level is not None else []) + [node_of(step)]))
     if chapter is not None:
         doc.add_paragraph(f"Sub-process: see section 3.{chapter}.")
+    if isinstance(doc, Page):
+        doc.step = None
 
 
 def _safe_path(folder, ref):
@@ -1650,6 +1709,9 @@ def _embed_screenshot(doc, folder, ref, step, alt=""):
     if full is None:
         logger.warning("pdd_export: skipping out-of-folder screenshot ref %r for step %s",
                        ref, step.get("step_id", "?"))
+        return
+    if isinstance(doc, Page):
+        doc.image(ref, alt, _image_px(full))
         return
     if full.exists() and Inches is not None:
         try:
@@ -1849,7 +1911,7 @@ def _inside_stretches(units, ref_index, ref_length, stretches, starts=None) -> s
 
 
 # The kinds of difference lines that are differences: the Steps level counts
-# them in a transaction's head, and the Checklist names a transaction that
+# them in a transaction's head, and the checklist names a transaction that
 # has one. A stretch left out ("left_out") and a conditional step not done
 # ("not_done") are said, and are no difference.
 COUNTED_KINDS = ("extra", "order", "skipped", "repeated")
@@ -2019,14 +2081,14 @@ def _write_variations(doc, s):
         _write_differences(doc, s)
     first = 2 if compare else 1
     doc.add_heading(f"4.{first} Business rules", level=2)
-    _field_or_placeholder(doc, s.field("business_rules"),
+    _field_or_placeholder(doc, s, "business_rules",
                           "the business rules the process follows")
     doc.add_heading(f"4.{first + 1} Exceptions", level=2)
     # C27: the document's field, then the exceptions written on the printed
     # steps; the placeholder only when there is neither.
     on_steps = exception_paragraphs(s)
-    if s.field("exceptions") or not on_steps:
-        _field_or_placeholder(doc, s.field("exceptions"),
+    if s.field("exceptions") or not on_steps or isinstance(doc, Page):
+        _field_or_placeholder(doc, s, "exceptions",
                               "the business exceptions and the application errors "
                               "that can interrupt the process, and how each one is handled")
     for line in on_steps:
@@ -2320,7 +2382,7 @@ def _write_effort(doc, s):
     the usual handling time, so the document never prints them; the viewer
     shows them to the analyst."""
     doc.add_heading("6. Volume and effort", level=1)
-    _field_or_placeholder(doc, s.field("effort"),
+    _field_or_placeholder(doc, s, "effort",
                           "how often the process is done, and how long one takes")
 
 
@@ -2372,7 +2434,7 @@ def printed_roots(s) -> list[tuple[str, dict]]:
 
 def _write_improvement(doc, s, tobe_map_image, notes_follow):
     doc.add_heading("7. Improvement and automation scope", level=1)
-    _field_or_placeholder(doc, s.field("improvement"),
+    _field_or_placeholder(doc, s, "improvement",
                           "what to improve or automate, what stays manual, and why")
     # A value typed again in another system in the same transaction: a
     # finding for the improvement scope, stated once per pair of fields.
@@ -2395,6 +2457,9 @@ def _write_notes(doc, s):
     if not notes:
         return
     doc.add_heading("8. Notes", level=1)
+    if isinstance(doc, Page):
+        doc.field("notes", notes, "")
+        return
     _text(doc, notes)
 
 
@@ -2413,9 +2478,11 @@ def _write_attachments(doc, s, number):
         f"The files are in the {s.attachments_dir} folder beside this document: "
         "click a name to open its file." if s.attachments_dir
         else "The files are in the project folder's attachments folder.")
-    t = _table(doc, ("Attachment", "File"),
-               [(_attachment_label(a), _file_name(a.get("file"))) for a in s.attachments],
-               widths=(3.0, 3.0))
+    files = [(_attachment_label(a), _file_name(a.get("file"))) for a in s.attachments]
+    if isinstance(doc, Page):
+        doc.attachments(files)
+        return
+    t = _table(doc, ("Attachment", "File"), files, widths=(3.0, 3.0))
     if s.attachments_dir:
         for row, entry in zip(t.rows[1:], s.attachments):
             p = row.cells[0].paragraphs[0]

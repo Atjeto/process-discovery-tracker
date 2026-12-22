@@ -233,9 +233,23 @@ function runTranscriptImport(opts) {
    JSON text it reads on standard input ({ annotations, case_stats, app_names,
    manifest }); it writes nothing in the folder. Resolves { ok: true, xml }
    (xml "" when no step is in a transaction) or { ok: false, error }. */
-function runDrawMap({ sessionFolder, project }) {
+async function runDrawMap(o) {
+  const r = await _runDraw("draw_map.py", o);
+  return r.ok ? { ok: true, xml: r.text } : r;
+}
+
+/* The Document page (contract C30): draw_page.py, given and read the same
+   way; its output is { blocks, map }. */
+async function runDrawPage(o) {
+  const r = await _runDraw("draw_page.py", o);
+  if (!r.ok) return r;
+  try { return { ok: true, page: JSON.parse(r.text) }; }
+  catch (e) { return { ok: false, error: "the page could not be read: " + e.message }; }
+}
+
+function _runDraw(name, { sessionFolder, project }) {
   return new Promise((resolve) => {
-    const script = path.join(path.dirname(resolveNormalizeScript()), "draw_map.py");
+    const script = path.join(path.dirname(resolveNormalizeScript()), name);
     const proc = spawn(resolvePython(), [script, sessionFolder], {
       cwd: path.dirname(script), env: pythonEnv(), windowsHide: true,
     });
@@ -244,7 +258,7 @@ function runDrawMap({ sessionFolder, project }) {
     proc.stderr.on("data", (b) => err.push(b));
     proc.on("error", (e) => resolve({ ok: false, error: "Python could not be started: " + e.message }));
     proc.on("close", (code) => {
-      if (code === 0) { resolve({ ok: true, xml: Buffer.concat(out).toString("utf8") }); return; }
+      if (code === 0) { resolve({ ok: true, text: Buffer.concat(out).toString("utf8") }); return; }
       const lines = Buffer.concat(err).toString("utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       resolve({ ok: false, error: lines.pop() || "the drawing stopped (exit " + code + ")" });
     });
@@ -278,5 +292,5 @@ function transcriptImportResult(run) {
 
 module.exports = {
   runNormalize, buildNormalizeArgs, scriptTakesFlag, resolvePython, resolveNormalizeScript, resolveDefaultTaxonomy,
-  resolveTranscriptScript, runTranscriptImport, transcriptImportResult, pythonEnv, runDrawMap,
+  resolveTranscriptScript, runTranscriptImport, transcriptImportResult, pythonEnv, runDrawMap, runDrawPage,
 };

@@ -22,7 +22,7 @@
 /**
  * Renderable concerns a view can subscribe to. An edit emits the
  * topics it touched; every function subscribed to that topic re-runs.
- * "analysis": the project's analysis.json was read again (the Overview
+ * "analysis": the project's analysis.json was read again (the Document page
  * shows its rows). "mapPath": the level Process shows changed (contract
  * C19). Lane W0: "undo": the undo or the redo stack changed (every push,
  * pop, trim or reset); "session": a project was opened or closed
@@ -57,7 +57,7 @@
 /** @type {ViewerState} */
 const _s = {
   currentSession: null,
-  // The Overview (the Checklist, the project line, the document) is the
+  // The Document (key "overview": the next act, the contents, the page) is the
   // level a loaded project opens on.
   currentLevel: "overview",
   selectedStepId: null,
@@ -80,7 +80,7 @@ const _s = {
   // The analysis of the recording on screen: { folder, status } while it runs
   // ("running") or after it did not finish ("failed", "cancelled"); null when
   // none ran or the last one succeeded. The pages that wait for an analysis
-  // (the Overview's note, the Process page's line) say which it is.
+  // (the Document's note, the Process page's line) say which it is.
   analysisRun: null,
 };
 

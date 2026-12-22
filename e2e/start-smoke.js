@@ -431,6 +431,7 @@ function freshRecording(dest) {
     const s3 = disk();
     g.redone = { steps: (s3.steps || []).length, trigger: (s3.document || {}).trigger || "" };
     await level("overview");
+    await page.waitForSelector('#ov-doc[data-state="written"]', { timeout: 60000 });
     g.ovTrigger = await page.evaluate(() => { const el = document.querySelector('[data-doc="trigger"]'); return el ? el.value : null; });
   } catch (err) { g.err = errText(err); }
   record("(g) the empty Process page of a project made from nothing names Add step and Paste notes...",
@@ -448,7 +449,7 @@ function freshRecording(dest) {
       g.selected === g.steps.slice().sort((x, y) => x.order - y.order)[0].step_id && /Ctrl\+Z takes it all back/.test(g.toast),
     JSON.stringify(g.err || { n: g.steps.length, doc: g.doc, toast: g.toast, selected: g.selected,
       steps: g.steps.map((x) => [x.name, x.order, x.time_range, x.description, x.step_id]) }));
-  record("(g) one Ctrl+Z takes every step and every field text back; Ctrl+Y brings them again, and the Overview shows the field",
+  record("(g) one Ctrl+Z takes every step and every field text back; Ctrl+Y brings them again, and the Document shows the field",
     !g.err && g.undone.steps === 0 && g.undone.trigger === "" && g.redone.steps === 20 && g.redone.trigger === "an order mail arrives" &&
       g.ovTrigger === "an order mail arrives", JSON.stringify({ undone: g.undone, redone: g.redone, ov: g.ovTrigger }));
 

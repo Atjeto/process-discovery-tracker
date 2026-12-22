@@ -556,7 +556,7 @@ function _showBlockOf(stepId, toAll) {
   _openGroup(all && (toAll || open === ALL || open === undefined) ? ALL : c.key);
 }
 
-/* Show one transaction (a chip; the Overview's Review): its first step is
+/* Show one transaction (a chip; the checklist's Review): its first step is
    selected when `first` says so. */
 function openTransaction(caseId, first) {
   State.setMapPath([]);
@@ -592,10 +592,10 @@ function _syncViewButton(view) {
 const NO_SUB_STEPS = "This sub-process has no steps yet. Add step adds one here.";
 
 /* What stands in place of the map while there is none to draw, as HTML, or
-   null: no transaction marked, a check that failed (overview-view.js
+   null: no transaction marked, a check that failed (checklist.js
    mapLockHtml), no step yet. */
 function _mapMessage(session, path, containers) {
-  const ov = require("./overview-view.js");
+  const ov = require("../checklist.js");
   const run = State.getAnalysisRun();
   const lock = ov.mapLockHtml(session.analysis, run && run.folder === session.sessionFolder ? run : null);
   if (lock) return lock;
@@ -1256,7 +1256,7 @@ function _initMap() {
   });
   const host = $("#map-message");
   if (host) host.addEventListener("click", (e) => {
-    if (e.target.closest('[data-map-cta="mark-runs"]')) require("./overview-view.js").openMarkersInFlow();
+    if (e.target.closest('[data-map-cta="mark-runs"]')) require("./document-view.js").openMarkersInFlow();
   });
   for (const id of ["#tx-chips", "#process-line"]) if ($(id)) $(id).addEventListener("contextmenu", _probeMenu);
   const view = $("#btn-process-view");
@@ -3190,7 +3190,7 @@ async function pasteNotes() {
   const sess = State.getSession();
   if (!sess || RO.isReadOnly(sess)) return;
   const NotesPaste = require("../notes-paste.js");
-  const { DOC_FIELDS } = require("./overview-view.js");
+  const { DOC_FIELDS } = require("../checklist.js");
   const read = (t) => NotesPaste.parseNotes(t, DOC_FIELDS);
   const text = await promptModal({
     title: "Paste notes",

@@ -1,7 +1,7 @@
 """The apps the recorder saw with less detail (analysis.json `coverage_caveat`).
 
-The one check of the recording the viewer still shows: the Overview's
-project line warns when the recorder could identify less of what was clicked
+The one check of the recording the viewer still shows: the Document's
+project card warns when the recorder could identify less of what was clicked
 or typed in some application (a remote or terminal window, an app that does
 not name its fields, weak field identification), because the steps drafted
 there rest on less detail. It is kept from the analysis layer the light

@@ -68,7 +68,7 @@ counts its ticks from it. The step card, its *Seen in* chips and the PDD's
 pointers ("Transaction 1 at 0:19") use the same clock, and so do the Raw
 events rows below the Timeline (lane FX1). The time of day shows in one
 place only: the resting text of the row's message area, "Recorded <date>
-<time> · <length>" (`#timeline-summary`; the Overview's project line says
+<time> · <length>" (`#timeline-summary`; the Document's project card says
 who recorded it, not when).
 
 ## The first row (lane SCREEN, plan section 11.3)
@@ -432,7 +432,7 @@ few hundred milliseconds. A click on a sentence puts the clock there
 (`seekClock`: a paused video stays paused). After each sentence two text
 buttons (`.trt-acts`): *Add step here* (the clock goes there, then
 `flow-view.js` `addStepAt`, what S does) and *Copy to...*, one menu headed
-*Copy this sentence to* (the Overview's `showDocTargetMenu` with
+*Copy this sentence to* (`document-beside.js` `showDocTargetMenu` with
 `opts.head` and `opts.first`): first *The description of "<step>"* (the
 step editor's handler, `panelFieldCallbacks` `onDescription`; with no step
 selected *The description of a step (select a step first)*, shown,
@@ -487,7 +487,7 @@ not placed on the clock yet (`startVideoSync`, `cancelVideoSync`). The
 video's corner (`#video-overlay`) says "loading…" until the video's length
 is known and nothing after: the video's own time no longer shows there.
 
-- **Attach video**, **Add video** (the band, the Overview's project line, the
+- **Attach video**, **Add video** (the band, the Document's project card, the
   Videos lane's menu, or the empty timeline) chooses one or more files. In a
   project made from videos they go after the last one, back to back, in the
   order chosen. In a recording the first is synced with two clicks: pause the

@@ -3,7 +3,7 @@
  * the owner: "This just adds more context at one place"). In the step card:
  * the System field, the screenshots (Add screenshot from a frame of the
  * video, a pasted image or a file; Use in PDD; Remove), the notes and the
- * attachments. On the Overview: the Attachments list. On the Timeline: a
+ * attachments. On the Document page: the Attachments list. On the Timeline: a
  * note at a moment (views/flow-view-timeline.js draws the Notes lane).
  *
  * Every change is one undoable edit (session.persistAnnotations). The main
@@ -26,7 +26,7 @@ const SPM = require("../sub-process-maps.js");
 const SystemNames = require("../system-names.js");
 const RO = require("../read-only.js");
 const SmeGives = require("../sme-gives.js");
-// Lazy: the Overview's unit tests load this module without a page.
+// Lazy: the Document page's unit tests load this module without a page.
 const Video = () => require("./flow-view-video.js");
 
 function _sess() { return State.getSession(); }
@@ -680,7 +680,7 @@ async function renameAttachment(id, label) {
    not on the undo stack (it is what the recording brought). A project opened
    read only adds nothing and writes nothing. Either way the names of the
    listed files not in the folder are kept on the session
-   (`smeFilesMissing`), which the Overview says. Resolves to the number
+   (`smeFilesMissing`), which the Document page says. Resolves to the number
    added (0 when nothing was, or the save failed: session.js has said why). */
 async function adoptSmeFiles(sess) {
   if (!sess || !sess.sessionFolder) return 0;
@@ -701,9 +701,10 @@ async function adoptSmeFiles(sess) {
   return n;
 }
 
-/* The Overview's Attachments list, under the document fields: every file
-   attached to the session or to a step, its label editable. */
-function overviewAttachmentsHtml(anno) {
+/* The Document page's attachments: every file attached to the project or to a
+   step, its label editable. "" when there is none (the page's foot offers the
+   first). */
+function attachmentsHtml(anno) {
   const a = anno || {};
   const rows = (Array.isArray(a.attachments) ? a.attachments : []).filter((x) => x && x.id).map((x) => {
     const st = x.step_id ? _step(a, x.step_id) : null;
@@ -717,35 +718,28 @@ function overviewAttachmentsHtml(anno) {
       '<button type="button" class="link-btn" data-att-act="open">Open</button>' +
       '<button type="button" class="link-btn" data-att-act="remove">Remove</button></li>';
   }).join("");
-  return '<div class="ov-attach" id="ov-attach">' +
-    '<div class="step-sect-head"><span class="ov-doc-label">Attachments</span>' +
-      '<button type="button" class="link-btn" id="btn-ov-attach" title="Attach a file to this project.">Add file...</button></div>' +
-    (rows ? '<ul class="att-list">' + rows + "</ul>" : '<p class="ov-attach-empty">No files attached.</p>') +
-    "</div>";
+  return '<div class="ov-attach" id="ov-attach"><ul class="att-list">' + rows + "</ul>" +
+    '<button type="button" class="link-btn" id="btn-ov-attach" title="Attach a file to this project; the document lists it.">Attach a file...</button></div>';
 }
 
-function wireOverviewAttachments(host) {
-  const box = host && host.querySelector("#ov-attach");
-  if (!box) return;
-  box.addEventListener("click", (e) => {
-    const t = e.target && e.target.closest ? e.target : null;
-    if (!t) return;
-    if (t.closest("#btn-ov-attach")) { attachFile(null); return; }
-    const act = t.closest("[data-att-act]");
-    if (act) {
-      const id = act.closest("[data-att-id]").dataset.attId;
-      if (act.dataset.attAct === "open") openAttachment(id); else removeAttachment(id);
-    }
+/* Wire them once on `host`, whatever is drawn in it later. */
+function wireAttachments(host) {
+  host.addEventListener("click", (e) => {
+    if (e.target.closest("#btn-ov-attach")) { attachFile(null); return; }
+    const act = e.target.closest("[data-att-act]");
+    if (!act) return;
+    const id = act.closest("[data-att-id]").dataset.attId;
+    if (act.dataset.attAct === "open") openAttachment(id); else removeAttachment(id);
   });
-  box.querySelectorAll(".att-label-input").forEach((inp) => {
-    inp.addEventListener("change", () => renameAttachment(inp.closest("[data-att-id]").dataset.attId, inp.value));
+  host.addEventListener("change", (e) => {
+    if (e.target.matches(".att-label-input")) renameAttachment(e.target.closest("[data-att-id]").dataset.attId, e.target.value);
   });
 }
 
 module.exports = {
   fileUrl, shotsOf, notesOf, systemFieldHtml, stepShotsHtml, stepAttachedHtml, wireStepPane, setSystem,
   addScreenshot, togglePdd, removeShot, addNote, editNote, deleteNote,
-  attachFile, openAttachment, removeAttachment, overviewAttachmentsHtml, wireOverviewAttachments,
+  attachFile, openAttachment, removeAttachment, attachmentsHtml, wireAttachments,
   // C24 (lane C): the SME's example files.
   adoptSmeFiles,
   // A step marked on a video takes its frame (lane E-1).

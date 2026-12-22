@@ -1,20 +1,22 @@
 "use strict";
 /*
- * Contract C12 on the Overview (RP-10): a pipeline stage that failed is named
- * in analysis.json stage_errors and its output key is null. The Overview must
+ * Contract C12 on screen (RP-10): a pipeline stage that failed is named in
+ * analysis.json stage_errors and its output key is null. The project must
  * say the check could not run; it must never render that as a measured
  * negative (a zero, "Nothing stood out").
  *
- * Fixture sessions go through overviewHtml, the same pure builder
- * renderOverviewLevel writes into the page. Each failure fixture has a
+ * Fixture sessions go through the pure builders the
+ * Document page draws with (project-card.js, document-view.js waitingHtml). Each failure fixture has a
  * control that ran and measured the "negative" honestly, so the tests prove
  * the two states render differently (not merely that a string exists).
  */
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { overviewHtml, mapLockHtml, mapEmptyText, waitingSentence, STAGE_NOT_RUN, NO_RUNS_MARKED, NO_STEPS_YET } =
-  require("./views/overview-view.js");
+const { pathState, hasAnalysisBlocks, mapLockHtml, mapEmptyText, waitingSentence, STAGE_NOT_RUN, NO_RUNS_MARKED, NO_STEPS_YET } =
+  require("./checklist.js");
+const { waitingHtml } = require("./views/document-view.js");
+const { summaryHtml } = require("./views/project-card.js");
 
 const CQ = { mode: "markers", case_count: 4, coverage: 0.9, tier2_unlocked: true };
 const FACTS = {
@@ -33,9 +35,13 @@ const STATS = {
   case_stats: [{ case_id: "c1", start_ts: "2026-05-17T09:00:00Z", end_ts: "2026-05-17T09:05:00Z" }],
 };
 
-const html = (analysis, anno) => overviewHtml({ analysis, annotations: anno || {}, stats: STATS });
+const html = (analysis, anno) => {
+  const sess = { analysis, annotations: anno || {}, stats: STATS };
+  assert.equal(hasAnalysisBlocks(analysis), true, "a failed check is an analysis that ran");
+  return summaryHtml(sess, pathState(sess));
+};
 
-test("the facts are no longer shown on the Overview, so a failed facts stage claims nothing there", () => {
+test("the facts are not shown with the project, so a failed facts stage claims nothing there", () => {
   const out = html({ case_quality: CQ, facts: null, findings: [FINDING],
     stage_errors: [{ stage: "facts", error: "KeyError: 'duration_ms'" }] });
   assert.ok(!out.includes("the measured facts") && !out.includes("No idle time was measured"));
@@ -44,7 +50,7 @@ test("the facts are no longer shown on the Overview, so a failed facts stage cla
   assert.ok(!control.includes("To say more"));
 });
 
-test("a failed run check is said on the Overview, not read as 'not analyzed'", () => {
+test("a failed run check is said on the project's card, not read as 'not analyzed'", () => {
   const out = html({ case_quality: null, facts: FACTS, findings: [FINDING],
     stage_errors: [{ stage: "case_quality", error: "TypeError: bad marker" }] });
   assert.ok(out.includes("The transaction check could not run on this recording, so the transactions are not compared"));
@@ -52,22 +58,22 @@ test("a failed run check is said on the Overview, not read as 'not analyzed'", (
   assert.ok(!out.includes("not analyzed yet"));
   assert.ok(!out.includes("Help, Troubleshooting"), "no screen line points at Help");
   assert.ok(!out.includes("Analyze session"), "no global Analyze button to point at");
-  const never = overviewHtml({ analysis: { meta: {} }, annotations: {} });
+  const never = waitingHtml({ analysis: { meta: {} }, annotations: {} }, null);
   assert.ok(never.includes("This project is not analyzed yet."), "control: an analysis without the blocks is 'not analyzed yet'");
 });
 
-test("before an analysis the Overview says where it is: running, failed, cancelled or not run; and keeps the project line", () => {
+test("before an analysis the page says where it is: running, failed, cancelled or not run; and keeps the project line", () => {
   const sess = { analysis: null, annotations: {}, manifest: { engagement_id: "eng-1",
     config: { worker: { id: "w1" } } }, sessionFolder: "S" };
-  const running = overviewHtml(sess, { folder: "S", status: "running" });
+  const running = waitingHtml(sess, { folder: "S", status: "running" });
   assert.ok(running.includes("The steps and the map are being drafted from the recording."));
   assert.ok(running.includes('id="ov-summary"') && running.includes('id="btn-attach-video"') &&
     running.includes('id="btn-attach-transcript"'), "the project line and its acts are there before the analysis");
   assert.ok(!running.includes('id="ov-next"'), "no path before the runs are known");
-  assert.ok(overviewHtml(sess, { folder: "S", status: "failed" }).includes("The analysis failed, so the steps and the map are not drafted. The log at the top says why"));
-  assert.ok(overviewHtml(sess, { folder: "S", status: "cancelled" }).includes("The analysis was cancelled"));
-  assert.ok(overviewHtml(sess, null).includes("This project is not analyzed yet."));
-  assert.ok(!overviewHtml(sess, null).includes("Help, Troubleshooting"), "no screen line points at Help");
+  assert.ok(waitingHtml(sess, { folder: "S", status: "failed" }).includes("The analysis failed, so the steps and the map are not drafted. The log at the top says why"));
+  assert.ok(waitingHtml(sess, { folder: "S", status: "cancelled" }).includes("The analysis was cancelled"));
+  assert.ok(waitingHtml(sess, null).includes("This project is not analyzed yet."));
+  assert.ok(!waitingHtml(sess, null).includes("Help, Troubleshooting"), "no screen line points at Help");
   assert.ok(waitingSentence(null, true).startsWith("This project was analyzed by an older version"));
 });
 

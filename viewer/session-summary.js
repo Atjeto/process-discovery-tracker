@@ -1,8 +1,8 @@
 "use strict";
 
 /*
- * session-summary.js: pure derivations for the Overview's one-line
- * session summary (overview-view.js).
+ * session-summary.js: pure derivations for the project's one-line
+ * session summary (views/project-card.js).
  *
  * No DOM, no requires: every function takes plain data and returns plain
  * data, so the rendering code and the node:test suite share the same logic.
@@ -23,7 +23,7 @@ function eventSpanMs(events) {
 
 /* The facts behind the summary line: which recording this is, who recorded
    it, how long it is, and when it was analyzed. Returns null when the session
-   has not been analyzed yet (no stats.json); the Overview then shows its
+   has not been analyzed yet (no stats.json); the Document page then shows its
    "No analysis yet" note instead. */
 function computeSummary(session) {
   if (!session || !session.stats || !session.stats.meta) return null;
@@ -106,7 +106,7 @@ function projectName(manifest, folderName) {
   return requestName(manifest) || requestCode(manifest) || _text(folderName) || "This project";
 }
 
-/* The name the app shows for a project (the Overview's project line, the
+/* The name the app shows for a project (the Document page's project line, the
    names of a hand-off's files, handoff.js): the document title once it is
    written, else the name given to the recording or to a project made in the
    viewer (manifest.label), else projectName (the request, else the folder's

@@ -6,7 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const NP = require("./notes-paste.js");
-const { DOC_FIELDS } = require("./views/overview-view.js");
+const { DOC_FIELDS } = require("./checklist.js");
 
 const parse = (text) => NP.parseNotes(text, DOC_FIELDS);
 const names = (text) => parse(text).steps.map((s) => s.name);

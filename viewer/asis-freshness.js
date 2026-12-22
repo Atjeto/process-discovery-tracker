@@ -6,7 +6,7 @@
  * validation pass 2, F1). A copy never follows the steps: it is the
  * analyst's. So the app says when the steps changed after it was made: on
  * the Process page's line, under its row in the edited maps and on the
- * Overview's Checklist, and the PDD never prints an As-Is map older than its
+ * Document page's checklist, and the PDD never prints an As-Is map older than its
  * own step list without the analyst being told.
  *
  * A copy made from now on keeps the signature of the maps its steps drew

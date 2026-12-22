@@ -129,7 +129,7 @@ function _writeMap(folder, write) {
 }
 
 /* The copy chosen as the PDD's As-Is map, when its file is on disk (the
-   Overview's As-Is stage asks the same, overview-view.pathState). */
+   checklist's As-Is stage asks the same, checklist.js pathState). */
 function _asIsMap(s) {
   const e = s ? RefStore.pddPick(s.annotations, "as_is") : null;
   return e && RefStore.fileExists(s.sessionFolder, e) ? e : null;
@@ -149,7 +149,7 @@ function driftFor(map) {
 
 /* ---- Draw the To-Be map ---------------------------------------------------- */
 /* One button: it draws the To-Be map while the PDD has none, and opens the one
-   it has. While there is no process map to copy (overview-view.mapLockHtml: no
+   it has. While there is no process map to copy (checklist.js mapLockHtml: no
    transaction marked, a failed check; or no transaction has a step) it is
    disabled with the reason in its title. */
 const DRAW_TOBE = "Draw the To-Be map";
@@ -165,10 +165,10 @@ function _toBeMap(s) {
   return e && RefStore.fileExists(s.sessionFolder, e) ? e : null;
 }
 /* Why the act cannot copy the map now, or "". The lock is required lazily:
-   the Overview requires this module. */
+   the Document requires this module. */
 function _forkBlocker(s) {
   if (!s) return "";
-  if (require("./views/overview-view.js").mapLockHtml(s.analysis)) return WITHHELD_TO_EDIT;
+  if (require("./checklist.js").mapLockHtml(s.analysis)) return WITHHELD_TO_EDIT;
   return _hasSteps() ? "" : NO_STEPS_TO_EDIT;
 }
 function syncForkButton() {
@@ -640,6 +640,11 @@ async function renderPlanesToPng(xml, paths) {
   }
   return out;
 }
+/* The maps at `paths` of one BPMN diagram as SVG, drawn as the PDD's
+   pictures are (null for one it has no plane for): the Document page. */
+async function renderPlanesToSvg(xml, paths) {
+  return (await _drawPlanes(xml, paths, PDD_PICTURE)).maps.map((m) => m.svg);
+}
 /* The map at `path` of one BPMN diagram as SVG (Export, Process map
    (image)): { svg, missing }, missing when the file draws but has no plane
    for that map. */
@@ -726,7 +731,7 @@ module.exports = {
   // the rule for when process_map_step.bpmn is older than the steps. Export,
   // Process map (image) saves the same drawing as SVG. C19: the maps of the
   // sub-processes, one plane each.
-  renderBpmnToPng, renderBpmnToSvg: xmlToSvg, needsAnalyze: _needsAnalyze,
+  renderBpmnToPng, renderPlanesToSvg, renderBpmnToSvg: xmlToSvg, needsAnalyze: _needsAnalyze,
   renderPlanesToPng, renderPlaneToSvg,
   // Lane MV: the PDD's own run keeps the step map current.
   keepingStepMapCurrent,

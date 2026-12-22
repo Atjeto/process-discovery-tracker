@@ -31,7 +31,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Menu, screen } = _underElect
   ? _electron
   : { app: _noopApp, BrowserWindow: { getAllWindows: () => [] }, ipcMain: _noopIpc, dialog: {}, shell: {}, Menu: { setApplicationMenu() {} }, screen: {} };
 const { runNormalize } = _underElectron ? require("./python-runner.js") : { runNormalize: async () => ({}) };
-const { runTranscriptImport, transcriptImportResult, runDrawMap } = require("./python-runner.js");
+const { runTranscriptImport, transcriptImportResult, runDrawMap, runDrawPage } = require("./python-runner.js");
 const AnnoStore = require("./annotations-store.js");
 const TranscriptStore = require("./transcript-store.js");
 const Library = require("./library.js");
@@ -880,6 +880,14 @@ ipcMain.handle("viewer:drawMap", (_e, { sessionFolder, project } = {}) => {
   const root = _sessionRoot(sessionFolder);
   if (!root) return { ok: false, error: "this is not a project folder." };
   return runDrawMap({ sessionFolder: root, project });
+});
+
+/* The PDD of the project on screen, as the Document page shows it
+   (document-draw.js, contract C30): read and written nowhere, like the map. */
+ipcMain.handle("viewer:drawPage", (_e, { sessionFolder, project } = {}) => {
+  const root = _sessionRoot(sessionFolder);
+  if (!root) return { ok: false, error: "this is not a project folder." };
+  return runDrawPage({ sessionFolder: root, project });
 });
 
 /* Attach or replace the transcript: an open dialog, then transcript_import.py

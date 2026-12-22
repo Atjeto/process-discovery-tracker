@@ -34,7 +34,7 @@
  *       editor shows as Recorded rows in (a2)),
  *       "Order entry v1 map.svg", "Order entry v1 map.bpmn" and "Start
  *       here.txt"; the project folder in it without the backups and the
- *       analysis log; the Checklist then ticks Hand off;
+ *       analysis log; the contents then say what a reader will miss;
  *   (b) a second hand-off: the dialog starts empty and OK waits for a note;
  *       "Order entry v2.zip" with two rows in its PDD's table; Ctrl+Z takes
  *       version 2 back (the zip stays), Ctrl+Y brings it again;
@@ -243,7 +243,7 @@ async function shotsBothThemes(page, stem, size) {
 /* The editing controls a hand-off opened read only must not show. */
 const EDITING = [
   "#btn-session-pdd", "#btn-session-tech", "#btn-session-zip", "#btn-session-handoff",
-  "#ov-next", "#btn-ov-next", "#ov-miss", ".ov-miss-go", "#btn-attach-video", "#btn-remove-video", "#btn-attach-transcript", "#btn-remove-transcript",
+  "#ov-next", "#btn-ov-next", "#doc-contents [data-todo]", "#btn-doc-notes", "#btn-attach-video", "#btn-remove-video", "#btn-attach-transcript", "#btn-remove-transcript",
   ".summary-fix", "#btn-ov-attach", "[data-att-act=\"remove\"]", ".tr-add",
   "#btn-add-step", "#btn-sync-video", "#btn-video-remove", "#btn-link-recording", "#btn-tl-attach-video",
   ".tl-tr-sync", ".tl-tr-replace", ".tl-tr-remove", ".marker-actions", "[data-act=\"adjust\"]", "[data-act=\"delete\"]",
@@ -344,7 +344,7 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
 
   /* ---- (a1) lane B-V2: what a reader of version 1 will miss ---- */
   try {
-    const want = await page.evaluate(() => require("./views/overview-view.js").missingOf(require("./state.js").getSession())
+    const want = await page.evaluate(() => require("./views/document-view.js").missingOf(require("./state.js").getSession())
       .map((e) => ({ key: e.key, text: e.text, lead: e.lead })));
     await exportItem("btn-session-handoff");
     await page.waitForSelector(".modal-backdrop.modal-prompt", { timeout: T });
@@ -393,7 +393,7 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
       JSON.stringify({ stepEntry, landed, want: want[stepEntry] }));
     // Six long entries fit the window, the dialog keeping its keys.
     await page.evaluate(() => {
-      const Ov = require("./views/overview-view.js");
+      const Ov = require("./views/document-view.js");
       window.__missingOf = Ov.missingOf;
       Ov.missingOf = () => Array.from({ length: 6 }, (_, i) => ({ key: "k" + i, count: 3, lead: { kind: "map" },
         text: (i + 3) + " steps have no description: Check the customer's credit limit in SAP, Enter the order in the order entry screen, Send the order confirmation to the customer and 4 more." }));
@@ -406,7 +406,7 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
     await shotsBothThemes(page, "handoff-dialog-six", size);
     await page.keyboard.press("Escape");
     await page.waitForSelector(".modal-prompt", { state: "detached", timeout: T });
-    await page.evaluate(() => { require("./views/overview-view.js").missingOf = window.__missingOf; return true; });
+    await page.evaluate(() => { require("./views/document-view.js").missingOf = window.__missingOf; return true; });
     record("(a1) with six long entries the dialog fits the window (" + size + "), the note focused, Escape cancelling",
       six.items.length === 6 && six.more === "" && six.fits && six.focus && !(readJson(ANNO).handoffs || []).length,
       JSON.stringify(six));
@@ -592,23 +592,17 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
       JSON.stringify({ backups, log: fs.existsSync(path.join(SESSION, "normalize.log")), leftOut }));
     const inZip = JSON.parse(files[root + "annotations.json"].toString("utf8"));
     await page.locator('.view-mode-btn[data-level="overview"]').click({ timeout: T });
-    const handoffStage = await page.waitForFunction(() => {
-      const li = document.querySelector('#ov-next .ov-next-stage[data-stage="handoff"]');
-      const ready = document.querySelector("#ov-next.ov-next-ready");
-      return li ? (li.classList.contains("done") ? "done" : null) : ready ? "ready" : null;
-    }, null, { timeout: T }).then((h) => h.jsonValue()).catch(() => null);
-    record("(a) the Checklist ticks Hand off once version 1 is handed off", handoffStage === "done" || handoffStage === "ready",
-      String(handoffStage));
-    // Lane B-V2: once a version was handed off, the Overview says what a
-    // reader of the next version will miss, under the Checklist.
-    const missLine = await page.evaluate(() => {
-      const d = document.getElementById("ov-miss");
-      return d ? { line: ((document.getElementById("ov-miss-line") || {}).textContent || "").trim(),
-        afterChecklist: document.getElementById("ov-next").nextElementSibling === d } : null;
+    await page.waitForSelector('#ov-doc[data-state="written"]', { timeout: 60000 });
+    // Once a version was handed off, the contents say all a reader of the
+    // next one will miss, the pictures and the systems too, each on 3.2.
+    const missed = await page.evaluate(() => {
+      const s = require("./state.js").getSession(), st = require("./checklist.js").pathState(s);
+      return { handedOff: st.done.handoff, want: require("./views/document-view.js").missingOf(s).map((e) => e.key).filter((k) => !["document", "asis"].includes(k)),
+        shown: [...new Set([...document.querySelectorAll("#doc-contents [data-todo]")].map((b) => b.dataset.todo))].filter((k) => !["review", "asis"].includes(k)) };
     });
-    record("(a) lane B-V2: after the hand-off the Overview says what a reader of the next version will miss, under the Checklist",
-      !!missLine && missLine.afterChecklist && /^A reader of the next version will miss \d+ things?$/.test(missLine.line),
-      JSON.stringify(missLine));
+    record("(a) once version 1 is handed off the hand-off is done, and the contents say all a reader of the next version will miss",
+      missed.handedOff === true && missed.want.length > 0 && JSON.stringify(missed.want.slice().sort()) === JSON.stringify(missed.shown.slice().sort()),
+      JSON.stringify(missed));
     record("(a) the project inside the zip carries its version entry", (inZip.handoffs || []).length === 1 &&
       inZip.handoffs[0].handed_off_at === entry1.handed_off_at);
     const line1 = "Version 1, handed off " + entry1.handed_off_at.slice(0, 10) + " by " + entry1.by;
@@ -807,22 +801,23 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
     const before = snapshot(path.dirname(s.folder));
     const d2 = entry2 ? entry2.handed_off_at.slice(0, 10) : "?";
     const expectLine = "Version 2, handed off " + d2 + " by " + (entry2 ? entry2.by : "?") + " · Read only";
+    await dev.waitForSelector('#ov-doc[data-state="written"]', { timeout: 60000 });
     const top = await dev.evaluate(() => ({
       line: (document.getElementById("ov-handoff") || {}).textContent || "",
       title: (document.getElementById("ov-handoff") || { title: "" }).title,
       save: document.getElementById("save-state").textContent,
       saveTitle: document.getElementById("save-state").title,
       shell: document.querySelector(".app").classList.contains("read-only"),
-      docLocked: Array.from(document.querySelectorAll("#ov-doc [data-doc]")).every((el) => el.readOnly),
+      docLocked: Array.from(document.querySelectorAll("#ov-doc textarea")).every((el) => el.readOnly),
       docCount: document.querySelectorAll("#ov-doc [data-doc]").length,
-      who: (document.getElementById("ov-doc-who") || {}).textContent || "",
+      version: [...document.querySelectorAll("#ov-doc .doc-kv tr")].filter((r) => r.querySelector("th").textContent === "Version").map((r) => r.querySelector("td").textContent)[0] || "",
     }));
     record("(d) the project line reads the version, the date and who handed it off, then Read only",
       top.line === expectLine && top.title === "What changed in this version: The credit check added", JSON.stringify(top.line));
     record("(d) the top bar's save state reads Read only, with the version in its tooltip",
       top.save === "Read only" && top.saveTitle.startsWith(expectLine.replace(" · Read only", "")), top.saveTitle);
-    record("(d) the document's fields are read, not typed in, and no line says who wrote them", top.shell && top.docLocked && top.docCount === 12 &&
-      top.who === "", JSON.stringify(top));
+    record("(d) the document's fields and the steps' descriptions are read, not typed in, and the page says its version", top.shell && top.docLocked && top.docCount >= 11 &&
+      top.version.startsWith("Version 2, handed off " + d2), JSON.stringify(top));
     await shotsBothThemes(dev, "readonly-line", size);
     const bad = {};
     bad.overview = await visibleEditing(dev);

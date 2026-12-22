@@ -153,7 +153,7 @@ the SME.
 ### A check "could not run on this recording"
 
 A stage of the analysis failed. `analysis.json` `stage_errors` names it,
-and the Overview shows the sentence with the technical detail. Help,
+and the Document's project card shows the sentence with the technical detail. Help,
 Troubleshooting, **Re-analyze** runs the analysis again; the steps you
 checked, changed, added or hid are kept. If it fails again, the analysis
 log and `normalize.log` name the problem. The PDD reads no analysis stage,
@@ -207,7 +207,7 @@ FX2). Any other folder without `manifest.json` says "The project did not
 open: This folder is not a project: it has no manifest.json." with what to
 open instead. The viewer has no developer tools to look further. Files that
 did not survive the copy from the SME's machine are named in a warning on
-the Overview (from `session-integrity.json`).
+the Document's project card (from `session-integrity.json`).
 
 ### A zip does not open as a hand-off
 

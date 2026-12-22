@@ -268,9 +268,9 @@ def _visible_steps(existing_anno: dict) -> list[dict[str, Any]]:
 # analysis outputs changes, so the viewer knows an older analysis for what it
 # is (viewer/normalize-result.js ANALYSIS_FORMAT reads the same number).
 # 3: `pdd_data` and `pdd_time`, the rows of the PDD's sections 5 and 6 the
-# Overview shows (lane CC). 4: the analysis layer nobody read is cut (the
+# Overview showed (lane CC). 4: the analysis layer nobody read is cut (the
 # facts, the findings, the step analysis, `pdd_findings`), and the one check
-# the Overview shows, the apps the recorder saw with less detail, is its own
+# the viewer shows, the apps the recorder saw with less detail, is its own
 # key, `coverage_caveat` (lane FX1). 5: the rows of the PDD's sections 5 and
 # 6 are the document's alone (the Overview no longer shows them, the owner,
 # 2026-09-26): `pdd_data`, `pdd_time` and `steps_signature` are cut.
@@ -377,11 +377,11 @@ def _run_analysis(
 
       case_quality     the transaction check (case_quality.py): how the
                        transactions were found, how many, the share of the
-                       recorded actions inside them. The Map and the
-                       Checklist read it.
+                       recorded actions inside them. The map and the
+                       checklist read it.
       coverage_caveat  the apps the recorder saw with less detail
-                       (capture_detail.py), or null; the Overview's project
-                       line warns with its claim.
+                       (capture_detail.py), or null; the Document's project
+                       card warns with its claim.
       library_version  the version of the project's activity library the
                        drafts were named from (contract C21), or null when
                        the analysis used no library.

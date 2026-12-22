@@ -31,20 +31,21 @@ import bpmn_observed  # noqa: E402
 from session_io import long_path  # noqa: E402
 
 
-def _step_event_ids(steps: Any, into: set[str]) -> set[str]:
+def step_event_ids(steps: Any, into: set[str]) -> set[str]:
+    """The ids of the interactions the steps name, their sub-steps' too."""
     for s in steps or []:
         if not isinstance(s, dict):
             continue
         ids = (s.get("evidence") or {}).get("interaction_event_ids") or []
         into.update(i for i in ids if isinstance(i, str))
-        _step_event_ids(s.get("sub_steps"), into)
+        step_event_ids(s.get("sub_steps"), into)
     return into
 
 
-def read_interactions(folder: Path, wanted: set[str]) -> dict[str, dict]:
-    """{event_id: data} of the `wanted` interactions in events.jsonl. The other
+def read_events(folder: Path, wanted: set[str]) -> list[dict]:
+    """The `wanted` interactions in events.jsonl, in its order. The other
     lines are passed over unread, so a long recording costs little."""
-    found: dict[str, dict] = {}
+    found: list[dict] = []
     path = long_path(folder / "events.jsonl")
     if not wanted or path is None or not path.exists():
         return found
@@ -57,8 +58,13 @@ def read_interactions(folder: Path, wanted: set[str]) -> dict[str, dict]:
             except ValueError:
                 continue
             if isinstance(e, dict) and e.get("event_id") in wanted and isinstance(e.get("data"), dict):
-                found[e["event_id"]] = e["data"]
+                found.append(e)
     return found
+
+
+def read_interactions(folder: Path, wanted: set[str]) -> dict[str, dict]:
+    """{event_id: data} of the `wanted` interactions (read_events)."""
+    return {e["event_id"]: e["data"] for e in read_events(folder, wanted)}
 
 
 def draw(folder: Path, project: dict[str, Any]) -> bytes:
@@ -67,7 +73,7 @@ def draw(folder: Path, project: dict[str, Any]) -> bytes:
     summary = {"case_stats": project.get("case_stats"), "meta": {"app_names": project.get("app_names")}}
     inputs = bpmn_observed.map_inputs(
         project.get("manifest") or {}, summary,
-        read_interactions(folder, _step_event_ids(anno.get("steps"), set())))
+        read_interactions(folder, step_event_ids(anno.get("steps"), set())))
     out = io.BytesIO()
     bpmn_observed.write_observed_bpmn(anno, out, screen=True, **inputs)
     return out.getvalue()

@@ -2,9 +2,8 @@
 
 /*
  * readiness.js: what a reader of the next version will miss (lane B-V2). The
- * hand-off zip is the deliverable; before it is made, the Overview (once its
- * Checklist is ready, or once a version was handed off) and the Hand off...
- * dialog say in plain words what the PDD of this version leaves out, each
+ * hand-off zip is the deliverable; before it is made, the Document's
+ * contents and the Hand off... dialog say in plain words what the PDD of this version leaves out, each
  * line leading to the place where it is fixed. It never blocks a hand-off.
  *
  * Pure: no DOM, no State. What it cannot read from the steps themselves (the
@@ -24,8 +23,8 @@ const SPM = require("./sub-process-maps.js");
 const StepFlow = require("./step-flow.js");
 
 /* The name + Step and + Add step give a new step ("Step 12", steps-view.js
-   nextStepName): no name of its own. The Overview's Write the steps reads
-   the same pattern (overview-view.js). */
+   nextStepName): no name of its own. The checklist's Write the steps reads
+   the same pattern (checklist.js). */
 const NUMBERED_STEP = /^Step (\d+)$/;
 
 /* The order of the entries, as a person reads them. */
@@ -85,11 +84,15 @@ function uncheckedSteps(annotations, runs, reference) {
  *     (system-names.js whereOfStep);
  *   isNarration(step): true when the step's description is only the
  *     recorder's narration (step-facts.js isDraftedDescription);
+ *   libraryDescription(step): the description of the library activity the
+ *     step is, which the PDD prints where the analyst wrote none (contract
+ *     C21), "" when there is none;
  *   document: the document's status ({ missing: [labels], firstEmpty: key },
- *     overview-view.js documentStatus);
+ *     checklist.js documentStatus);
  *   asIsStale: true while the As-Is map the PDD prints was made before the
  *     steps changed (asis-freshness.js chosenAsIsStale).
- * @returns {Array<{key, count, text, lead}>} `lead` is where the entry
+ * @returns {Array<{key, count, text, stepIds, lead}>} `stepIds`: the steps
+ *   of an entry about steps; `lead` is where the entry
  *   leads: { kind: "step", stepId } (the entry's first step),
  *   { kind: "document", field } (the first empty field) or { kind: "map" }.
  *   A step is counted under every lack it has (a draft without a
@@ -108,11 +111,12 @@ function missing(project, lookups) {
   const shotCount = typeof look.shotCount === "function" ? look.shotCount : () => 0;
   const systemOf = typeof look.systemOf === "function" ? look.systemOf : () => "";
   const isNarration = typeof look.isNarration === "function" ? look.isNarration : () => false;
+  const libraryDescription = typeof look.libraryDescription === "function" ? look.libraryDescription : () => "";
   const asked = (s) => s.group !== true;
 
   const drafts = uncheckedSteps(anno, runs, reference);
   const names = steps.filter(hasNoOwnName);
-  const descriptions = steps.filter((s) => !_text(s.description) || !!isNarration(s));
+  const descriptions = steps.filter((s) => (!_text(s.description) || !!isNarration(s)) && !_text(libraryDescription(s)));
   const pictures = steps.filter((s) => asked(s) && !(Number(shotCount(s)) > 0));
   const systems = steps.filter((s) => asked(s) && !_text(systemOf(s)));
   const conditions = steps.filter((s) => StepFlow.links(s).some((l) => !_text(l.when)));
@@ -121,7 +125,7 @@ function missing(project, lookups) {
 
   const out = [];
   const stepEntry = (key, list, text) => {
-    if (list.length) out.push({ key, count: list.length, text, lead: { kind: "step", stepId: list[0].step_id } });
+    if (list.length) out.push({ key, count: list.length, text, stepIds: list.map((s) => s.step_id), lead: { kind: "step", stepId: list[0].step_id } });
   };
   const n = (list, one, many) => _plural(list.length, one, many);
   stepEntry("drafts", drafts, drafts.length === 1 ? "1 step has not been checked."
@@ -143,14 +147,9 @@ function missing(project, lookups) {
   return out;
 }
 
-/* "A reader of the next version will miss 3 things" (the Overview's line). */
-function overviewLine(entries) {
-  return "A reader of the next version will miss " + _plural((entries || []).length, "thing", "things");
-}
-
 /* "A reader of version 2 will miss:" (the Hand off... dialog's line). */
 function dialogLead(version) {
   return "A reader of version " + version + " will miss:";
 }
 
-module.exports = { missing, uncheckedSteps, hasNoOwnName, overviewLine, dialogLead, NUMBERED_STEP, KEYS };
+module.exports = { missing, uncheckedSteps, hasNoOwnName, dialogLead, NUMBERED_STEP, KEYS };

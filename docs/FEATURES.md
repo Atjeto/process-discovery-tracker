@@ -189,67 +189,60 @@ The viewer says *transaction* for one pass through the process and
   run changes the project only when it finishes, so Cancel leaves the steps
   and the map as they were. The log shows only when a run fails.
 
-**Overview**
+**Document**
 
-- **The Checklist**: the acts that fit the project, each ticked once done
-  and its tooltip saying what it asks, with one button for the next act. A
-  recording: mark the transactions, check the steps (ticked
-  once none is left as only the recorder wrote it), review the
-  other transactions (only those that differ), write the document, hand
-  off. A project made from a video or from nothing: add the steps, write
-  the steps (a name of its own and a description for each), review the
-  other transactions (only with two or more), write the document, hand
-  off. Once a version is handed off the line names it and its date. While
-  the As-Is map the PDD prints was made before the steps changed, it adds
-  *Check the As-Is map*. A project made from a video opens on the
-  Timeline, where its steps are marked.
-- **What a reader of the next version will miss**: once every act before
-  the hand-off is done, or a version was handed off, one line under the
-  Checklist ("A reader of the next version will miss 3 things") opens to
-  what the PDD of the next version leaves out: the reference
-  transaction's steps that are still drafts; the steps it describes (at
-  every level, those done only in another transaction too) that have no name of their own,
-  no description, no picture or no system, decisions that do not say when,
-  the empty document fields, an As-Is map made before the steps changed.
-  Each line opens the place where it is fixed. Nothing shows while the list
-  is empty, before then, or in a hand-off opened read only.
-- **The project line**: who recorded it, the request (the one written in
-  the document, else the capture's), its transactions, the reference
-  transaction's steps, and a warning only when one is needed. Under it
-  (plan D5) the project's sources, a row each: *Video* (the video's file
-  name, "2 videos, 1 not found" or "No video") and *Transcript* (the file
-  it was made from, "2 transcripts", "The transcript cannot be read" or "No
-  transcript"), each with its acts named with their object: *Attach a
-  video...*, *Replace the video...*, *Remove the video*, *Add a video...*;
-  *Attach a transcript...*, *Replace the transcript...*, *Remove the
-  transcript*, *Add a transcript...* (a removal takes its files out of the
-  folder, and Ctrl+Z brings them back; 2.0.6: with several, each one's acts
-  are on its Timeline lane). A project opened read only shows the rows
-  without acts.
-- **The document**: twelve fields
-  that print in their own places in the PDD (title, request, purpose,
-  scope, trigger, result, contacts, business rules, exceptions, volume and
-  effort, improvement and automation scope, notes). An empty field looks
-  empty, and the heading counts the fields written, all but the request
-  and the notes, which are optional ("3 of 10 written"), and, once one is,
-  names the ones still empty.
-  With it, the project's attachments and the transcript's sentences with
-  *Add to* a field; a sentence said before the recording started reads
-  "0:28 before". It lists the talk outside the transactions, or all of it
-  while no transaction is marked (a project with one unmarked transaction).
-- **What the SME gives at the end** (contract C24). The SME's answers to
-  the end summary's four questions wait under Trigger, Result, Exceptions
-  and Volume and effort ("The SME wrote: ...") with *Use* (writes the
-  answer into the field, and the answer does not come back once the field
-  is edited; a field that holds other text asks first; one Ctrl+Z gives
-  back the old text and the answer) and *Dismiss* (hides it; Ctrl+Z brings
-  it back), and the document's heading says how many wait ("The SME
-  answered 4 questions."). A hand-off opened read
-  only shows the answers as text. The SME's example files become
-  attachments of the whole project when the project first opens for
-  editing, marked "From the SME" in Files and in the Overview's
-  attachments; a file the SME added that did not come with the project is
-  said once on the project line.
+- **The page as it will print**: the PDD, every section in the order of the
+  Word file, with its map and the steps' pictures, written again at every
+  change. The analyst writes in it: twelve document fields (title, request,
+  purpose, scope, trigger, result, contacts, business rules, exceptions,
+  volume and effort, improvement and automation scope, notes) and each step's
+  description, where they print. An empty place asks its question. A
+  description written here reaches every time the step was done. *Open in
+  Process* beside a step, or a click on the map, goes to the step itself.
+- **The next act**, over the contents: one sentence and one button. A
+  recording: mark the transactions, check the steps (done once none is left as
+  only the recorder wrote it), review the other transactions (only those that
+  differ), write the document field by field, hand off. A project made from a
+  video or from nothing: add the steps, write the steps (a name of its own and
+  a description for each), review the other transactions (only with two or
+  more), write the document, hand off. Once a version is handed off the line
+  names it and its date. A project made from a video opens on the Timeline,
+  where its steps are marked.
+- **The contents say what is left**, on the section it belongs to: an empty
+  section, one the SME answered, steps to check, to name or to describe under
+  the chapter that prints them, decisions that do not say when, transactions
+  to review, an As-Is map made before the steps changed. Once everything else
+  is done, or a version was handed off, also steps without a picture or a
+  system. Each line opens the place where it is fixed. Nothing of it shows in
+  a hand-off opened read only.
+- **The project's card**: who recorded it, the request (the one written in
+  the document, else the capture's), its transactions, the steps of the
+  process, and a warning only when one is needed. Under it (plan D5) the
+  project's sources, a row each: *Video* (the video's file name, "2 videos, 1
+  not found" or "No video") and *Transcript* (the file it was made from, "2
+  transcripts", "The transcript cannot be read" or "No transcript"), each with
+  its acts named with their object: *Attach a video...*, *Replace the
+  video...*, *Remove the video*, *Add a video...*; *Attach a transcript...*,
+  *Replace the transcript...*, *Remove the transcript*, *Add a transcript...*
+  (a removal takes its files out of the folder, and Ctrl+Z brings them back;
+  2.0.6: with several, each one's acts are on its Timeline lane). A project
+  opened read only shows the rows without acts.
+- **Beside the place being written**, in a project with a transcript or an
+  SME's answers: what belongs to it.
+  - *What was said*: for a field the talk outside the transactions, or all of
+    it while no transaction is marked; for a step's description what was said
+    during the step. A search and a speaker narrow it. *Add to the purpose*
+    adds a sentence to the place, whichever it is. A sentence said before the
+    recording started reads "0:28 before".
+  - *What the SME answered* at the end of the recording (contract C24), under
+    Trigger, Result, Exceptions and Volume and effort: *Use as the trigger*
+    writes the answer (a field that holds other text asks first; the answer
+    does not come back once the field is edited; one Ctrl+Z gives back the old
+    text and the answer), *Dismiss* hides it.
+- **The SME's example files** become attachments of the whole project when it
+  first opens for editing, marked "From the SME" in Files and in the
+  document's attachments; a file the SME added that did not come with the
+  project is said once on the project's card.
 
 **Timeline**
 
@@ -544,7 +537,7 @@ The viewer says *transaction* for one pass through the process and
   document title once it is written: *Order to cash PDD.docx*, *Order to
   cash map.svg*), and every export opens its folder with the file selected.
 - **Hand off to the developers**: *Export*, *Hand off...* (the Export
-  menu's first group, and the Checklist's last act) asks what changed in
+  menu's first group, and the Document's last act) asks what changed in
   this version and makes *<project> v2.zip* next to the project folder: the
   whole project (without the working file's backups and the analysis log),
   with the PDD, the Technical details (where something was recorded or a
@@ -573,9 +566,9 @@ The viewer says *transaction* for one pass through the process and
   in the top bar, shown greyed with nothing to undo or redo), a Help guide
   with Re-analyze, and a light and a dark theme.
 - **The next act in the top bar**: on the Timeline and Process, the
-  Checklist's next act ("Next: write the steps (1 of 7)", with the
-  Checklist's own count), which opens the Checklist with the keyboard on
-  its button. Not in a read-only project.
+  project's next act ("Next: write the steps (1 of 7)", "Next: write the
+  scope (3 of 10)"); a click opens the place where it is done. Not in a
+  read-only project.
 - **An unreadable annotations file** is said in a banner, which is all the
   page shows (nothing that reads as an empty project), and nothing is saved
   over it; *Restore the newest backup* puts back the newest backup

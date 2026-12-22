@@ -57,10 +57,10 @@ const BANNED_CAPTURE_ONLY = [
    justification next to each entry. An entry must name a GENUINE false
    positive (an internal value that never renders), not user-facing copy. */
 const ALLOW = {
-  // Machine values, never rendered: overview-view.js compares
-  // analysis.case_quality.mode === "unsegmented" (the Overview and Process
+  // Machine values, never rendered: checklist.js compares
+  // analysis.case_quality.mode === "unsegmented" (the Document page's and Process'
   // lock message). The rendered copy says "no runs marked".
-  "viewer/views/overview-view.js": ["unsegmented"],
+  "viewer/checklist.js": ["unsegmented"],
 };
 
 const SKIP_DIRS = new Set(["node_modules", "python", "fonts", "recorder", "test", "dist"]);

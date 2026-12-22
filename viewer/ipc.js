@@ -78,6 +78,10 @@ function runNormalizeExtended(opts) {
 function drawMap(payload) {
   return ipcRenderer.invoke("viewer:drawMap", payload);
 }
+/* The Document page (contract C30): { ok, page: { blocks, map } } or { ok: false, error }. */
+function drawPage(payload) {
+  return ipcRenderer.invoke("viewer:drawPage", payload);
+}
 
 /** @returns {Promise<any>} */
 function cancelNormalize() {
@@ -311,7 +315,7 @@ module.exports = {
   readAppLibrary, libraryAddProjects, libraryAddZips, saveLibrary,
   exportFile, saveSvgFile, revealFile, openExternal, exportProjectZip, exportPddZip, exportHandoffZip, openHandoffFile,
   attachExternalVideo, copyVideoIn,
-  drawMap, importTranscript, removeTranscript, restoreTranscript, saveTranscriptSync,
+  drawMap, drawPage, importTranscript, removeTranscript, restoreTranscript, saveTranscriptSync,
   chooseNewProject, createProject, addScreenshot, addAttachment, openAttachment,
   onNormalizeLog, onOpenInitialSession, onProjectWrite,
 };

@@ -231,7 +231,9 @@ async function makeVideo(page, out, secs, colour) {
   try {
     const g = await geo();
     await page.mouse.click(xOf(g, at(36)), g.lowY);
-    await page.waitForFunction(() => { const v = document.getElementById("video"); return /12s/.test(decodeURIComponent(v.currentSrc || "")) && v.currentTime > 3; },
+    // Under 13: a file that holds no length is measured first, by a seek far
+    // past its end, and that is not the moment clicked.
+    await page.waitForFunction(() => { const v = document.getElementById("video"); return /12s/.test(decodeURIComponent(v.currentSrc || "")) && v.currentTime > 3 && v.currentTime < 13; },
       null, { timeout: T });
     await page.evaluate(() => document.getElementById("video").pause());
     b.at36 = await player();

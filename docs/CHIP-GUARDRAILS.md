@@ -198,16 +198,16 @@ others):
   `#recent-menu-content .recent-menu-item[data-folder]`, each in a
   `.recent-menu-row` with, when its folder is there, the button that opens
   it in a new window `.recent-menu-newwin[data-folder]`.
-- Levels: `.view-mode-btn[data-level="overview"|"flow"|"steps"|"map"]`
-  (the Timeline is `flow`); each shows `#session-layout-<level>`. The
-  Overview is the default on load.
+- Levels: `.view-mode-btn[data-level="flow"|"steps"|"overview"]`
+  (Timeline, Process, Document); each shows `#session-layout-<level>`. The
+  Document is the default on load.
 - Status line `#session-pills`: while the pipeline runs `#run-status` and
   `#btn-cancel-normalize`; else `#btn-update-steps` ("Update the steps",
   `.update-cta`, D4) while marker changes wait after a cancelled or failed
   run.
-- Lane W0, before the save state: `#btn-next-act`, the Checklist's next act
-  ("Next: write the steps (1 of 7)"; a click shows the Overview with the
-  focus on `#btn-ov-next`), hidden on the Overview, in a read-only page,
+- Lane W0, before the save state: `#btn-next-act`, the project's next act
+  ("Next: write the steps (1 of 7)"; a click does it: it opens the page and
+  the place where it is done), hidden on the Document, in a read-only page,
   before the first analysis, while the map editor is open, once every act
   is done and a version handed off, and when the bar leaves it under 64 px.
   `#btn-undo` and `#btn-redo`, what Ctrl+Z and Ctrl+Y call, on every level,
@@ -257,7 +257,7 @@ unzipped by hand (its PDD and Technical details beside the project folder)
 (`State.getSession().readOnly === true`), the page carries `.app.read-only`,
 and every editing control is hidden (`styles.css`, beside
 `.annotations-unreadable`); the step card's and the document's fields are
-`readOnly` (a tick or a list `disabled`). The Checklist `#ov-next` is not
+`readOnly` (a tick or a list `disabled`). The next act `#ov-next` is not
 drawn. A smoke that checks "nothing is written" snapshots the extracted
 folder (names, sizes, times, hashes) before and after
 (`e2e/handoff-smoke.js`).
@@ -305,32 +305,34 @@ The Raw events table's row acts are *Go there* and *Add step here*
 *Replace the transcript...* and *Remove the transcript*; the Steps row
 menu's play item is *Play* (it read *Watch*).
 
-**Overview** (`#overview-content`, `views/overview-view.js`):
+**Document** (`#overview-content`, `views/document-view.js`; contract C30):
 - Before the first analysis: `#ov-waiting` (`data-run` = the run state).
-- The Checklist `#ov-next` (`data-next` = the next stage; stages
-  `.ov-next-stage[data-stage="runs"|"steps"|"written"|"pattern"|"review"|"document"|"asis"|"handoff"]`
-  (a recording: runs, pattern, review, document, handoff; without a
-  recording: steps, written, review only with two or more transactions,
-  document, handoff),
-  `.done` when done; `asis`, *Check the As-Is map*, is listed only while the
-  As-Is map the PDD prints was made before the steps changed, lane FX2;
-  `handoff` is done once a version is handed off) and its one button
-  `#btn-ov-next` (`data-next-act`: the stage, except `steps-timeline` and
-  `steps-list` for Add the steps with and without a video; `handoff`
-  clicks `#btn-session-handoff`). Once only the hand-off is left the line
-  is `#ov-next.ov-next-ready` (`data-next="handoff"`) with
-  `.ov-next-ready-text` ("Everything before the hand-off is done.", or
-  "Version N was handed off on <date>. Hand off again after a change.").
-- Lane B-V2: right after `#ov-next`, only once the Checklist is ready or a
-  version was handed off, and only with an entry (never in a read-only
-  page), `details#ov-miss` (closed by default, its open state kept while
-  the project is on screen): `#ov-miss-line` ("A reader of the next
-  version will miss N things") and one `.ov-miss-go` link per entry
-  (`data-miss` = the entry's key: `drafts`, `names`, `descriptions`,
-  `pictures`, `systems`, `conditions`, `document`, `asis`). The entries are
-  `require("./views/overview-view.js").missingOf(session)` (rule:
-  `readiness.js`). A closed details keeps its links laid out: test their
-  visibility with `checkVisibility()`, not `getClientRects()`.
+- The page `#ov-doc` carries `data-state`: `writing`, `written` or
+  `failed` (the reason in `#doc-note`). A smoke waits for
+  `#ov-doc[data-state="written"]` before it reads or writes a place; the page
+  scrolls in `#doc-scroll`, not the window.
+- Its places: `[data-doc="title"|"request"|"purpose"|"scope"|"trigger"|"result"|"contacts"|"business_rules"|"exceptions"|"effort"|"improvement"|"notes"]`
+  and `[data-desc="<step_id>"]`, saved on change; `notes` is there once
+  written or after `#btn-doc-notes`. Numbered headings `[data-h]`; a step's
+  heading `.doc-step-head[data-step-head]` with `[data-open-step]`; the maps
+  `.doc-map[data-map]`; the attachments `#ov-attach` (`#btn-ov-attach`, at
+  the foot while there are none; `.att-row[data-att-id]` with
+  `.att-label-input` and `[data-att-act="open"|"remove"]`, `.att-from` "From
+  the SME", C24).
+- The next act `#ov-next` (`data-next`:
+  `"runs"|"steps"|"written"|"pattern"|"review"|"document"|"asis"|"handoff"`;
+  `.ov-next-say`, and its one button `#btn-ov-next`, which for `handoff`
+  clicks `#btn-session-handoff`). Once only the hand-off is left it is
+  `#ov-next.ov-next-ready` ("Everything before the hand-off is done.", or
+  "Version N was handed off on <date>. Hand off again after a change."). Which
+  acts are done: `require("./checklist.js").pathState(session)`.
+- The contents `#doc-contents`: `.doc-go[data-n][data-key]` per section,
+  `.doc-state[data-state="empty"|"answered"]`, and what is left as
+  `[data-todo="drafts"|"names"|"descriptions"|"conditions"|"pictures"|"systems"|"asis"|"review"]`
+  with `data-step`, the first step it is about. They come from
+  `require("./views/document-view.js").missingOf(session)` (rule:
+  `readiness.js`); `pictures` and `systems` show only once the rest is done
+  or a version was handed off, none of them read only.
 - Steps (contract C28): the line `#steps-check` (its `span` "8 steps, none
   checked yet" or "3 steps not checked", `[data-act="next-unchecked"]` and
   `[data-act="check-all"]`) shows
@@ -338,7 +340,7 @@ menu's play item is *Play* (it read *Watch*).
   Ctrl+Enter acts only where the button is. A step and its copies: an edit
   to one occurrence reaches all of them at the save, so compare counts of
   `annotations.process_steps`, not of `steps`.
-- The project line `#ov-summary`: in a hand-off opened read only its first
+- The project's card `#ov-summary`: in a hand-off opened read only its first
   line `#ov-handoff` ("Version 2, handed off <date> by <name> · Read only",
   what changed in its `title`);
   `[data-summary="runs"|"steps"|"video"|"transcript"|"request"]` (the
@@ -365,22 +367,18 @@ menu's play item is *Play* (it read *Watch*).
   `annotations.external_videos` (C23; a project of 2.0.5 has
   `external_video`, read as one clip): read the first with
   `(a.external_videos || [])[0] || a.external_video`.
-- The document `#ov-doc` (a `<details>`): the fields `[data-doc="title"|"request"|"purpose"|"scope"|"trigger"|"result"|"contacts"|"business_rules"|"exceptions"|"effort"|"improvement"|"notes"]`
-  (saved on change), `#ov-doc-status` (the
-  count, "N of 10 written": `request` and `notes` are optional and not
-  counted; and the empty fields by name); the attachments `#ov-attach`
-  (`#btn-ov-attach`, `.att-row[data-att-id]` with `.att-label-input` and
-  `[data-att-act="open"|"remove"]`, `.att-from` "From the SME" on a file
-  the SME added, C24); C24, the SME's answers: a field with one waiting
-  sits in `.ov-doc-cell[data-doc-cell="<key>"]` with its line
+- Beside the place being written `#doc-beside` (hidden in a project with no
+  transcript and no answer waiting; `#doc-beside-title`): the SME's answer
   `.ov-sme[data-sme="trigger"|"result"|"exceptions"|"effort"]`
-  (`.ov-sme-text`, `[data-sme-act="use"]` `.ov-sme-use`,
-  `[data-sme-act="dismiss"]` `.ov-sme-dismiss`; no buttons read only),
-  and a file the SME added that is not in the folder `#ov-summary .ov-sme-missing`; the
-  transcript `#ov-tr` (`#ov-tr-list`,
-  `.tr-add-to[data-seg]` opens `#ov-tr-add-menu [data-doc-target]`).
+  (`.ov-sme-text`, `[data-sme-act="use"|"dismiss"]`; no buttons read only),
+  the other answers waiting `[data-sme-go="<key>"]`; what was said `#ov-tr`
+  (`#ov-tr-what`, `#ov-tr-count`, `.ov-tr-search`, `.ov-tr-speaker`,
+  `.ov-tr-during-cb`, `#ov-tr-list`), where `.tr-add-to[data-seg]` adds the
+  sentence to the place at once. The menu `#ov-tr-add-menu
+  [data-doc-target]` is the Timeline's Transcript tab's. A file the SME added
+  that is not in the folder: `#ov-summary .ov-sme-missing`.
 - No Observations since 2.0.1: the PDD's sections are the document's
-  alone, and opening the Overview never starts an analysis.
+  alone, and opening the Document never starts an analysis.
 
 **Timeline** (`#session-layout-flow`; [VIEWER-TIMELINE.md](architecture/VIEWER-TIMELINE.md)):
 - The screen (lane SCREEN): the stage `#lower-workspace` (the video

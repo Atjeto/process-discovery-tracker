@@ -1,7 +1,7 @@
 /*
  * transcript-model.js: the pure side of the meeting transcript (contract C8,
  * plan section 7). No DOM, no State, no IPC: main.js, the Flow lane, the step
- * editor and the Overview all place and pick sentences through here, and the
+ * editor and the Document all place and pick sentences through here, and the
  * unit tests drive it directly (transcript-model.test.js).
  *
  * Nothing here interprets the text. It checks the parsed file, places each
@@ -44,8 +44,8 @@ const STEP_LEAD_MS = 10000;
 
 const NOT_SYNCED_LINE = "The transcript is not synced to the recording yet. Sync it on the Timeline.";
 
-/* The tooltips of Attach (Replace) and Remove, on the Overview's recording
-   line and on the Timeline's Transcript lane label alike. */
+/* The tooltips of Attach (Replace) and Remove, on the Document's project
+   card and on the Timeline's Transcript lane label alike. */
 const ATTACH_TITLE = "Attach the meeting transcript Teams saved (.vtt or .docx).";
 const REPLACE_TITLE = "Put another Teams transcript (.vtt or .docx) in place of this one.";
 const REMOVE_TITLE = "Take the transcript and its file out of this project. Ctrl+Z brings them back.";
@@ -313,7 +313,7 @@ function outsideRuns(sentences, spans) {
     .sort(_byTime);
 }
 
-/* Lane E (E6): whether the Overview's "From the transcript" lists all the
+/* Lane E (E6): whether the list beside the document holds all the
    talk rather than the talk outside the transactions: when no transaction
    is marked (the runs are only the implicit one of a project without a
    recording, `implicitId`, or none), every sentence is inside "the"

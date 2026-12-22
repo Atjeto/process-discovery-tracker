@@ -5,13 +5,13 @@
  * plan 11.1 and 11.4 of END-GOAL-REVIEW-AND-PLAN-2026-11-10).
  *
  * Two things a process manager could not see from where they work: what the
- * project's next act is (the Checklist lives on the Overview) and that a
+ * project's next act is (the checklist lives on the Document page) and that a
  * change can be undone (Ctrl+Z works everywhere, nothing said so).
  *   - The next act: a button on the Timeline and Process, named by
- *     overview-view.js nextActText from the Checklist's own stages and
- *     counts; a click opens the Checklist. Not on the Overview (the
- *     Checklist is there), not in a read-only project, not before the first
- *     analysis (no Checklist is drawn), not once nothing is left.
+ *     checklist.js nextActText from the checklist's own stages and counts; a
+ *     click does it: it opens the place where it is done. Not on the
+ *     Document page (its own card has the button), not in a read-only
+ *     project, not before the first analysis, not once nothing is left.
  *   - Undo and Redo: what Ctrl+Z and Ctrl+Y call (session.js performUndo and
  *     performRedo), on every level; with nothing to undo or redo they stay,
  *     marked aria-disabled. Not in a read-only project, and not while the
@@ -19,7 +19,6 @@
  * Pure: renderer.js gathers the inputs and draws the result.
  */
 
-const NEXT_TITLE = "Opens the Checklist.";
 const UNDO_LABEL = "Undo";
 const REDO_LABEL = "Redo";
 const UNDO_TITLE = "Undoes the last change. Key: Ctrl+Z";
@@ -30,9 +29,9 @@ const REDO_TITLE = "Does the undone change again. Key: Ctrl+Y";
      readOnly       it opened read only (a hand-off, or open in another window)
      unreadable     its annotations.json cannot be read (the banner alone)
      level          "overview" | "flow" | "steps"
-     checklist      the Overview draws the Checklist (the first analysis ran)
+     checklist      the checklist can be read (the first analysis ran)
      mapEditorOpen  the map editor covers the app
-     nextText       overview-view.js nextActText (null: nothing left)
+     nextText       checklist.js nextActText (null: nothing left)
      canUndo, canRedo  session.js canUndo() and canRedo()
    Returns { next: { shown, text }, undo: { shown, enabled }, redo: { shown,
    enabled } }. */
@@ -49,9 +48,13 @@ function topBarActs(o) {
   };
 }
 
-/* The next act's tooltip: the full text after it while the button cuts it. */
-function nextTitle(text, cut) {
-  return cut && text ? NEXT_TITLE + " " + text : NEXT_TITLE;
+/* What a click on the next act does, in a sentence: its tooltip, or what the
+   checklist says about it. */
+function nextWhat(act) { return (act && (act.title || act.say)) || ""; }
+
+/* The next act's tooltip: its own text first while the button cuts it. */
+function nextTitle(what, text, cut) {
+  return cut && text ? text + ". " + what : what;
 }
 
-module.exports = { topBarActs, nextTitle, NEXT_TITLE, UNDO_LABEL, REDO_LABEL, UNDO_TITLE, REDO_TITLE };
+module.exports = { topBarActs, nextTitle, nextWhat, UNDO_LABEL, REDO_LABEL, UNDO_TITLE, REDO_TITLE };

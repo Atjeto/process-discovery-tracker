@@ -422,8 +422,8 @@ probe instrument:
 runs the analyst opened in Process, where each lists its differences from the
 pattern run. An opening is recorded only once every step the PDD prints is checked,
 never for the pattern run itself, not while the project's analysis runs, and
-not in a hand-off opened read only. The Overview's Checklist ticks *Review
-the other transactions* once every other run is in the list; It is written without an undo entry (opening a run is
+not in a hand-off opened read only. The checklist counts *Review the other
+transactions* as done once every other run is in the list. It is written without an undo entry (opening a run is
 not an edit), and the pipeline round-trips it untouched.
 
 **`document`** *(object or null; contract C6, viewer-written)*: the PDD's
@@ -435,7 +435,7 @@ document-level sections, as fields that survive re-export:
               "effort": "", "improvement": "", "notes": "" }
 ```
 
-Plain multi-line strings, edited in the Overview's document panel. The PDD
+Plain multi-line strings, written in their places on the viewer's Document page. The PDD
 prints each non-empty field in its place:
 
 | Field | Prints as |
@@ -456,7 +456,7 @@ An empty field prints a "[To be completed: ...]" gap in its place, except
 `title` (the document is then titled "Process Definition Document"),
 `request` (the capture's, above) and `notes` (left out). Only these fields
 leave gaps, so every gap is one the analyst can close in the app. The
-Overview's status counts ten fields, all but `request` and `notes`, which
+viewer counts ten fields, all but `request` and `notes`, which
 are optional ("N of 10 written"). The pipeline preserves this key
 verbatim.
 
@@ -577,7 +577,7 @@ the analyst later removes is neither added again nor reported missing.
 the keys of `manifest.sme_answers` (`trigger`, `result`, `effort`,
 `exceptions`) the analyst dismissed or used. *Use* writes the answer into
 the document field and adds its key here in one undoable edit; *Dismiss*
-adds the key alone. The Overview offers an answer only while its key is
+adds the key alone. The Document offers an answer only while its key is
 not here and its field does not hold it. The pipeline never reads these
 keys and round-trips them untouched.
 
@@ -809,7 +809,7 @@ lives at `derived_maps/<map_id>.bpmn`.
   change; without either, when the current file's bytes hash differently
   from `forked_from_hash`. An unknown current mark is no change. A stale copy's
   row says so, and while the As-Is copy the PDD prints is stale, the Process
-  page's line and the Overview's Checklist (*Check the As-Is map*) say so.
+  page's line and the Document's contents say so.
 - **`pdd_role`**: `null` | `as_is` | `to_be`: which PDD slot the map fills
   (one map per slot). At export the viewer renders the copy to PNG and passes
   it as `--pdd-map-image` (As-Is, section 3.1) or `--pdd-tobe-image` (To-Be,
@@ -1271,8 +1271,7 @@ get theirs by the same rule, at every depth, a drafted sub-step's
 [ADR-0024](../docs/adr/0024-step-grain-as-view-time-rollup.md)). The grain
 slider they once fed is cut; the keys stay and are recomputed on every run,
 so they track the current evidence. The viewer reads a step's `app` and
-`screen` from them (the step card's Recorded line, the time per application on
-the Overview). The drafting rule's `screen` is the same value-free label. A
+`screen` from them (the step card's Recorded line). The drafting rule's `screen` is the same value-free label. A
 step with no interactions carries `(element)`, `(screen)` and `(app)`
 placeholders.
 
@@ -1711,7 +1710,7 @@ less detail. Absent on a project that was never analyzed. Lane FX1 cut the
 analysis layer of the product edition that nothing read (the facts, the
 findings and their detectors, the waste, time study, segments, automation
 and efficiency blocks, and the PDD's findings selection `pdd_findings`), and
-2.0.1 the rows of the PDD's sections 5 and 6 the Overview showed
+2.0.1 the rows of the PDD's sections 5 and 6 the viewer showed
 (`pdd_data`, `pdd_time`) with the signature of the steps they were measured
 from (`steps_signature`), raising `format` to 5: the viewer analyzes an
 older file again as the project opens. The keys of an older file are not
@@ -1739,7 +1738,7 @@ read.
 ```
 
 - **`case_quality`** (`case_quality.py`): the gate for run-based surfaces
-  (the Process page's map, the Checklist). `mode` is `markers` when the session has
+  (the Process page's map, the checklist). `mode` is `markers` when the session has
   runs from markers, `implicit` when its one run is the implicit run of a
   session without a recording (C16), else `unsegmented`; `coverage` is the
   fraction of interaction events inside a run (`null` in a session without
@@ -1749,7 +1748,7 @@ read.
   the recorder saw with less detail (a remote or terminal framework, a
   reduced `coverage_hint`, or a mean `confidence` below one half), or `null`
   when every app was recorded in full detail or nothing was recorded. The
-  viewer's Overview shows its `claim` as a warning on the project line. The
+  viewer shows its `claim` as a warning on the Document's project card. The
   claim names apps by their readable names (`stats.json` `meta.app_names`);
   `trust` keeps the machine's word for tooling.
 - **`library_version`** (contract C21): the `version` of the activity
@@ -1778,7 +1777,7 @@ names it:
 ```
 
 The stages that can fail independently: `case_quality` and
-`coverage_caveat`. The viewer's Overview shows a failed transaction check
+`coverage_caveat`. The viewer's Document shows a failed transaction check
 as "this check could not run on this recording", never as a measured
 negative. The PDD reads no analysis stage.
 

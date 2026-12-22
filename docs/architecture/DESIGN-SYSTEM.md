@@ -91,7 +91,7 @@ is defined. The hex tables below are the **light** values.
 | `--warn` | `#b08040` | amber-gold: markers, warnings |
 | `--bad` | `#a05a3a` | rust: errors, destructive, the save state's *Not saved* |
 | `--rec` | `#c04040` | red: recording, danger buttons |
-| `--va` | `#5a8f6a` | green: a ticked act of the Checklist, the Confirmed chip and status |
+| `--va` | `#5a8f6a` | green: something done or right |
 
 `--bnva` and `--nva` are still defined next to `--va` (the product
 edition's waste bars) and nothing reads them.
@@ -154,10 +154,12 @@ byte-copies) by hand in the same commit.
 
 - **Cards and panels**: `--bg-2` (white) fill, `var(--shadow)`, sharp
   `var(--radius)` corners. The timeline pane, the Timeline's side panel,
-  the Process page's map and step card and the Overview's sections follow
-  this. The
-  Overview's Checklist is the exception: an amber wash (`--accent-muted`)
-  inside an `--accent` border.
+  the Process page's map and step card, and the Document's page and the
+  cards beside it follow this.
+- **The document's page** (ADR-0032): a white sheet on the page's ground,
+  the same in both themes, as it prints; a written place has a thin edge, an
+  empty one a dashed edge and its question, and the place the column beside
+  belongs to a blue one.
 - **No narration** (2026-11-13): a screen holds the PM's content, the acts
   and the facts the PM acts on; no line explains how the tool works, who
   fills what or what the PDD does with it (`ui-copy-guard.test.js` keeps
@@ -348,15 +350,15 @@ v1.1.0 walk-through ([docs/To-Do/ui-copy-feedback.md](../To-Do/ui-copy-feedback.
 - A mark explained where it shows: a stretch left out of the analysis on
   the Timeline, *"Left out of the analysis, 1:10 to 1:45. Click it to
   include it again."*
-- A state said in plain words: the Checklist's *Export the PDD*, *"The app
-  keeps no record of an export, so this item is never ticked."*
+- A state said in plain words: *"3 of 10 places in the document are
+  written."*
 
 ## JS colour palettes (data marks)
 
-The timeline's activity bands and the process map render colours into
-inline styles or a `<canvas>`, where CSS variables cannot be read. Those
-palettes therefore live in `theme.js`, each with a light and a dark
-variant, reached through accessors that return the active theme's set:
+The timeline's activity bands take their colour as an inline style, picked
+per application while the lane is drawn. The palette lives in `theme.js`,
+with a light and a dark variant, reached through an accessor that returns
+the active theme's set:
 
 | Accessor | Consumer | Holds |
 |---|---|---|

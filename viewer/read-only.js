@@ -27,7 +27,7 @@
  * Pure: no electron here, and the DOM only where a host is given.
  */
 
-/* The filters of the Overview's transcript list: they change what the list
+/* The filters of the Document page's transcript list: they change what the list
    shows, never the project, so they stay usable. */
 const VIEW_ONLY = [".ov-tr-search", ".ov-tr-speaker", ".ov-tr-during-cb"];
 

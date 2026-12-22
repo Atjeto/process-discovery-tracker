@@ -278,7 +278,7 @@ function isStale(entry, currentSourceHash, currentSourceSig) {
 }
 
 /* A copy drawn before the system labels (2.0.1): a colour or the legend,
-   and no system label. The Map and the Checklist treat it as made before
+   and no system label. Process and the Document treat it as made before
    the steps changed, so Copy again gives the labels. */
 function predatesLabels(xml) {
   const s = String(xml || "");

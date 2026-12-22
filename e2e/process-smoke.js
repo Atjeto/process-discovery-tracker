@@ -403,7 +403,7 @@ function shape(d) {
     await x.P.map();
     const bar = () => x.page.evaluate(() => { const e = document.getElementById("map-view-bar"); return e.hidden ? null : e.textContent.replace(/\s+/g, " ").trim(); });
     i1.bar = await bar();
-    i1.next = await x.page.evaluate(() => { require("./views/overview-view.js"); return (document.getElementById("next-act") || document.getElementById("btn-next-act") || {}).textContent || ""; });
+    i1.next = await x.page.evaluate(() => { return (document.getElementById("next-act") || document.getElementById("btn-next-act") || {}).textContent || ""; });
     await x.page.click("#btn-map-open-asis");
     await x.page.waitForSelector("#refmap-editor-host .djs-container", { timeout: 60000 });
     await wait(500);

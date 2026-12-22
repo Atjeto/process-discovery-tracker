@@ -8,6 +8,25 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **The Overview is the Document, and you write in it** (contract C30,
+  ADR-0032): the PDD as it will print, every section in the order of the Word
+  file, its map and the steps' pictures included.
+  - Each document field and each step's description is a place on the page;
+    an empty one asks its question there. The page follows every change,
+    whichever page it was made on.
+  - The list of contents says what is left, on the section it belongs to: an
+    empty section, steps to check, name or describe, a decision without a
+    condition, transactions to review. A click goes there. It takes the place
+    of the Checklist's list and of *A reader of the next version will miss*.
+  - Over it is the next act with its button, and *Next* in the top bar now
+    does that act: *Next: write the scope* puts the cursor in the scope.
+  - Beside the place you write in are the SME's answer to it and what was
+    said, during the step for a step's description. One click adds a sentence
+    there, with no field to choose.
+  - The pages now stand in the order Timeline, Process, Document.
+- A step whose description comes from the activity library no longer counts as
+  having none, in the contents and in the *Hand off...* dialog.
+
 - **Steps and Map are one page, Process** (contract C29, ADR-0031): the map
   on top, the selected step under it.
   - A box is the step. Click it to see and write it, double-click it to

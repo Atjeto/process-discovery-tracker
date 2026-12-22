@@ -31,7 +31,8 @@ const { recentLabel } = require("../session-summary.js");
 const Steps = require("./steps-view.js");
 const { renderStepsLevel } = Steps;
 const ShowHere = require("../show-here.js");
-const { renderOverviewLevel, hasAnalysisBlocks } = require("./overview-view.js");
+const { renderOverviewLevel } = require("./document-view.js");
+const { hasAnalysisBlocks } = require("../checklist.js");
 const Video = require("./flow-view-video.js");
 const {
   setVideoOverlay, positionPlayhead, videoStartTs, videoTimeToSessionTs,
@@ -196,10 +197,10 @@ function showAnalysisFailure(sentence) {
   host.open = true;
 }
 
-/* The pages that wait for an analysis (the Overview's note, the Process page's line,
+/* The pages that wait for an analysis (the Document page's note, the Process page's line,
    the empty Steps list) say whether one is running, failed or was cancelled.
    They are rendered again when that changes, and only while the recording has
-   no analysis to show (a rendered Overview is never replaced under the
+   no analysis to show (a rendered page is never replaced under the
    analyst's hands). */
 function _rerenderWaiting() {
   const sess = State.getSession();
@@ -537,9 +538,9 @@ async function loadSessionIntoView(folder, opts) {
   if (prevFolder !== folder || !(opts && opts.afterAnalysis)) State.setSelectedStepId(null);
   State.setMultiSelectedStepIds(new Set());
   renderStepsLevel();
-  // The Overview is the default level on load; it reads the freshly loaded
-  // analysis.json, so drawing it here covers the Checklist, the project line
-  // and the document.
+  // The Document page is the default level on load; it reads the freshly loaded
+  // analysis.json, so drawing it here covers the next act, the contents
+  // and the page.
   renderOverviewLevel();
   // P1.10: restore persisted timeline zoom + scroll for this session.
   _wireTimelineScrollPersist();
@@ -670,7 +671,7 @@ async function restoreNewestBackup() {
 
 /* What Restore the newest backup did with the files added after that backup
    (lane FX3, validation pass 3, F27): the attachments are listed again under
-   the document's attachments on the Overview; screenshots stay in the
+   the document's attachments; screenshots stay in the
    folder. "" when there were none. Pure. */
 function restoredFilesLine(listed, screenshots) {
   const files = Array.isArray(listed) ? listed : [];
@@ -678,7 +679,7 @@ function restoredFilesLine(listed, screenshots) {
   let out = "";
   if (files.length) {
     out += " " + (files.length === 1 ? "A file attached after that backup is" : files.length + " files attached after that backup are") +
-      " listed again with the document's attachments on the Overview: " + files.join(", ") + ".";
+      " listed again with the document's attachments: " + files.join(", ") + ".";
   }
   if (shots.length) {
     out += " " + (shots.length === 1 ? "A screenshot added after that backup stays" : shots.length + " screenshots added after that backup stay") +
@@ -731,7 +732,7 @@ function renderSessionPills() {
     : "";
 }
 
-/* Queue a marker deletion into annotations.json.marker_edits (the Overview's
+/* Queue a marker deletion into annotations.json.marker_edits (the project card's
    Remove this end). Mirrors queueSyntheticMarker; the steps follow a moment
    later (scheduleAutoApply). Resolves true when it was saved (a failed save
    has already been shown to the analyst by session.js). */
@@ -1790,7 +1791,7 @@ module.exports = {
   syncTimelineRow,
   // Lane W2: I and O select a stretch.
   stretchKey,
-  // The Overview's marker-problem fixes (overview-view.js).
+  // The marker-problem fixes (project-card.js).
   queueSyntheticMarker, queueMarkerDelete,
   // Lane FX3: the Raw events drawer's rule (renderer.js applyLevel), and
   // what a restored backup says about the files added after it.

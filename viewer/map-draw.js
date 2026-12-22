@@ -32,7 +32,10 @@ function projectText(session) {
   });
 }
 
-function createMapDraw(draw) {
+/* The rules above for any program that writes something from the project:
+   `draw` runs it, `text` is what it is given, `empty` the values of a result
+   without one (the map's { xml: "" }, the page's { page: null }). */
+function createDraw({ draw, text: textOf, empty }) {
   let last = null;      // { folder, text, result }: the newest drawing made
   let waiting = null;   // { folder, text, resolve }: the newest request not started
   let running = false;
@@ -45,7 +48,8 @@ function createMapDraw(draw) {
     let r;
     try { r = await draw({ sessionFolder: job.folder, project: job.text }); }
     catch (e) { r = { ok: false, error: (e && e.message) || String(e) }; }
-    const result = { ok: !!(r && r.ok), xml: (r && r.xml) || "", error: (r && r.error) || "" };
+    const result = { ok: !!(r && r.ok), error: (r && r.error) || "" };
+    for (const k of Object.keys(empty)) result[k] = (r && r[k]) || empty[k];
     // A failure is not kept: asked again, it is tried again.
     last = result.ok ? { folder: job.folder, text: job.text, result } : null;
     running = false;
@@ -55,15 +59,17 @@ function createMapDraw(draw) {
 
   function request(session) {
     const folder = session && session.sessionFolder;
-    const text = projectText(session);
+    const text = textOf(session);
     if (last && !waiting && !running && last.folder === folder && last.text === text) {
       return Promise.resolve(Object.assign({ current: true }, last.result));
     }
-    if (waiting) waiting.resolve({ ok: false, xml: "", error: "", current: false });
+    if (waiting) waiting.resolve(Object.assign({ ok: false, error: "", current: false }, empty));
     return new Promise((resolve) => { waiting = { folder, text, resolve }; run(); });
   }
   return { request, busy: () => running || !!waiting };
 }
+
+const createMapDraw = (draw) => createDraw({ draw, text: projectText, empty: { xml: "" } });
 
 let _shared = null;
 function shared() {
@@ -72,7 +78,7 @@ function shared() {
 }
 
 module.exports = {
-  createMapDraw, projectText,
+  createDraw, createMapDraw, projectText,
   request: (session) => shared().request(session),
   busy: () => (_shared ? _shared.busy() : false),
 };

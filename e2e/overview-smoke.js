@@ -3,20 +3,18 @@
    external_video of a project of 2.0.5. */
 const firstVideo = (a) => (a && Array.isArray(a.external_videos) && a.external_videos[0]) || (a && a.external_video) || null;
 /*
- * Overview e2e smoke: the home of a loaded recording (BA-helper cycle; lane
- * V1 of the step-back review).
+ * Document e2e smoke: the default level of a project (its key stays
+ * "overview"): the PDD as it will print, written in place (ADR-0032,
+ * contract C30), the list of contents and the project's card beside it.
  *
- * Launches the REAL viewer three times and asserts the Overview end to end:
- *   (a) the DEFAULT level is Overview (#session-layout-overview visible,
- *       its level button active, the Timeline layout hidden), laid out at its
- *       full height (the Session view scrolls; L5b small-screen fix);
- *   (b) the home leads with the Checklist (a recording's five acts worded
- *       as acts, the last Hand off, each with its tooltip, one button;
- *       AD-29), the project line (the
- *       reference transaction's steps, not every one's; the video and the
- *       transcript with their Attach), then the document; the findings
- *       feed, its evidence and the "include in PDD" ticks are gone, and no
- *       "More" menu or "Analyze session" button exists anywhere;
+ * Launches the REAL viewer and asserts the level end to end:
+ *   (a) it is the DEFAULT level, and it fills the window: its columns
+ *       scroll, the window does not;
+ *   (b) the page holds the PDD's sections in their order with a place for
+ *       each field; the left column leads with the next act and its one
+ *       button, then the contents (what is still empty or to do, on its
+ *       section), then the project's card (the video and the transcript with
+ *       their Attach);
  *   (c) 2.0.1: no Observations on the Overview, and analysis.json (format
  *       5) without the PDD's rows (pdd_data, pdd_time, steps_signature);
  *   (c2) the moved controls are where they are used (ids kept);
@@ -24,16 +22,14 @@ const firstVideo = (a) => (a && Array.isArray(a.external_videos) && a.external_v
  *       leaves Update the steps, whose click applies; Ctrl+Z after it runs
  *       the analysis again by itself;
  *   (d) the analyst path, walked on the demo: every next act lands where it
- *       says (the reference run open in Steps, each other run that differs
- *       open in Steps, one that does not differ never asked for, the
- *       document open on its first empty field), a done stage shows done,
- *       a field saves undoably, the ten fields (trigger, result, volume
- *       and effort, and improvement included) save to annotations.json, the
- *       line then shrinks to one line with Hand off..., the Recents entry
- *       takes the title; (d6b) lane B-V2: the line of what a reader of the
- *       next version will miss shows under the ready Checklist, opens to its
- *       links, the description entry lands on its step in Steps, and a
- *       description written there takes the step out of it; Export, PDD (.docx) with no As-Is copy hands the PDD
+ *       says (Process on its first step, each other transaction that differs
+ *       open in Process, one that does not differ never asked for, the
+ *       cursor in the document's first empty field), a field saves undoably,
+ *       the ten fields save to annotations.json, the next act then is Hand
+ *       off..., the Recents entry takes the title; (d6b) the steps still to
+ *       describe are on their section of the contents, whose line puts the
+ *       cursor in the first one's place, and a description written there
+ *       takes the step out; Export, PDD (.docx) with no As-Is copy hands the PDD
  *       the map from the runs
  *       (AD-28), and its sections 5 to 7 read as the document's own (the
  *       systems and the information entered, the volume and effort written,
@@ -52,11 +48,11 @@ const firstVideo = (a) => (a && Array.isArray(a.external_videos) && a.external_v
  *       an analysis keeps confirmed, edited, added and hidden steps (Leave
  *       apps out runs one by itself); the log shows only when an analysis
  *       fails, its failure sentence first; Cancel stops one;
- *   (w0) lane W0, launches 4 and 5: the top bar's next act of the Checklist
- *       (a recording, a project made from nothing, one from a video), its
- *       click landing on the Checklist's button, Undo and Redo by mouse and
- *       by keyboard, the map editor and a read-only hand-off hiding them,
- *       the bar on one line at the window's size in both themes;
+ *   (w0) lane W0, launches 4 and 5: the top bar's next act (a recording, a
+ *       project made from nothing, one from a video), which a click does,
+ *       Undo and Redo by mouse and by keyboard, the map editor and a read
+ *       only hand-off hiding them, the bar on one line at the window's size
+ *       in both themes;
  *   (f) zero PAGE ERRORs across the launches.
  *
  * Screenshots of the Overview land in this dir (gitignored):
@@ -66,7 +62,7 @@ const firstVideo = (a) => (a && Array.isArray(a.external_videos) && a.external_v
  * never regenerated in place, and reuses the viewer's own Electron. Unlike
  * session-smoke, a missing deps-bearing Python is a HARD FAIL here: every
  * assertion depends on current pipeline output. It asserts nothing about the
- * PDD's text beyond the document fields it wrote (the PDD lane owns the text).
+ * PDD's text beyond the document fields it wrote and that its headings are the page's (the PDD lane owns the text).
  */
 
 const path = require("path");
@@ -217,6 +213,8 @@ function zipNames(buf) {
 
 const T = 20000;   // the bound on every wait for an observable state
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/* The Document page as its writer last left it: nothing being written. */
+const written = (pg) => pg.waitForSelector('#ov-doc[data-state="written"]', { timeout: 60000 });
 
 (async () => {
   // ---- Prepare the sessions (hard prerequisite) ---------------------------
@@ -255,79 +253,73 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       overviewVisible: vis("#session-layout-overview"),
       flowHidden: vis("#session-layout-flow") === false,
       btnActive: !!(btn && btn.classList.contains("active")),
-      btnFirst: !!(btn && btn.parentElement &&
-        btn === btn.parentElement.querySelector(".view-mode-btn")),
+      order: [...document.querySelectorAll(".view-mode-btn")].map((b) => b.dataset.level),
     };
   }).catch((e) => ({ err: e.message }));
-  record("(a) default level is Overview (visible, button active+first, Timeline hidden)",
-    !!(def && !def.err && def.overviewVisible && def.flowHidden && def.btnActive && def.btnFirst),
+  record("(a) the default level is the Document (visible, its button active, the Timeline hidden), last of Timeline, Process and Document",
+    !!(def && !def.err && def.overviewVisible && def.flowHidden && def.btnActive && same(def.order, ["flow", "steps", "overview"])),
     JSON.stringify(def));
 
-  // (a2) L5b: the Overview is laid out at its full height and the Session view
-  // scrolls, at every window size (it used to be squeezed by the panel above).
-  const fullHeight = await page.evaluate(() => {
-    const ov = document.getElementById("session-layout-overview");
-    const view = document.getElementById("view-session");
-    return { boxH: ov.clientHeight, contentH: ov.scrollHeight, viewScrolls: view.scrollHeight > view.clientHeight };
+  // (a2) The page fills the window and its columns scroll, at every size.
+  await written(page);
+  const fills = await page.evaluate(() => {
+    const view = document.getElementById("view-session"), scroll = document.getElementById("doc-scroll");
+    const box = document.querySelector(".doc-layout").getBoundingClientRect();
+    return { viewStill: view.scrollHeight <= view.clientHeight + 1, sheetScrolls: scroll.scrollHeight > scroll.clientHeight + 200,
+      bottom: Math.round(box.bottom), window: innerHeight, sideways: document.documentElement.scrollWidth > innerWidth };
   }).catch((e) => ({ err: e.message }));
-  record("(a2) the Overview is laid out at its full height (the Session view scrolls instead)",
-    !!(fullHeight && !fullHeight.err && fullHeight.contentH > 200 && fullHeight.contentH <= fullHeight.boxH + 1),
-    JSON.stringify(fullHeight));
+  record("(a2) the Document fills the window: the document scrolls in its column, the window does not, nothing scrolls sideways",
+    !!(fills && !fills.err && fills.viewStill && fills.sheetScrolls && fills.bottom <= fills.window && fills.bottom > fills.window - 40 && !fills.sideways),
+    JSON.stringify(fills));
 
-  // (b) The home: the Checklist first (five acts, one button), the project
-  // line next, then the document.
+  // (b) The page: the PDD's sections and a place for each field; beside it the
+  // next act with one button, the contents, the project's card.
   const home = await page.evaluate(() => {
-    const host = document.getElementById("overview-content");
-    const kids = [...host.children].map((c) => c.id || c.className);
-    const line = document.getElementById("ov-next");
-    const stages = line ? [...line.querySelectorAll(".ov-next-stage")].map((li) =>
-      li.dataset.stage + ":" + (li.classList.contains("done") ? "done" : li.classList.contains("next") ? "next" : "-")) : [];
-    const text = host.textContent || "";
-    const sum = document.querySelector("#ov-summary .ov-summary-line");
-    // Plan D5: the video and the transcript, a row each under the line.
-    const src = document.getElementById("ov-sources");
-    const rows = src ? [...src.querySelectorAll("tr")].map((tr) => ({ head: ((tr.querySelector("th") || {}).textContent || "").trim(),
-      what: ((tr.querySelector("[data-summary]") || {}).textContent || "").trim(),
-      acts: [...tr.querySelectorAll("button")].map((b) => b.id + ":" + b.textContent.trim()),
-      top: Math.round(tr.getBoundingClientRect().top), h: Math.round(tr.getBoundingClientRect().height),
-      cut: [...tr.querySelectorAll("th, td, button")].some((e) => e.scrollWidth > e.clientWidth + 1) })) : null;
+    const text = (el) => ((el || {}).textContent || "").replace(/\s+/g, " ").trim();
+    const next = document.getElementById("ov-next"), side = document.getElementById("doc-side"), paper = document.getElementById("ov-doc");
+    const sum = document.querySelector("#ov-summary .ov-summary-line"), src = document.getElementById("ov-sources");
     return {
-      rows, rowsIn: !!(src && src.closest("#ov-summary")) && !!(sum && src && sum.getBoundingClientRect().bottom <= src.getBoundingClientRect().top + 1),
-      kids,
-      next: line ? line.dataset.next : null,
-      buttons: line ? line.querySelectorAll("button").length : 0,
-      button: ((document.getElementById("btn-ov-next") || {}).textContent || "").trim(),
-      stages,
-      labels: line ? [...line.querySelectorAll(".ov-next-stage")].map((li) => (li.textContent || "").replace("✓", "").trim()) : [],
-      tips: line ? [...line.querySelectorAll(".ov-next-stage")].map((li) => (li.title || "").length) : [],
-      lineLabel: line ? ((line.querySelector(".ov-next-label") || {}).textContent || "").trim() : null,
-      summary: sum ? (sum.textContent || "").replace(/\s+/g, " ").trim() : null,
-      summaryH: sum ? Math.round(sum.getBoundingClientRect().height) : null,
-      removed: document.querySelectorAll(".ov-tile, .ov-facts, .ov-badge, #ov-mark-runs, .ov-export-bar, " +
-        "#btn-ov-export-pdd, #session-summary, .ov-tier2").length,
-      runsSaid: (text.match(/\b4 transactions\b/g) || []).length,
-      oldWords: (text.match(/\bruns?\b|What is left/gi) || []).length,
-      casesSaid: (text.match(/\b4 cases\b/g) || []).length,
-      everyRunCount: /\b30 steps\b|steps confirmed/.test(text),
+      side: [...side.querySelectorAll("#ov-next, #doc-contents, #doc-project")].map((e) => e.id),
+      next: next.dataset.next, say: text(next.querySelector(".ov-next-say")), buttons: next.querySelectorAll("button").length,
+      button: text(document.getElementById("btn-ov-next")),
+      headings: [...paper.querySelectorAll("[data-h]")].map(text),
+      contents: [...document.querySelectorAll("#doc-contents .doc-go")].map((b) => text(b).replace(/ (empty|SME answered)$/, "")),
+      empty: [...document.querySelectorAll('#doc-contents [data-state="empty"]')].length,
+      todos: [...document.querySelectorAll("#doc-contents [data-todo]")].map((b) => [b.dataset.todo, text(b), b.title.length > 20]),
+      places: [...paper.querySelectorAll("[data-doc]")].map((e) => e.dataset.doc),
+      asks: [...paper.querySelectorAll("[data-doc]")].filter((e) => !e.dataset.optional).every((e) => (e.placeholder || "").length > 10),
+      steps: paper.querySelectorAll(".doc-step-head").length, described: paper.querySelectorAll("[data-desc]").length,
+      map: [...paper.querySelectorAll(".doc-map img")].map((i) => i.naturalWidth > 0),
+      beside: document.getElementById("doc-beside").hidden,
+      summary: text(sum),
+      rows: [...src.querySelectorAll("tr")].map((tr) => ({ head: text(tr.querySelector("th")), what: text(tr.querySelector("[data-summary]")),
+        acts: [...tr.querySelectorAll("button")].map((b) => b.id + ":" + text(b)),
+        cut: [...tr.querySelectorAll("th, td, button")].some((e) => e.scrollWidth > e.clientWidth + 1) })),
+      runsSaid: (text(side).match(/\b4 transactions\b/g) || []).length,
+      oldWords: (text(side).match(/\bruns?\b|\bcases?\b|What is left|Checklist/gi) || []).length,
+      everyRunCount: /\b30 steps\b|steps confirmed/.test(text(side)),
     };
   }).catch((e) => ({ err: e.message }));
-  record("(b) AD-29: the home leads with the Checklist (Mark the transactions, Check the steps, Review the other transactions, Write the document, Hand off, each with its tooltip; the first ticked, next the steps, one button), then the project line and the document",
-    !!(home && !home.err && same(home.kids, ["ov-next", "ov-summary", "ov-doc"]) &&
-      home.lineLabel === "Checklist" &&
-      home.next === "pattern" && home.buttons === 1 && home.button === "Check the steps in Process" &&
-      home.stages.join(",") === "runs:done,pattern:next,review:-,document:-,handoff:-" &&
-      same(home.labels, ["Mark the transactions", "Check the steps", "Review the other transactions",
-        "Write the document", "Hand off"]) && home.tips.length === 5 && home.tips.every((n) => n > 20)),
-    JSON.stringify(home));
-  record("(b2) the project line: the name, who recorded it, the transactions said once and the process's 8 steps, each once (not 30 over every transaction); plan D5: under it the video and the transcript, a row each (Video: No video, Attach a video...; Transcript: No transcript, Attach a transcript...), each act once, the rows apart and nothing cut; the removed surfaces stay gone; no run or What is left wording on the home",
-    !!(home && !home.err && home.removed === 0 && home.summaryH > 0 && home.summaryH < 40 &&
-      home.summary === "demo-order-processing · recorded by demo-worker · 4 transactions · 8 steps" &&
-      home.rowsIn && same((home.rows || []).map((r) => [r.head, r.what, r.acts]),
+  const HEADS = ["1. Document control", "2. Purpose and scope", "2.1 Purpose", "2.2 Scope", "2.3 Trigger", "2.4 Result", "2.5 Key contacts", "3. As-Is process",
+    "3.1 As-Is process map", "3.2 Process steps", "4. Variations, rules and exceptions", "4.1 Differences between transactions", "4.2 Business rules",
+    "4.3 Exceptions", "5. Systems and information used", "6. Volume and effort", "7. Improvement and automation scope"];
+  record("(b) the Document holds the PDD's sections in their order, a place that asks its question for each of the ten fields, every step with the place for its description, and the map drawn",
+    !!(home && !home.err && same(home.headings, HEADS) &&
+      ["title", "purpose", "scope", "trigger", "result", "contacts", "business_rules", "exceptions", "effort", "improvement"].every((k) => home.places.filter((p) => p === k).length === 1) &&
+      home.asks && home.steps === 8 && home.described === 8 && home.map.length >= 1 && home.map.every(Boolean)),
+    JSON.stringify(home && { err: home.err, headings: home.headings, places: home.places, asks: home.asks, steps: home.steps, described: home.described, map: home.map }));
+  record("(b) beside it the next act with one button (Check the steps in Process), the contents (the page's sections, the ten empty ones marked, the steps to check on theirs) and the project's card; no transcript and no SME answer: no third column",
+    !!(home && !home.err && same(home.side, ["ov-next", "doc-contents", "doc-project"]) && home.next === "pattern" && home.buttons === 1 &&
+      home.button === "Check the steps in Process" && home.say === "8 steps the recorder wrote have not been checked." &&
+      home.contents[0] === "Title" && home.contents.length === home.headings.length + 1 && home.empty === 10 &&
+      home.todos.some((x) => x[0] === "drafts" && x[1] === "8 steps to check") && home.todos.every((x) => x[2]) && home.beside === true),
+    JSON.stringify(home && { side: home.side, next: home.next, say: home.say, button: home.button, contents: home.contents, empty: home.empty, todos: home.todos, beside: home.beside }));
+  record("(b2) the project's card: the name, who recorded it, the transactions said once and the process's 8 steps, each once (not 30 over every transaction); under it the video and the transcript, a row each with its Attach",
+    !!(home && !home.err && home.summary === "demo-order-processing · recorded by demo-worker · 4 transactions · 8 steps" &&
+      same((home.rows || []).map((r) => [r.head, r.what, r.acts]),
         [["Video", "No video", ["btn-attach-video:Attach a video..."]], ["Transcript", "No transcript", ["btn-attach-transcript:Attach a transcript..."]]]) &&
-      home.rows.every((r) => r.h >= 24 && !r.cut) && home.rows[1].top >= home.rows[0].top + home.rows[0].h &&
-      home.runsSaid === 1 && home.casesSaid === 0 && !home.everyRunCount && home.oldWords === 0),
-    JSON.stringify(home && { removed: home.removed, summary: home.summary, summaryH: home.summaryH, rows: home.rows, rowsIn: home.rowsIn,
-      runsSaid: home.runsSaid, everyRunCount: home.everyRunCount }));
+      home.rows.every((r) => !r.cut) && home.runsSaid === 1 && !home.everyRunCount && home.oldWords === 0),
+    JSON.stringify(home && { summary: home.summary, rows: home.rows, runsSaid: home.runsSaid, everyRunCount: home.everyRunCount, oldWords: home.oldWords }));
 
   // (b3) No findings feed, no evidence, no ticks; no More menu and no Analyze
   // session button anywhere in the window.
@@ -466,22 +458,21 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   // ==== (d) The analyst path, walked: each next act lands where it says ======
   const lineState = () => page.evaluate(() => {
-    const line = document.getElementById("ov-next");
+    const line = document.getElementById("ov-next"), st = require("./checklist.js").pathState(require("./state.js").getSession());
     return line ? {
       next: line.dataset.next,
       ready: line.classList.contains("ov-next-ready"),
-      label: ((line.querySelector(".ov-next-label") || {}).textContent || "").trim(),
-      readyText: ((line.querySelector(".ov-next-ready-text") || {}).textContent || "").trim(),
       button: ((document.getElementById("btn-ov-next") || {}).textContent || "").trim(),
       say: ((line.querySelector(".ov-next-say") || {}).textContent || "").trim(),
-      done: [...line.querySelectorAll(".ov-next-stage.done")].map((li) => li.dataset.stage),
-      stages: line.querySelectorAll(".ov-next-stage").length,
-      height: Math.round(line.getBoundingClientRect().height),
+      done: Object.keys(st.done).filter((k) => st.done[k]),
+      empty: [...document.querySelectorAll('#doc-contents [data-state="empty"]')].map((e) => e.closest("[data-key]").dataset.key),
+      buttons: line.querySelectorAll("button").length,
     } : null;
   });
   const goOverview = async () => {
     await page.locator('.view-mode-btn[data-level="overview"]').click({ timeout: T });
     await page.waitForSelector("#ov-next", { state: "visible", timeout: T });
+    await written(page);
   };
   const stepsLanding = () => page.evaluate(() => {
     const layout = document.getElementById("session-layout-steps");
@@ -529,19 +520,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     walk.afterReview = await lineState();
     for (let k = 0; k < 40 && (readAnno().opened_runs || []).length < walk.landings.review.length; k++) await wait(125);   // the save is asynchronous
     walk.opened = readAnno().opened_runs || [];
-    // 3. The document: the button opens it on its first empty field, with
-    // the cursor in it.
+    // 3. The document: the button puts the cursor in its first empty field.
     await page.locator("#btn-ov-next").click({ timeout: T });
-    await page.waitForFunction(() => {
-      const d = document.getElementById("ov-doc");
-      return !!(d && d.open && document.activeElement && document.activeElement.dataset.doc);
-    }, null, { timeout: T });
-    walk.landings.document = await page.evaluate(() => ({
-      open: document.getElementById("ov-doc").open,
-      focused: document.activeElement.dataset.doc,
-      status: (document.getElementById("ov-doc-status") || {}).textContent,
-      button: ((document.getElementById("btn-ov-next") || {}).textContent || "").trim(),
-    }));
+    await page.waitForFunction(() => !!(document.activeElement && document.activeElement.dataset.doc), null, { timeout: T });
+    walk.landings.document = await page.evaluate(() => {
+      const r = document.activeElement.getBoundingClientRect(), box = document.getElementById("doc-scroll").getBoundingClientRect();
+      return { focused: document.activeElement.dataset.doc, onScreen: r.top >= box.top && r.bottom <= box.bottom };
+    });
   } catch (e) {
     logActionError("(d) path walk", e);
     walk.err = String(e.message).split("\n")[0];
@@ -550,7 +535,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   record("(d1) 'Check the steps in Process' lands on Process with the whole process on the page and its first step selected",
     !!(L.pattern && L.pattern.onSteps && L.pattern.whole && L.pattern.openRuns === 0 && L.pattern.firstStep),
     JSON.stringify({ landing: L.pattern, err: walk.err }));
-  record("(d2) once every step is checked the act is ticked; the next act is the first transaction that differs",
+  record("(d2) once every step is checked the act is done; the next act is the first transaction that differs",
     !!(walk.afterPattern && walk.afterPattern.next === "review" && walk.afterPattern.done.includes("pattern") &&
       walk.afterPattern.button === "Review transaction 2 in Process"),
     JSON.stringify(walk.afterPattern));
@@ -562,10 +547,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     !!(reviewOk && walk.afterReview && walk.afterReview.next === "document" && walk.afterReview.done.includes("review") &&
       walk.opened.length === 2),
     JSON.stringify({ review: L.review, after: walk.afterReview, opened: walk.opened }));
-  record("(d4) 'Write the document' opens the collapsed document with the cursor in its first empty field ('Document · 0 of 10 written')",
-    !!(L.document && L.document.open && L.document.focused === "title" && L.document.status === "0 of 10 written" &&
-      walk.afterReview && walk.afterReview.button === "Write the document"),
-    JSON.stringify(L.document));
+  record("(d4) the next act is then the document's first empty field by name ('Write the title', 0 of 10 written); a click puts the cursor in its place, on screen",
+    !!(L.document && L.document.focused === "title" && L.document.onScreen && walk.afterReview &&
+      walk.afterReview.button === "Write the title" && walk.afterReview.say === "0 of 10 places in the document are written." && walk.afterReview.empty.length === 10),
+    JSON.stringify({ landing: L.document, line: walk.afterReview }));
 
   // 4. A document field saves through the one write path, undoably; then the
   // ten fields, trigger, result, volume and effort, and improvement among them.
@@ -582,10 +567,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const purpose = page.locator('#ov-doc [data-doc="purpose"]');
     await purpose.fill(PURPOSE, { timeout: T });
     await purpose.press("Tab");                          // change fires on leaving the field
-    // AD-29: the count names the fields still to write.
-    await page.waitForFunction(() => (document.getElementById("ov-doc-status") || {}).textContent ===
-      "1 of 10 written. To write: Title, Scope, Trigger, Result, Key contacts, Business rules, Exceptions, " +
-      "Volume and effort, Improvement and automation scope", null, { timeout: T });
+    await page.waitForFunction(() => ((document.querySelector("#ov-next .ov-next-say") || {}).textContent || "") ===
+      "1 of 10 places in the document are written.", null, { timeout: T });
+    docProbe.emptyAfterOne = (await lineState()).empty;
     docProbe.saved = (readAnno().document || {}).purpose;
     // Undo: Ctrl+Z outside a field is the app's undo.
     await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
@@ -595,14 +579,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       return !!(t && t.value === "");
     }, null, { timeout: T });
     docProbe.afterUndoOnDisk = (readAnno().document || {}).purpose || "";
-    docProbe.panelStayedOpen = await page.evaluate(() => document.getElementById("ov-doc").open);
     for (const [k, v] of Object.entries(values)) {
       const el = page.locator('#ov-doc [data-doc="' + k + '"]');
       await el.fill(v, { timeout: T });
       await el.press("Tab");
     }
-    await page.waitForFunction(() => (document.getElementById("ov-doc-status") || {}).textContent === "10 of 10 written",
-      null, { timeout: T });
+    await page.waitForFunction(() => document.getElementById("ov-next").dataset.next === "handoff", null, { timeout: T });
     docProbe.onDisk = readAnno().document || {};
     docProbe.line = await lineState();
     docProbe.summaryName = await page.evaluate(() =>
@@ -623,20 +605,20 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     logActionError("(d5) document fields", e);
     docProbe.err = String(e.message).split("\n")[0];
   }
-  record("(d5) a document field saves to annotations.document (contract C6), and Ctrl+Z takes it back",
-    !!(!docProbe.err && docProbe.saved === PURPOSE && docProbe.afterUndoOnDisk === "" && docProbe.panelStayedOpen),
+  record("(d5) a document field saves to annotations.document (contract C6) and leaves the contents' empty ones, and Ctrl+Z takes it back",
+    !!(!docProbe.err && docProbe.saved === PURPOSE && docProbe.afterUndoOnDisk === "" &&
+      docProbe.emptyAfterOne.length === 9 && !docProbe.emptyAfterOne.includes("purpose")),
     JSON.stringify({ saved: docProbe.saved, afterUndoOnDisk: docProbe.afterUndoOnDisk,
-      panelStayedOpen: docProbe.panelStayedOpen, err: docProbe.err }));
+      empty: docProbe.emptyAfterOne, err: docProbe.err }));
   record("(d6) the ten fields save to annotations.json, Trigger, Result, Volume and effort and Improvement and automation scope under the keys trigger, result, effort and improvement",
     !!(docProbe.onDisk && Object.entries(values).every(([k, v]) => docProbe.onDisk[k] === v) &&
       docProbe.onDisk.notes === "" && docProbe.onDisk.trigger === values.trigger &&
       docProbe.onDisk.result === values.result && docProbe.onDisk.effort === values.effort &&
       docProbe.onDisk.improvement === values.improvement),
     JSON.stringify({ onDisk: docProbe.onDisk }));
-  record("(d6) with the document written, the Checklist shrinks to one short line: no act list, the next act Hand off... (AD-28: no As-Is stage)",
-    !!(docProbe.line && docProbe.line.next === "handoff" && docProbe.line.ready && docProbe.line.stages === 0 &&
-      docProbe.line.label === "Checklist" && docProbe.line.readyText === "Everything before the hand-off is done." &&
-      docProbe.line.button === "Hand off..." && docProbe.line.height > 0 && docProbe.line.height < 60),
+  record("(d6) with the document written, the next act is Hand off..., one line says everything before it is done and no section is empty (AD-28: no As-Is stage)",
+    !!(docProbe.line && docProbe.line.next === "handoff" && docProbe.line.ready && docProbe.line.buttons === 1 &&
+      docProbe.line.say === "Everything before the hand-off is done." && docProbe.line.button === "Hand off..." && docProbe.line.empty.length === 0),
     JSON.stringify({ line: docProbe.line }));
   record("(P3.9) once written, the document title names the project on the project line and in Recent projects",
     docProbe.summaryName === "E2E order intake" && !!docProbe.recent &&
@@ -645,82 +627,48 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   record("lane FX3: the capture's request shows on the project line beside the title that names the project (Request: its code), not only in the tooltip",
     docProbe.request === "Request: demo-order-processing", JSON.stringify({ request: docProbe.request }));
 
-  // (d6b) Lane B-V2: with the Checklist ready, what a reader of the next
-  // version will miss shows under it: one line with the count, closed; open,
-  // its entries are links; the description entry's link lands on its first
-  // step in Steps, and writing that step's description there takes the
-  // step out of the entry.
+  // (d6b) What a reader of the next version will miss is on the section it
+  // belongs to in the contents: the steps to describe on 3.2, whose line puts
+  // the cursor in the first one's place; written there, the step leaves it.
   const missProbe = {};
   try {
     const readMiss = () => page.evaluate(() => {
-      const d = document.getElementById("ov-miss");
-      if (!d) return null;
-      const next = document.getElementById("ov-next");
-      const sum = d.querySelector("summary");
-      const cs = getComputedStyle(sum);
-      return {
-        open: d.open, afterChecklist: !!next && next.nextElementSibling === d,
-        line: ((document.getElementById("ov-miss-line") || {}).textContent || "").trim(),
-        // The native marker is not drawn beside the chevron.
-        marker: cs.listStyleType, chevrons: d.querySelectorAll(".analysis-module-chevron").length,
-        entries: [...d.querySelectorAll(".ov-miss-go")].map((b) => ({ key: b.dataset.miss, text: b.textContent.trim(),
-          // A closed details keeps its content laid out but skipped
-          // (content-visibility): checkVisibility says whether it shows.
-          visible: b.checkVisibility(), h: Math.round(b.getBoundingClientRect().height),
-          size: getComputedStyle(b).fontSize })),
-      };
+      const e = require("./views/document-view.js").missingOf(require("./state.js").getSession()).find((x) => x.key === "descriptions");
+      return { entry: e ? { stepId: e.lead.stepId, count: e.count } : null,
+        todos: [...document.querySelectorAll("#doc-contents [data-todo]")].map((b) => ({ key: b.dataset.todo, step: b.dataset.step || null,
+          text: b.textContent.trim(), size: parseFloat(getComputedStyle(b).fontSize), h: Math.round(b.getBoundingClientRect().height),
+          under: (() => { let li = b.closest("li"); while (li && !li.querySelector(".doc-go")) li = li.previousElementSibling; return li ? li.textContent.trim() : ""; })() })) };
     });
     missProbe.before = await readMiss();
-    await page.locator("#ov-miss summary").click({ timeout: T });
-    missProbe.opened = await readMiss();
-    // The entry and the step it leads to, by the Overview's own rule.
-    missProbe.want = await page.evaluate(() => {
-      const e = require("./views/overview-view.js").missingOf(require("./state.js").getSession())
-        .find((x) => x.key === "descriptions");
-      return e ? { stepId: e.lead.stepId, count: e.count, text: e.text } : null;
-    });
-    await page.locator('#ov-miss .ov-miss-go[data-miss="descriptions"]').click({ timeout: T });
-    await page.waitForSelector("#step-detail #step-desc", { state: "visible", timeout: T });
-    missProbe.landing = Object.assign(await stepsLanding(), {
-      selected: await page.evaluate(() => require("./state.js").getSelectedStepId()) });
-    await page.locator("#step-desc").fill("E2E: check the customer's credit before the order is entered.", { timeout: T });
-    await page.locator("#step-desc").press("Tab");
+    await page.locator('#doc-contents [data-todo="descriptions"]').first().click({ timeout: T });
+    missProbe.landed = await page.waitForFunction((id) => document.activeElement && document.activeElement.dataset.desc === id,
+      (missProbe.before.entry || {}).stepId, { timeout: T }).then(() => true, () => false);
+    await page.keyboard.type("E2E: check the customer's credit before the order is entered.");
+    await page.keyboard.press("Tab");
     for (let k = 0; k < 40; k++) {
-      const s = (readAnno().steps || []).find((x) => x.step_id === (missProbe.want || {}).stepId);
-      if (s && /^E2E: check the customer/.test(s.description || "")) break;
+      const s = (readAnno().steps || []).find((x) => x.step_id === missProbe.before.entry.stepId);
+      if (s && /^E2E: check the customer/.test(s.description || "")) { missProbe.times = (readAnno().steps || []).filter((x) => x.description === s.description).length; break; }
       await wait(125);
     }
-    await goOverview();
-    await page.waitForSelector("#ov-miss", { timeout: T });
+    await written(page);
+    await wait(200);
     missProbe.after = await readMiss();
-    missProbe.afterWant = await page.evaluate(() => {
-      const e = require("./views/overview-view.js").missingOf(require("./state.js").getSession())
-        .find((x) => x.key === "descriptions");
-      return e ? { stepId: e.lead.stepId, count: e.count, text: e.text } : null;
-    });
     await shot(page, "overview-miss-state.png");
   } catch (e) {
     logActionError("(d6b) what a reader will miss", e);
     missProbe.err = String(e.message).split("\n")[0];
   }
-  const mb = missProbe.before, mo = missProbe.opened, mw = missProbe.want;
-  record("(d6b) lane B-V2: with the Checklist ready, one closed line under it says how many things a reader of the next version will miss (the Document's chevron, no native marker)",
-    !missProbe.err && !!mb && !mb.open && mb.afterChecklist && mb.entries.length > 0 &&
-      mb.line === "A reader of the next version will miss " + mb.entries.length + (mb.entries.length === 1 ? " thing" : " things") &&
-      mb.marker === "none" && mb.chevrons === 1 && mb.entries.every((x) => !x.visible),
+  const mb = missProbe.before, ma = missProbe.after;
+  const todoOf = (m) => m && m.todos.find((x) => x.key === "descriptions");
+  record("(d6b) the contents say on 3.2 how many steps are still to describe (12 px or more, at least 20 px high)",
+    !missProbe.err && !!mb && !!mb.entry && !!todoOf(mb) && todoOf(mb).step === mb.entry.stepId && /^3\.2 /.test(todoOf(mb).under) &&
+      todoOf(mb).text === mb.entry.count + (mb.entry.count === 1 ? " step to describe" : " steps to describe") &&
+      mb.todos.every((x) => x.size >= 12 && x.h >= 20),
     JSON.stringify({ before: mb, err: missProbe.err }));
-  record("(d6b) opened, it lists each entry as a link (12 px or more, at least 24 px high), the descriptions among them",
-    !!mo && mo.open && mo.entries.length === mb.entries.length && mo.entries.every((x) => x.visible && x.h >= 24 && parseFloat(x.size) >= 12) &&
-      !!mw && mo.entries.some((x) => x.key === "descriptions" && x.text === mw.text),
-    JSON.stringify({ opened: mo, want: mw }));
-  record("(d6b) the description entry's link opens Steps with its first step selected",
-    !!missProbe.landing && !!mw && missProbe.landing.onSteps && missProbe.landing.selected === mw.stepId,
-    JSON.stringify({ landing: missProbe.landing, want: mw }));
-  record("(d6b) a description written there takes the step out of the entry, and the list stays open",
-    !!mw && !!missProbe.after && missProbe.after.open &&
-      (missProbe.afterWant === null ? mw.count === 1 && !missProbe.after.entries.some((x) => x.key === "descriptions")
-        : missProbe.afterWant.count === mw.count - 1 && missProbe.afterWant.stepId !== mw.stepId),
-    JSON.stringify({ want: mw, afterWant: missProbe.afterWant, after: missProbe.after }));
+  record("(d6b) its line puts the cursor in the first one's place; the description written on the page reaches every time the step was done and takes the step out of the line",
+    missProbe.landed && missProbe.times >= 2 && !!ma &&
+      (mb.entry.count === 1 ? ma.entry === null && !todoOf(ma) : ma.entry.count === mb.entry.count - 1 && ma.entry.stepId !== mb.entry.stepId),
+    JSON.stringify({ landed: missProbe.landed, times: missProbe.times, after: ma }));
 
   // The export renders the maps chosen for the PDD off screen and hands the
   // pipeline an image; record both, so the embed is pinned too (AD-28).
@@ -824,9 +772,14 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     purposePlaceholderGone: !!(first.xml && !first.xml.includes("the business need this process serves")),
     keptAfterExport: (readAnno().document || {}).purpose === PURPOSE,
   };
-  record("(d9) contract C6 end to end: the exported PDD (word/document.xml) carries the Purpose written on the Overview, in place of its placeholder",
+  record("(d9) contract C6 end to end: the exported PDD (word/document.xml) carries the Purpose written on the Document, in place of its placeholder",
     !!(docChecks.purpose && docChecks.title && docChecks.purposePlaceholderGone && docChecks.keptAfterExport),
     JSON.stringify(Object.assign({ xmlBytes: first.xml ? first.xml.length : 0 }, docChecks)));
+
+  const pageHeads = await page.evaluate(() => [...document.querySelectorAll("#ov-doc h2, #ov-doc h3, #ov-doc h4")].map((h) => h.textContent.trim()));
+  const inOrder = (all, part) => { let i = 0; return part.every((p) => { i = all.indexOf(p, i); return i >= 0 && (i += p.length); }); };
+  record("ADR-0032: the exported PDD's headings are the page's, in the page's order",
+    pageHeads.length > 15 && inOrder(docxText(first.xml), pageHeads), JSON.stringify({ n: pageHeads.length, first: pageHeads.slice(0, 4) }));
 
   // 2.0.1: the PDD's section 5 names each system with the information
   // entered in it (no values, no screens, no steps), section 6 prints the
@@ -1146,21 +1099,19 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     fr.busy = await page.evaluate(() => require("./views/flow-view.js").analysisBusy());
     fr.pills = await page.evaluate(() => (document.getElementById("session-pills").textContent || "").replace(/\s+/g, " ").trim());
     fr.after = fs.statSync(analysisFile).mtimeMs;
-    await page.evaluate(() => {
-      const d = document.getElementById("ov-doc");
-      d.open = true;
-      d.querySelector('[data-doc="notes"]').focus();
-    });
+    await written(page);
+    await page.locator("#btn-doc-notes").click({ timeout: T });
+    await page.waitForFunction(() => document.activeElement && document.activeElement.dataset.doc === "notes", null, { timeout: T });
     await page.keyboard.type("E2E: typed after a rename");
     await page.keyboard.press("Tab");
     for (let k = 0; k < 40 && !((readAnno().document || {}).notes || "").startsWith("E2E: typed"); k++) await wait(125);
     fr.typed = (readAnno().document || {}).notes || "";
   } catch (e) {
-    logActionError("(k) the Overview opened after a rename", e);
+    logActionError("(k) the Document opened after a rename", e);
     fr.err = String(e.message).split("\n")[0];
     await shot(page, "fail-overview-open-after-rename.png");
   }
-  record("(k) 2.0.1: a step renamed in Steps, then the Overview opened, analyzes nothing (no status line, analysis.json as it was), and a document field typed there saves",
+  record("(k) 2.0.1: a step renamed in Process, then the Document opened, analyzes nothing (no status line, analysis.json as it was), and a document field typed there saves",
     !!(!fr.err && fr.busy === false && !/Updating steps and map/.test(fr.pills || "") && fr.before === fr.after &&
       fr.typed === "E2E: typed after a rename"),
     JSON.stringify(fr));
@@ -1428,7 +1379,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const tops = kids.map((k) => Math.round(k.getBoundingClientRect().top));
     const bottoms = kids.map((k) => Math.round(k.getBoundingClientRect().bottom));
     const s = require("./state.js").getSession();
-    const Ov = require("./views/overview-view.js");
+    const Ov = require("./checklist.js");
     return {
       next: one("btn-next-act"), undo: one("btn-undo"), redo: one("btn-redo"),
       save: one("save-state"), exportBtn: one("btn-session-export-menu"),
@@ -1442,7 +1393,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   });
   const toLevel = async (pg, l) => { await pg.locator('.view-mode-btn[data-level="' + l + '"]').click({ timeout: T }); await wait(400); };
   const fits = (b) => !!(b && b.oneLine && b.barRight <= b.width && b.levels.every(Boolean) && b.save.shown && b.exportBtn.shown &&
-    (!b.next.shown || (b.next.right <= b.undo.left && b.next.title === (b.next.cut ? "Opens the Checklist. " + b.next.text : "Opens the Checklist."))));
+    (!b.next.shown || (b.next.right <= b.undo.left && !!b.next.title && (!b.next.cut || b.next.title.startsWith(b.next.text + ". ")))));
   const nameOnDisk = (id) => ((readW0().steps || []).find((s) => s.step_id === id) || {}).name;
   if (!normalize(SESSION_W0)) record("(w0) re-normalize the temp recording (prerequisite)", false, "no deps-bearing Python");
   let app4, page4, close4;
@@ -1464,13 +1415,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       await page4.screenshot({ path: path.join(OUT, "overview-w0-topbar-" + theme + "-" + SIZE + ".png"), clip: { x: 0, y: 0, width: w0.levels.steps.width, height: 64 } });
     }
     await page4.evaluate(() => require("./theme.js").setTheme("light"));
-    // The click opens the Overview with the keyboard on the Checklist's button.
-    await toLevel(page4, "steps");
+    // The click does the act: Process with its first unchecked step selected.
+    await toLevel(page4, "flow");
     await page4.locator("#btn-next-act").click({ timeout: T });
-    w0.focused = await page4.waitForFunction(() => document.activeElement && document.activeElement.id === "btn-ov-next", null, { timeout: 5000 })
-      .then(() => true, () => false);
+    w0.landed = await page4.waitForSelector("#step-name", { state: "visible", timeout: 5000 }).then(() => true, () => false);
     w0.afterClick = await topBar(page4);
-    w0.nextAct = await page4.evaluate(() => (document.getElementById("btn-ov-next") || { dataset: {} }).dataset.nextAct || null);
     // A step renamed: Undo takes it back and Redo brings it again, by mouse.
     await PP.on(page4).list("first");
     const row = page4.locator("#step-list .step-row").first();
@@ -1528,8 +1477,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     w0.editorClosed = await topBar(page4);
   } catch (e) { logActionError("W0 recording", e); w0.err = String(e.message).split("\n")[0]; await shot(page4, "fail-overview-w0.png"); }
   const WL = w0.levels || {};
-  record("(w0) a recording: the next act is not on the Overview; on the Timeline and Process it reads the Checklist's next act, " +
-    "the same as the Checklist's rule, with Undo and Redo shown and aria-disabled while nothing was changed",
+  record("(w0) a recording: the next act is not on the Document; on the Timeline and Process it reads the project's next act, " +
+    "the same as the checklist's rule, with Undo and Redo shown and aria-disabled while nothing was changed",
     !w0.err && w0.overview && !w0.overview.next.shown && w0.overview.undo.shown && w0.overview.redo.shown &&
       ["flow", "steps"].every((l) => WL[l] && WL[l].next.shown && WL[l].next.text === "Next: check the steps" &&
         WL[l].next.text === WL[l].rule && WL[l].undo.text === "Undo" && WL[l].redo.text === "Redo" &&
@@ -1537,13 +1486,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
         WL[l].undo.dis === "true" && WL[l].redo.dis === "true"),
     JSON.stringify({ overview: w0.overview && w0.overview.next, levels: Object.keys(WL).map((l) => [l, WL[l].next, WL[l].undo.dis, WL[l].redo.dis]), err: w0.err }));
   record("(w0) the top bar keeps one line at " + SIZE + " in both themes: the levels, the save state and Export readable, the next act before Undo, " +
-    "its tooltip 'Opens the Checklist.' (with the whole text after it when the text is cut)",
+    "its tooltip what a click does (the whole text first when the text is cut)",
     !w0.err && fits(w0.fit_light) && fits(w0.fit_dark) && ["flow", "steps"].every((l) => fits(WL[l])),
     JSON.stringify({ light: w0.fit_light && [w0.fit_light.oneLine, w0.fit_light.barRight, w0.fit_light.next], dark: w0.fit_dark && [w0.fit_dark.oneLine, w0.fit_dark.next] }));
-  record("(w0) a click on the next act opens the Overview with the keyboard on the Checklist's button for that act",
-    !w0.err && w0.focused && w0.afterClick && w0.afterClick.level === "overview" && !w0.afterClick.next.shown &&
-      w0.afterClick.checklistNext === "pattern" && w0.nextAct === "pattern",
-    JSON.stringify({ focused: w0.focused, level: w0.afterClick && w0.afterClick.level, next: w0.afterClick && w0.afterClick.checklistNext, act: w0.nextAct }));
+  record("(w0) a click on the next act does it: check the steps opens Process with the first one selected",
+    !w0.err && w0.landed && w0.afterClick && w0.afterClick.level === "steps" && w0.afterClick.checklistNext === "pattern",
+    JSON.stringify({ landed: w0.landed, level: w0.afterClick && w0.afterClick.level, next: w0.afterClick && w0.afterClick.checklistNext }));
   record("(w0) Undo takes back a typed step name and Redo brings it again, by mouse; each follows the stacks; Redo with nothing to redo does nothing",
     !w0.err && w0.before && w0.before !== w0.name && w0.stacksBefore.undo.dis === "true" &&
       w0.renamed.disk === w0.name && w0.renamed.bar.undo.dis === "false" && w0.renamed.bar.redo.dis === "true" &&
@@ -1603,12 +1551,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     w0b.added = await topBar(page4);
     await page4.locator("#step-desc").fill("Look the customer up in the CRM.", { timeout: T });
     await page4.locator("#step-desc").press("Tab");
-    await page4.waitForFunction(() => /write the document/.test(document.getElementById("btn-next-act").textContent), null, { timeout: T }).catch(() => {});
+    await page4.waitForFunction(() => /write the title/.test(document.getElementById("btn-next-act").textContent), null, { timeout: T }).catch(() => {});
     w0b.written = await topBar(page4);
     await page4.locator("#btn-next-act").click({ timeout: T });
-    w0b.focused = await page4.waitForFunction(() => document.activeElement && document.activeElement.id === "btn-ov-next", null, { timeout: 5000 })
+    w0b.focused = await page4.waitForFunction(() => document.activeElement && document.activeElement.dataset.doc === "title", null, { timeout: T })
       .then(() => true, () => false);
-    w0b.blankAct = await page4.evaluate(() => (document.getElementById("btn-ov-next") || { dataset: {} }).dataset.nextAct || null);
     await page4.click("#btn-new-menu");
     await page4.click("#btn-new-from-video");
     await openedW0(FROM_VIDEO);
@@ -1617,13 +1564,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     w0b.video = await topBar(page4);
   } catch (e) { logActionError("W0 new projects", e); w0b.err = String(e.message).split("\n")[0]; await shot(page4, "fail-overview-w0-new.png"); }
   record("(w0) a project made from nothing: Next: add the steps, then Next: write the steps (0 of 1) once a step is added, " +
-    "then Next: write the document (0 of 10) once it is named and described; a click lands on the Checklist's Write the document",
+    "then Next: write the title (0 of 10) once it is named and described; a click puts the cursor in the title on the Document page",
     !w0b.err && w0b.blank && w0b.blank.next.text === "Next: add the steps" && w0b.blank.undo.dis === "true" &&
       w0b.added.next.text === "Next: write the steps (0 of 1)" && w0b.added.undo.dis === "false" &&
-      w0b.written.next.text === "Next: write the document (0 of 10)" && w0b.written.rule === w0b.written.next.text &&
-      w0b.focused && w0b.blankAct === "document",
+      w0b.written.next.text === "Next: write the title (0 of 10)" && w0b.written.rule === w0b.written.next.text &&
+      w0b.focused,
     JSON.stringify({ blank: w0b.blank && w0b.blank.next.text, added: w0b.added && w0b.added.next.text, written: w0b.written && w0b.written.next.text,
-      focused: w0b.focused, act: w0b.blankAct, err: w0b.err }));
+      focused: w0b.focused, err: w0b.err }));
   record("(w0) a project made from a video opens on the Timeline with Next: add the steps, and Undo empty (another project opened)",
     !w0b.err && w0b.video && w0b.video.level === "flow" && w0b.video.next.shown && w0b.video.next.text === "Next: add the steps" &&
       w0b.video.undo.dis === "true" && w0b.video.redo.dis === "true" && fits(w0b.video),
@@ -1706,37 +1653,43 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       !require("./views/flow-view.js").analysisBusy() && !document.getElementById("run-status");
   }, path.resolve(folder), { timeout: 120000 });
   const smeToLevel = async (pg, l) => { await pg.locator('.view-mode-btn[data-level="' + l + '"]').click({ timeout: T }); await wait(400); };
-  const smeOpenDoc = async (pg) => {
+  /* The Document with the cursor in `key`'s place, by the column's own link
+     when its answer waits. */
+  const smeOpenDoc = async (pg, key) => {
     await smeToLevel(pg, "overview");
-    if (!(await pg.evaluate(() => document.getElementById("ov-doc").open))) await pg.click("#ov-doc > summary", { timeout: T });
-    await wait(200);
+    await written(pg);
+    const go = pg.locator('#doc-beside [data-sme-go="' + key + '"]');
+    if (await go.count()) await go.click({ timeout: T });
+    else await pg.locator('#ov-doc [data-doc="' + key + '"]').click({ timeout: T });
+    await wait(300);
   };
-  // The Overview as a reader sees it, and where each SME line's parts are.
+  // The answer beside the place written in, the other ones waiting, and
+  // where the answer's parts are.
   const smeRead = (pg) => pg.evaluate(() => {
     const hit = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-    const lines = [...document.querySelectorAll("#ov-doc .ov-sme")].map((l) => {
-      const box = l.getBoundingClientRect();
-      const tb = l.querySelector(".ov-sme-text").getBoundingClientRect();
-      const btns = [...l.querySelectorAll("button")];
-      const rects = btns.map((b) => b.getBoundingClientRect());
-      const cell = l.closest(".ov-doc-cell").getBoundingClientRect();
-      return {
-        key: l.dataset.sme, text: l.querySelector(".ov-sme-text").textContent,
+    const beside = document.getElementById("doc-beside"), l = beside.querySelector(".ov-sme");
+    let here = null;
+    if (l) {
+      const box = l.getBoundingClientRect(), tb = l.querySelector(".ov-sme-text").getBoundingClientRect();
+      const btns = [...l.querySelectorAll("button")], rects = btns.map((b) => b.getBoundingClientRect()), col = beside.getBoundingClientRect();
+      here = {
+        key: l.dataset.sme, text: l.textContent.replace(/\s+/g, " ").trim(), answer: l.querySelector(".ov-sme-text").textContent,
         buttons: btns.map((b) => [b.textContent.trim(), b.title]),
         inside: rects.every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5),
         overlap: rects.some((r) => hit(r, tb)) || (rects.length === 2 && hit(rects[0], rects[1])),
-        fits: box.right <= cell.right + 0.5 && l.scrollWidth <= l.clientWidth + 1 && box.width > 0,
+        fits: box.right <= col.right + 0.5 && l.scrollWidth <= l.clientWidth + 1 && box.width > 0,
       };
-    });
+    }
+    const ORDER = ["trigger", "result", "exceptions", "effort"];
+    const others = [...beside.querySelectorAll("[data-sme-go]")].map((b) => b.dataset.smeGo);
     return {
-      lines,
-      from: [...document.querySelectorAll("#ov-doc .ov-sme-from")].map((e) => [e.dataset.smeFrom, e.textContent]),
-      status: ((document.getElementById("ov-doc-status") || {}).textContent || "").trim(),
+      here, keys: ORDER.filter((k) => others.includes(k) || (here && here.key === k)),
+      marked: [...document.querySelectorAll('#doc-contents [data-state="answered"]')].map((e) => e.closest("[data-key]").dataset.key),
       missing: [...document.querySelectorAll("#ov-summary .ov-sme-missing")].map((e) => e.textContent.trim()),
       att: [...document.querySelectorAll("#ov-attach .att-row")].map((r) => [(r.querySelector(".att-file") || {}).textContent || "",
         (r.querySelector(".att-from") || {}).textContent || ""]),
       noPageScroll: document.documentElement.scrollWidth <= innerWidth,
-      fields: Object.fromEntries(["trigger", "result", "exceptions", "effort"].map((k) => [k, (document.querySelector('#ov-doc [data-doc="' + k + '"]') || {}).value])),
+      fields: Object.fromEntries(ORDER.map((k) => [k, (document.querySelector('#ov-doc [data-doc="' + k + '"]') || {}).value])),
     };
   });
   const smeUndo = async (pg) => {
@@ -1769,12 +1722,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       sme.files = await page6.evaluate(() => [...document.querySelectorAll("#tp-files .tp-file-row")].map((r) =>
         [r.querySelector(".tp-text").textContent.trim(), r.querySelector(".tp-meta").textContent.trim()]));
       // Item 1: the answers under their fields.
-      await smeOpenDoc(page6);
-      await page6.locator('#ov-doc [data-doc-cell="trigger"]').scrollIntoViewIfNeeded();
+      await smeOpenDoc(page6, "trigger");
       sme.first = await smeRead(page6);
       await page6.screenshot({ path: path.join(OUT, "overview-sme-" + SIZE + ".png") });
       // Use on an empty Trigger writes it; Ctrl+Z takes it back and the line returns.
-      await page6.click('#ov-doc .ov-sme[data-sme="trigger"] [data-sme-act="use"]', { timeout: T });
+      await page6.click('#doc-beside .ov-sme[data-sme="trigger"] [data-sme-act="use"]', { timeout: T });
       sme.usedOnDisk = await smeWaitDisk((a) => smeDoc(a, "trigger") === SME_ANSWERS.trigger &&
         (a.sme_answers_dismissed || []).includes("trigger"));
       await wait(300);
@@ -1802,7 +1754,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       await page6.locator('#ov-doc [data-doc="result"]').fill("What the analyst typed", { timeout: T });
       await page6.locator('#ov-doc [data-doc="result"]').press("Tab");
       await smeWaitDisk((a) => smeDoc(a, "result") === "What the analyst typed");
-      await page6.click('#ov-doc .ov-sme[data-sme="result"] [data-sme-act="use"]', { timeout: T });
+      await smeOpenDoc(page6, "result");
+      await page6.click('#doc-beside .ov-sme[data-sme="result"] [data-sme-act="use"]', { timeout: T });
       await page6.waitForSelector(".modal-confirm", { timeout: T });
       sme.ask = await page6.evaluate(() => {
         const d = document.querySelector(".modal-confirm");
@@ -1813,13 +1766,14 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       await page6.waitForSelector(".modal-confirm", { state: "detached", timeout: T });
       await wait(300);
       sme.cancelKept = smeDoc(smeAnno(SME_PROJECT), "result") === "What the analyst typed";
-      await page6.click('#ov-doc .ov-sme[data-sme="result"] [data-sme-act="use"]', { timeout: T });
+      await page6.click('#doc-beside .ov-sme[data-sme="result"] [data-sme-act="use"]', { timeout: T });
       await page6.waitForSelector(".modal-confirm", { timeout: T });
       await page6.click(".modal-confirm .modal-ok", { timeout: T });
       sme.replaced = await smeWaitDisk((a) => smeDoc(a, "result") === SME_ANSWERS.result);
       // Dismiss on Exceptions hides it; Ctrl+Z brings it back.
       await wait(300);
-      await page6.click('#ov-doc .ov-sme[data-sme="exceptions"] [data-sme-act="dismiss"]', { timeout: T });
+      await smeOpenDoc(page6, "exceptions");
+      await page6.click('#doc-beside .ov-sme[data-sme="exceptions"] [data-sme-act="dismiss"]', { timeout: T });
       sme.dismissedOnDisk = await smeWaitDisk((a) => (a.sme_answers_dismissed || []).includes("exceptions"));
       await wait(400);
       sme.dismissed = await smeRead(page6);
@@ -1833,7 +1787,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       await page6.keyboard.press("Control+=");
       await wait(600);
       sme.zoom = await page6.evaluate(() => require("electron").webFrame.getZoomFactor());
-      await page6.evaluate(() => document.querySelector('#ov-doc [data-doc-cell="trigger"]').scrollIntoView({ block: "center" }));
       await wait(300);
       sme.at125 = await smeRead(page6);
       // The window as drawn (Playwright's own picture crops a zoomed page to its CSS size).
@@ -1843,7 +1796,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       await page6.keyboard.press("Control+0");
       await wait(400);
       // Use Trigger again, then hand off: the PDD and the zip.
-      await page6.click('#ov-doc .ov-sme[data-sme="trigger"] [data-sme-act="use"]', { timeout: T });
+      await smeOpenDoc(page6, "trigger");
+      await page6.click('#doc-beside .ov-sme[data-sme="trigger"] [data-sme-act="use"]', { timeout: T });
       await smeWaitDisk((a) => smeDoc(a, "trigger") === SME_ANSWERS.trigger);
       await wait(300);
       await page6.click("#btn-session-export-menu");
@@ -1883,8 +1837,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
         !text.slice(at).includes("Delivery note.pdf");
     }
   }
-  const smeL = (r, k) => r && r.lines.find((l) => l.key === k);
-  const smeKeys = (r) => (r ? r.lines.map((l) => l.key) : null);
+  const smeL = (r, k) => !!r && r.keys.includes(k);
+  const smeKeys = (r) => (r ? r.keys : null);
   record("(sme) C24 item 2: the SME's two files in the folder are attachments of the whole project once, from the SME, " +
     "in a save not on the undo stack; the Files tab says From the SME · On the whole project",
     !sme.err && same(sme.adopted, [["Order 10900.msg", "Order 10900.msg", null, "2026-11-12T09:00:00.000Z", true],
@@ -1892,31 +1846,30 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       same(sme.adoptedKey, ["Order 10900.msg", "Price list 2026.xlsx"]) && sme.undoAfterOpen === "true" &&
       same(sme.files, [["Order 10900.msg", "From the SME · On the whole project"], ["Price list 2026.xlsx", "From the SME · On the whole project"]]),
     JSON.stringify({ adopted: sme.adopted, key: sme.adoptedKey, undo: sme.undoAfterOpen, files: sme.files, err: sme.err }));
-  record("(sme) the Overview's attachments say From the SME, and the file not in the folder is said once",
+  record("(sme) the document's attachments say From the SME, and the file not in the folder is said once",
     !sme.err && sme.first && same(sme.first.att, [["Order 10900.msg", "From the SME"], ["Price list 2026.xlsx", "From the SME"]]) &&
       same(sme.first.missing, ["⚠ The SME's file Delivery note.pdf is not in the project folder."]),
     JSON.stringify(sme.first && { att: sme.first.att, missing: sme.first.missing }));
-  record("(sme) C24 item 1: the four answers wait under Trigger, Result, Exceptions and Volume and effort as text, each with Use and Dismiss " +
-    "and their tooltips; the document's line counts them; at " + SIZE + " nothing overlaps or is cut, and the page does not scroll sideways",
-    !sme.err && sme.first && same(smeKeys(sme.first), ["trigger", "result", "exceptions", "effort"]) &&
-      smeL(sme.first, "trigger").text === "The SME wrote: " + SME_ANSWERS.trigger &&
-      sme.first.lines.every((l) => same(l.buttons, [["Use", "Writes the SME's answer into this field."],
-        ["Dismiss", "Hides the SME's answer for this field. Ctrl+Z brings it back."]]) && l.inside && !l.overlap && l.fits) &&
-      sme.first.noPageScroll && / The SME answered 4 questions\.$/.test(sme.first.status),
-    JSON.stringify(sme.first && { lines: sme.first.lines, status: sme.first.status, noPageScroll: sme.first.noPageScroll }));
+  record("(sme) C24 item 1: beside Trigger's place the SME's answer to it as text with Use and Dismiss and their tooltips, the other three named there " +
+    "and marked in the contents; at " + SIZE + " nothing overlaps or is cut, and the page does not scroll sideways",
+    !sme.err && sme.first && same(smeKeys(sme.first), ["trigger", "result", "exceptions", "effort"]) && same(sme.first.marked, sme.first.keys) &&
+      sme.first.here && sme.first.here.key === "trigger" && sme.first.here.answer === SME_ANSWERS.trigger && sme.first.here.text.startsWith("The SME wrote:") &&
+      same(sme.first.here.buttons, [["Use as the trigger", "Writes the SME's answer into this field."],
+        ["Dismiss", "Hides the SME's answer for this field. Ctrl+Z brings it back."]]) && sme.first.here.inside && !sme.first.here.overlap && sme.first.here.fits &&
+      sme.first.noPageScroll,
+    JSON.stringify(sme.first && { here: sme.first.here, keys: sme.first.keys, marked: sme.first.marked, noPageScroll: sme.first.noPageScroll }));
   record("(sme) Use on an empty Trigger writes the answer without a question and dismisses its key (the field and annotations.json), " +
     "no line says where the text came from (lane no-narration); the field edited, the answer's line stays gone; " +
     "Ctrl+Z takes the edit back, a second Ctrl+Z takes Use back (Undone: edit document field Trigger): the old text and the line return",
     !sme.err && sme.usedOnDisk && sme.noAsk && sme.used && sme.used.fields.trigger === SME_ANSWERS.trigger && !smeL(sme.used, "trigger") &&
-      same(sme.used.from, []) && /The SME answered 3 questions/.test(sme.used.status) &&
-      sme.editedOnDisk && sme.edited && !smeL(sme.edited, "trigger") && same(sme.edited.from, []) &&
+      same(sme.used.keys, ["result", "exceptions", "effort"]) && same(sme.used.marked, sme.used.keys) &&
+      sme.editedOnDisk && sme.edited && !smeL(sme.edited, "trigger") &&
       sme.undo1OnDisk && sme.undo1 && sme.undo1.fields.trigger === SME_ANSWERS.trigger && !smeL(sme.undo1, "trigger") &&
-      same(sme.undo1.from, []) &&
-      sme.undoneOnDisk && sme.undone && sme.undone.fields.trigger === "" && !!smeL(sme.undone, "trigger") && same(sme.undone.from, []) &&
+      sme.undoneOnDisk && sme.undone && sme.undone.fields.trigger === "" && !!smeL(sme.undone, "trigger") &&
       /Undone: edit document field Trigger/.test(sme.undoToast || ""),
-    JSON.stringify({ used: sme.used && [sme.used.fields.trigger, smeKeys(sme.used), sme.used.from, sme.used.status],
-      edited: sme.edited && [sme.edited.fields.trigger, smeKeys(sme.edited), sme.edited.from],
-      undo1: sme.undo1 && [sme.undo1.fields.trigger, smeKeys(sme.undo1), sme.undo1.from],
+    JSON.stringify({ used: sme.used && [sme.used.fields.trigger, smeKeys(sme.used), sme.used.marked],
+      edited: sme.edited && [sme.edited.fields.trigger, smeKeys(sme.edited)],
+      undo1: sme.undo1 && [sme.undo1.fields.trigger, smeKeys(sme.undo1)],
       undone: sme.undone && [sme.undone.fields.trigger, smeKeys(sme.undone)], toast: sme.undoToast,
       disk: [sme.usedOnDisk, sme.editedOnDisk, sme.undo1OnDisk, sme.undoneOnDisk] }));
   record("(sme) Use on a field that holds other text asks \"Replace what the field holds with the SME's answer?\" (OK Replace); Cancel keeps the text, Replace writes the answer",
@@ -1928,9 +1881,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       sme.backOnDisk && sme.back && !!smeL(sme.back, "exceptions"),
     JSON.stringify({ dismissed: smeKeys(sme.dismissed), back: smeKeys(sme.back), disk: [sme.dismissedOnDisk, sme.backOnDisk] }));
   record("(sme) at 125% zoom the SME's lines hold at " + SIZE + ": nothing overlaps, nothing is cut, no sideways scroll",
-    !sme.err && Math.abs((sme.zoom || 0) - 1.25) < 0.001 && sme.at125 && sme.at125.lines.length >= 2 &&
-      sme.at125.lines.every((l) => l.inside && !l.overlap && l.fits) && sme.at125.noPageScroll,
-    JSON.stringify({ zoom: sme.zoom, lines: sme.at125 && sme.at125.lines.map((l) => [l.key, l.inside, l.overlap, l.fits]), scroll: sme.at125 && sme.at125.noPageScroll }));
+    !sme.err && Math.abs((sme.zoom || 0) - 1.25) < 0.001 && sme.at125 && sme.at125.here &&
+      sme.at125.here.inside && !sme.at125.here.overlap && sme.at125.here.fits && sme.at125.noPageScroll,
+    JSON.stringify({ zoom: sme.zoom, here: sme.at125 && sme.at125.here, scroll: sme.at125 && sme.at125.noPageScroll }));
   record("(sme) the hand-off's PDD reads the SME's Trigger, lists the two files under Attachments and says Recorded by " + SME_WHO +
     "; the zip carries both files",
     !sme.err && !!smeZip && sme.pddTrigger && sme.pddAttach && sme.pddWho && same(sme.zipFiles, ["Order 10900.msg", "Price list 2026.xlsx"]),
@@ -1964,7 +1917,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       try {
         await smeSettled(page8, SME_RO);
         ro.readOnly = await page8.evaluate(() => !!(require("./state.js").getSession() || {}).readOnly);
-        await smeOpenDoc(page8);
+        await smeOpenDoc(page8, "trigger");
         ro.view = await smeRead(page8);
         await smeToLevel(page8, "flow");
         await page8.click("#tp-tab-files", { timeout: T });
@@ -1977,9 +1930,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   }
   record("(sme) a hand-off opened read only shows the four answers as text with no buttons, adds no file and writes nothing",
     !sme.err && !ro.err && ro.readOnly && ro.view && same(smeKeys(ro.view), ["trigger", "result", "exceptions", "effort"]) &&
-      ro.view.lines.every((l) => l.buttons.length === 0) && / The SME answered 4 questions\.$/.test(ro.view.status) &&
-      !/each waits/.test(ro.view.status) && ro.files === 0 && ro.same,
-    JSON.stringify({ ro: ro.readOnly, keys: smeKeys(ro.view), buttons: ro.view && ro.view.lines.map((l) => l.buttons.length), status: ro.view && ro.view.status,
+      ro.view.here && ro.view.here.answer === SME_ANSWERS.trigger && ro.view.here.buttons.length === 0 && ro.files === 0 && ro.same,
+    JSON.stringify({ ro: ro.readOnly, keys: smeKeys(ro.view), here: ro.view && ro.view.here,
       files: ro.files, same: ro.same, err: ro.err }));
   try { fs.rmSync(SME_BASE, { recursive: true, force: true }); } catch (_) { /* temp */ }
 

@@ -541,7 +541,7 @@ function xlsxRows(files, sheetName) {
   fs.writeFileSync(SHEET, "sku,qty\nA-1,4\n");
   try {
     await level("overview");
-    await page.evaluate(() => { const d = document.getElementById("ov-doc"); if (d) d.open = true; });
+    await page.waitForSelector('#ov-doc[data-state="written"]', { timeout: 60000 });
     await stubOpen(MAIL);
     await page.locator("#btn-ov-attach").click({ timeout: T });
     await page.waitForSelector("#ov-attach .att-row", { timeout: T });
@@ -1254,7 +1254,7 @@ function xlsxRows(files, sheetName) {
   });
   const docField = async (key, value) => {
     await level("overview");
-    await page.evaluate(() => { const d = document.getElementById("ov-doc"); if (d) d.open = true; });
+    await page.waitForSelector('#ov-doc[data-state="written"]', { timeout: 60000 });
     const el = page.locator('#ov-doc [data-doc="' + key + '"]');
     await el.fill(value, { timeout: T });
     await el.press("Tab");
@@ -1706,14 +1706,11 @@ function xlsxRows(files, sheetName) {
     const EZIP = path.join(TMP, "Order to cash call v1.zip");
     const E = { selected: [] };
     const checklist = () => page.evaluate(() => {
-      const line = document.getElementById("ov-next");
-      const b = document.getElementById("btn-ov-next");
-      return line ? { next: line.dataset.next, stages: [...line.querySelectorAll(".ov-next-stage")].map((li) => li.dataset.stage),
-        labels: [...line.querySelectorAll(".ov-next-stage")].map((li) => li.textContent.replace("✓", "").trim()),
-        done: [...line.querySelectorAll(".ov-next-stage.done")].map((li) => li.dataset.stage),
-        button: b ? b.textContent.trim() : null, act: b ? b.dataset.nextAct : null,
-        say: ((line.querySelector(".ov-next-say") || {}).textContent || "").trim(),
-        ready: ((line.querySelector(".ov-next-ready-text") || {}).textContent || "").trim() } : null;
+      const line = document.getElementById("ov-next"), b = document.getElementById("btn-ov-next");
+      const st = require("./checklist.js").pathState(require("./state.js").getSession());
+      const say = line ? ((line.querySelector(".ov-next-say") || {}).textContent || "").trim() : "";
+      return line ? { next: line.dataset.next, stages: st.stages, done: st.stages.filter((k) => st.done[k]),
+        button: b ? b.textContent.trim() : null, say, ready: line.classList.contains("ov-next-ready") ? say : "" } : null;
     });
     const getLevel = () => page.evaluate(() => require("./state.js").getLevel());
     const FULL = { title: "Order to cash call", purpose: "Hand the order call over to the team", scope: "From the call to the sales order",
@@ -2002,25 +1999,25 @@ function xlsxRows(files, sheetName) {
         ["Order to cash call v1 map.svg", "Order to cash call v1 map.bpmn", "Start here.txt"]);
       E.shown = await app.evaluate(() => global.__shownE.slice());
       await level("overview");
-      await page.waitForFunction(() => /^Version 1 was handed off on /.test(((document.querySelector("#ov-next .ov-next-ready-text") || {}).textContent || "")),
+      await page.waitForFunction(() => /^Version 1 was handed off on /.test(((document.querySelector("#ov-next.ov-next-ready .ov-next-say") || {}).textContent || "")),
         null, { timeout: T }).catch(() => {});
       E.after = await checklist();
     } catch (x) { E.err = errText(x); }
-    record("(E1) a project made from a video opens on the Timeline; its Checklist reads Add the steps, Write the steps, Write the document, Hand off, and its button marks the steps on the Timeline",
+    record("(E1) a project made from a video opens on the Timeline; its acts are Add the steps, Write the steps, Write the document, Hand off, and the next one's button marks the steps on the Timeline",
       !E.err && E.level === "flow" && !!E.first &&
-      JSON.stringify(E.first.labels) === JSON.stringify(["Add the steps", "Write the steps", "Write the document", "Hand off"]) &&
-      E.first.next === "steps" && E.first.button === "Mark the steps on the Timeline" && E.first.act === "steps-timeline" &&
+      JSON.stringify(E.first.stages) === JSON.stringify(["steps", "written", "document", "asis", "handoff"]) &&
+      E.first.next === "steps" && E.first.button === "Mark the steps on the Timeline" &&
       E.first.say === "Play the video and press S, or click Add step, where each step starts." && E.afterFirst === "flow",
       JSON.stringify({ err: E.err, level: E.level, first: E.first, afterFirst: E.afterFirst }));
     record("(E2) with steps added, Write the steps counts the steps without a name of their own or a description, and its button opens Steps on the first of them",
-      !E.err && !!E.added && JSON.stringify(E.added.done) === '["steps"]' && E.added.next === "written" &&
+      !E.err && !!E.added && JSON.stringify(E.added.done) === '["steps","asis"]' && E.added.next === "written" &&
       E.added.button === "Write the steps in Process" && E.added.say === "2 of 2 steps have no name of their own or no description." &&
       !!E.oneWritten && E.oneWritten.say === "1 of 2 steps has no name of its own or no description." &&
-      E.selected.length === 2 && E.selected[0] !== E.selected[1] && !!E.written && E.written.next === "document",
+      E.selected.length === 2 && E.selected[0] !== E.selected[1] && !!E.written && E.written.next === "document" && E.written.button === "Write the title",
       JSON.stringify({ added: E.added, oneWritten: E.oneWritten, written: E.written, selected: E.selected }));
     record("(E3) named, described and the document written: the Checklist's one button is Hand off..., and Confirm is asked nowhere (no Confirm transaction, no draft status in Steps)",
       !E.err && !!E.ready && E.ready.ready === "Everything before the hand-off is done." && E.ready.button === "Hand off..." &&
-      E.ready.act === "handoff" && E.ready.stages.length === 0 && !!E.steps && E.steps.confirm === 0 && E.steps.draft === 0 && E.steps.undo === 0,
+      E.ready.next === "handoff" && !!E.steps && E.steps.confirm === 0 && E.steps.draft === 0 && E.steps.undo === 0,
       JSON.stringify({ ready: E.ready, steps: E.steps }));
     record("(E4) Hand off... from the Checklist: its line says what the zip holds (C26: with the Technical details, its steps listing information); the zip's root holds the PDD, the Technical details, the map as a picture and as BPMN and Start here.txt, the project folder leaving out the backups and the log",
       !E.err && E.dialog === "Order to cash call v1.zip is made next to the project folder: the whole project, with the PDD, the Technical details and the process map of version 1." &&

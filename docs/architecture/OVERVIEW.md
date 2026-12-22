@@ -125,7 +125,9 @@ process-discovery-tracker/
 6. **Map.** The Process page draws the map from the steps at every change
    (`draw_map.py`, ADR-0031), without an analysis; `process_map_step.bpmn` is
    the same map laid out for the PDD and the exports. *Draw the To-Be map*
-   copies that file into an editable map under `derived_maps/`.
+   copies that file into an editable map under `derived_maps/`. The Document
+   page shows the PDD the same way (`draw_page.py`, ADR-0032): the analyst
+   writes its fields and the steps' descriptions on it.
 7. **Export.** The viewer runs the pipeline again with `--pdd-out` (and
    `--tech-out` for the Technical details) and the map pictures; the file is
    offered for saving. *Hand off...* makes the PDD and the Technical details

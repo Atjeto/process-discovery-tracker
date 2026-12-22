@@ -376,7 +376,7 @@ async function unreadableAnnotationsPin() {
     JSON.stringify(restore));
   record("lane FX3: a file attached after the restored backup is listed again with the document's attachments (its file kept), and the toast names it",
     !!(!restore.err && JSON.stringify(restore.relisted) === '[{"label":"sop.txt","step":null}]' && restore.fileKept &&
-      /A file attached after that backup is listed again with the document's attachments on the Overview: sop\.txt\./.test(restore.toast || "") &&
+      /A file attached after that backup is listed again with the document's attachments: sop\.txt\./.test(restore.toast || "") &&
       (restore.onOverview || []).some((t) => /sop\.txt/.test(t))),
     JSON.stringify({ relisted: restore.relisted, fileKept: restore.fileKept, toast: restore.toast, onOverview: restore.onOverview }));
   if (restore.err || !restore.readable) await shot(p, "fail-cc-restore-backup.png");
@@ -466,7 +466,7 @@ async function unreadableAnnotationsPin() {
       text: line ? (line.textContent || "").trim() : null,
     };
   }).catch((e) => ({ err: e.message }));
-  record("the session summary is one line on the Overview only (no panel above the levels)",
+  record("the session summary is one line on the Document only (no panel above the levels)",
     !!(summaryHome && !summaryHome.err && summaryHome.oldPanel === 0 && summaryHome.inOverview &&
       summaryHome.outsideOverview === 0 && /\b4 transactions\b/.test(summaryHome.text || "")),
     JSON.stringify(summaryHome));
@@ -527,7 +527,7 @@ async function unreadableAnnotationsPin() {
   // V1 (step-back review 4.2): ONE bar holds New, Open, the three levels, the
   // status line, Export, Help and the theme, in that order; the actions bar,
   // the level bar under it, "Analyze session" and "More" are gone, and the
-  // Overview's one orange button is its next act.
+  // Document's one orange button is its next act.
   await page.click('.view-mode-btn[data-level="overview"]').catch(() => {});
   await wait(400);
   const chrome = await page.evaluate(() => {
@@ -535,8 +535,8 @@ async function unreadableAnnotationsPin() {
     const shown = (el) => !!(el && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0);
     const bar = document.querySelector("header.topbar");
     const inBar = (sel) => [...document.querySelectorAll(sel)].every((el) => bar && bar.contains(el));
-    const order = ["#btn-new-menu", "#btn-recent-menu", '.view-mode-btn[data-level="overview"]', '.view-mode-btn[data-level="flow"]',
-      '.view-mode-btn[data-level="steps"]', "#session-pills",
+    const order = ["#btn-new-menu", "#btn-recent-menu", '.view-mode-btn[data-level="flow"]', '.view-mode-btn[data-level="steps"]',
+      '.view-mode-btn[data-level="overview"]', "#session-pills",
       "#btn-session-export-menu", "#btn-help", "#btn-theme-toggle"]
       .map((sel) => { const el = document.querySelector(sel); return el && bar && bar.contains(el) ? el.getBoundingClientRect().left : null; });
     const levelBtns = [...document.querySelectorAll(".view-mode-btn")];
@@ -565,7 +565,7 @@ async function unreadableAnnotationsPin() {
         .map((b) => (b.textContent || "").trim()),
     };
   }).catch((e) => ({ err: e.message }));
-  record("V1 + AD-29: one top bar holds New, Open, the three levels (Overview, Timeline, Process), the status line, Export, Help and the theme; New and Open are separate menus; no actions bar, no Analyze session, no More menu; one orange button on the Overview; the version is in Help",
+  record("V1 + AD-29: one top bar holds New, Open, the three levels (Timeline, Process, Document), the status line, Export, Help and the theme; New and Open are separate menus; no actions bar, no Analyze session, no More menu; one orange button on the Document; the version is in Help",
     !!(chrome && !chrome.err && chrome.gone === 0 && /^Version \d+\.\d+\.\d+/.test(chrome.version) &&
       chrome.newMenu === "New" && JSON.stringify(chrome.newItems) === JSON.stringify(["New project from a video...", "New empty project..."]) &&
       JSON.stringify(chrome.newItemIds) === JSON.stringify(["btn-new-from-video", "btn-new-blank"]) &&
@@ -575,10 +575,9 @@ async function unreadableAnnotationsPin() {
       chrome.openFolderInMenu && chrome.openFolderLabel === "Open project..." &&
       chrome.analyzeButton === 0 && chrome.moreMenu === 0 && chrome.actionsBar === 0 &&
       JSON.stringify(chrome.bars) === "[true]" && chrome.allInBar && chrome.inOrder &&
-      JSON.stringify(chrome.levels) === JSON.stringify(["◈ Overview", "≡ Timeline", "◯ Process"]) &&
-      JSON.stringify(chrome.titles) === JSON.stringify(["The checklist, the project and the document",
-        "The recording: video, screenshots, transactions and what was said",
-        "The process map, and each step under it"]) &&
+      JSON.stringify(chrome.levels) === JSON.stringify(["≡ Timeline", "◯ Process", "◈ Document"]) &&
+      JSON.stringify(chrome.titles) === JSON.stringify(["The recording: video, screenshots, transactions and what was said",
+        "The process map, and each step under it", "The document as it will print, written in place, and what is still to do"]) &&
       chrome.barHeight > 0 && chrome.barHeight < 60 &&
       chrome.orangeOnOverview.length === 1 && chrome.orangeOnOverview[0] === "Check the steps in Process"),
     JSON.stringify(chrome));
@@ -1100,7 +1099,7 @@ async function unreadableAnnotationsPin() {
     !!(grainGone && !grainGone.err && grainGone.slider === 0 && grainGone.stateGrain === "undefined"),
     JSON.stringify(grainGone));
 
-  // The Overview holds the Checklist, the project line and the document: no
+  // The Document holds the page, the contents and the project's card: no
   // dot strip, business-required editor or candidate cards, and (2.0.1) no
   // Observations, the PDD's rows being the document's alone.
   const STATE_TIMEOUT = 15000;
@@ -1114,7 +1113,7 @@ async function unreadableAnnotationsPin() {
     doc: !!document.getElementById("ov-doc"),
   })).catch((e) => ({ err: e.message }));
   const ovOk = !!(ovGone && !ovGone.err && ovGone.format === 7 && ovGone.gone === 0 && ovGone.doc);
-  record("2.0.1: the Overview holds the document and no Observations (analysis.json format 7); no dot strip, total, editor or candidate cards",
+  record("2.0.1: the Document holds the document and no Observations (analysis.json format 7); no dot strip, total, editor or candidate cards",
     ovOk, JSON.stringify(ovGone));
   if (!ovOk) await shot(page, "fail-overview-no-observations.png");
 

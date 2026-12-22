@@ -1,13 +1,10 @@
 "use strict";
 /*
- * The Overview as the home (BA-helper cycle, item 4; lane V1): the Checklist
- * derived from the session data alone (five acts, each with its tooltip: the
- * As-Is map is not one, AD-28; one short line once every act before the
- * export is done), the project line, and the document (contract C6, with
- * trigger, result and improvement; its status names the empty fields). The
- * words are the owner's (AD-29): transaction for a run, project for what is
- * opened. Fixture sessions go through the same pure builders
- * renderOverviewLevel uses (pathState, documentStatus, overviewHtml).
+ * The checklist (checklist.js), and what the Document page draws from it
+ * beside the page (views/document-view.js sideHtml): the next act with its
+ * one button, the contents with what is still to do, and the project's card
+ * (views/project-card.js). All of it from the session data alone. The words
+ * are the owner's (AD-29): transaction for a run, project for what is opened.
  */
 
 const test = require("node:test");
@@ -15,7 +12,44 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { pathState, documentStatus, overviewHtml, DOC_FIELDS } = require("./views/overview-view.js");
+const { pathState, documentStatus, nextAct, DOC_FIELDS } = require("./checklist.js");
+const { sideHtml } = require("./views/document-view.js");
+const { summaryHtml } = require("./views/project-card.js");
+const { smeHtml } = require("./views/document-beside.js");
+const SmeGives = require("./sme-gives.js");
+
+/* Lookups that call every step pictured and in a system (the unit tests have
+   no project folder and no recording). */
+const ALL_THERE = { shotCount: () => 1, systemOf: () => "SAP", isNarration: () => false };
+
+/* The project's card. */
+const cardOf = (sess) => summaryHtml(sess, sess.stats ? pathState(sess) : null);
+
+/* A page's blocks, as the PDD's writer gives them: every section, the steps
+   of the first transaction under 3.2. */
+function blocksOf(sess) {
+  const h = (level, text, step) => ({ t: "h", level, text, step }), f = (key) => ({ t: "field", key, text: "" });
+  return [{ t: "title", text: "" }, h(1, "1. Document control"), h(1, "2. Purpose and scope"),
+    h(2, "2.1 Purpose"), f("purpose"), h(2, "2.2 Scope"), f("scope"), h(2, "2.3 Trigger"), f("trigger"), h(2, "2.4 Result"), f("result"),
+    h(2, "2.5 Key contacts"), f("contacts"), h(1, "3. As-Is process"), h(2, "3.1 As-Is process map"), h(2, "3.2 Process steps"),
+    ...sess.annotations.steps.map((s) => h(3, "Step: " + s.name, s.step_id)),
+    h(1, "4. Variations, rules and exceptions"), h(2, "4.1 Differences between transactions"), h(2, "4.2 Business rules"), f("business_rules"),
+    h(2, "4.3 Exceptions"), f("exceptions"), h(1, "6. Volume and effort"), f("effort"), h(1, "7. Improvement and automation scope"), f("improvement")];
+}
+const sideOf = (sess, lookups) => sideHtml(sess, blocksOf(sess), lookups || ALL_THERE);
+
+/* The contents as read: [text, its mark or "", the items under it]. */
+function contentsOf(html) {
+  const out = [];
+  for (const m of html.matchAll(/<li class="doc-(c\d|todo)">(.*?)<\/li>/g)) {
+    const words = m[2].replace(/<[^>]*>/g, "|").split("|").map((x) => x.trim()).filter(Boolean);
+    if (m[1] === "todo") out[out.length - 1][2].push(words[0]); else out.push([words[0], words[1] || "", []]);
+  }
+  return out;
+}
+const marked = (html) => contentsOf(html).filter((c) => c[1] || c[2].length);
+const nextOf = (html) => ({ next: (/id="ov-next" data-next="(\w+)"/.exec(html) || [])[1],
+  say: (/<p class="ov-next-say">([^<]*)<\/p>/.exec(html) || [])[1], button: (/id="btn-ov-next"[^>]*>([^<]*)<\/button>/.exec(html) || [])[1] });
 
 const t = (min) => new Date(Date.UTC(2026, 4, 17, 9, min)).toISOString();
 
@@ -119,15 +153,7 @@ test("the line says how many other runs differ from the first", () => {
   checkAll(sess);
   const st = pathState(sess);
   assert.equal(st.differing, 2, "runs 2 and 3 have other steps than run 1");
-  const html = overviewHtml(sess);
-  assert.ok(html.includes(">Review transaction 2 in Process</button>"));
-  assert.ok(html.includes('<div class="ov-next-say">2 transactions differ from transaction 1.</div>'));
-  // The review act (its button, its tooltip and its sentence) asks for no
-  // confirming.
-  const act = (html.match(/<button[^>]*id="btn-ov-next"[^>]*>[^<]*<\/button>/) || [""])[0] +
-    (html.match(/<div class="ov-next-say">[^<]*<\/div>/) || [""])[0];
-  assert.ok(act.includes("Review transaction 2") && act.includes("differ from transaction 1"), act);
-  assert.ok(!/Confirm/.test(act), "the review act asks for no Confirm");
+  assert.deepEqual(nextOf(sideOf(sess)), { next: "review", say: "2 transactions differ from transaction 1.", button: "Review transaction 2 in Process" });
 });
 
 test("lane FX1: Review points at a transaction that differs, and the sentence is about the one it opens", () => {
@@ -140,9 +166,7 @@ test("lane FX1: Review points at a transaction that differs, and the sentence is
   assert.equal(st.differing, 1);
   assert.equal(st.nextOther.caseId, "c3", "the transaction that differs, before the one that does not");
   assert.equal(st.nextDiffers, true);
-  let html = overviewHtml(sess);
-  assert.ok(html.includes(">Review transaction 3 in Process</button>"), html.slice(0, 600));
-  assert.ok(html.includes('<div class="ov-next-say">1 transaction differs from transaction 1.</div>'));
+  assert.deepEqual(nextOf(sideOf(sess)), { next: "review", say: "1 transaction differs from transaction 1.", button: "Review transaction 3 in Process" });
   openRuns(sess, "c3");
   st = pathState(sess);
   // Transaction 2 does not differ: nothing is owed for it, so the review is
@@ -151,9 +175,9 @@ test("lane FX1: Review points at a transaction that differs, and the sentence is
   assert.equal(st.nextDiffers, false);
   assert.equal(st.done.review, true, "a transaction that does not differ need not be opened");
   assert.equal(st.next, "document");
-  html = overviewHtml(sess);
-  assert.ok(!html.includes(">Review transaction 2 in Process</button>"));
-  assert.ok(!html.includes("does not differ"));
+  const html = sideOf(sess);
+  assert.equal(nextOf(html).button, "Write the title");
+  assert.ok(!html.includes("to review"));
 });
 
 test("the review is owed only for a transaction that differs: one that differs and is not opened keeps it open", () => {
@@ -186,7 +210,7 @@ test("lane FX1: a step that happens only under a condition and was not done is n
   const st = pathState(sess);
   assert.equal(st.differing, 0, "transaction 2 did not do b, which happens only when the customer asks");
   assert.equal(st.done.review, true, "no transaction differs: nothing to review");
-  assert.ok(!overviewHtml(sess).includes("Review transaction 2"));
+  assert.ok(!cardOf(sess).includes("Review transaction 2"));
 });
 
 test("a stored first run (pattern_run) still gives the order: run 1 is then one of the other runs", () => {
@@ -234,7 +258,7 @@ test("AD-28: the acts are the transactions, the steps, the other transactions, t
     assert.deepEqual(Object.keys(after.done), ["runs", "pattern", "review", "document", "asis", "handoff"]);
     assert.equal(after.done.asis, true);
     assert.deepEqual([before.next, after.next], ["handoff", "handoff"]);
-    const html = overviewHtml(session({ sessionFolder: null, annotations: { steps: [] } }));
+    const html = cardOf(session({ sessionFolder: null, annotations: { steps: [] } }));
     assert.ok(!html.includes('data-stage="map"') && !html.includes("As-Is map"), "no As-Is stage on the line");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -264,40 +288,48 @@ test("documentStatus counts the ten fields that fill a placeholder and names the
   assert.deepEqual(DOC_FIELDS.filter((f) => f.optional).map((f) => f.key), ["request", "notes"], "never owed");
 });
 
-/* ---- overviewHtml: the home's structure ------------------------------------ */
+/* ---- Beside the page: the next act, the contents, the project ---------------- */
 
-test("the Overview leads with the Checklist and its one button; each act is worded as an act, with a tooltip", () => {
-  const html = overviewHtml(session());
-  assert.ok(html.startsWith('<div class="ov-next" id="ov-next" data-next="pattern">'), html.slice(0, 80));
-  assert.ok(html.includes('<span class="ov-next-label">Checklist</span>'));
-  assert.ok(!html.includes("What is left"));
+test("the next act leads, with its one button; the contents mark what is empty and what is to do", () => {
+  const html = sideOf(session());
+  assert.ok(html.startsWith('<section class="doc-card" id="ov-next" data-next="pattern">'), html.slice(0, 90));
+  assert.deepEqual(nextOf(html), { next: "pattern", say: "5 steps the recorder wrote have not been checked.", button: "Check the steps in Process" });
   assert.equal((html.match(/id="btn-ov-next"/g) || []).length, 1, "one button for the next act");
-  assert.ok(/<li class="ov-next-stage done" data-stage="runs" title="[^"]+"><span class="ov-next-mark" aria-hidden="true">✓<\/span>Mark the transactions<\/li>/.test(html),
-    "a done act is ticked");
-  assert.ok(/<li class="ov-next-stage next" data-stage="pattern" title="[^"]+">Check the steps<\/li>/.test(html));
-  assert.ok(html.includes(">Check the steps in Process</button>"));
-  assert.ok(html.includes('<div class="ov-next-say">5 steps the recorder wrote have not been checked.</div>'));
-  const items = [...html.matchAll(/<li class="ov-next-stage[^"]*" data-stage="(\w+)" title="([^"]+)">(?:<span[^>]*>✓<\/span>)?([^<]+)<\/li>/g)]
-    .map((m) => [m[1], m[3], m[2].length > 20]);
-  assert.deepEqual(items, [
-    ["runs", "Mark the transactions", true], ["pattern", "Check the steps", true],
-    ["review", "Review the other transactions", true], ["document", "Write the document", true],
-    ["handoff", "Hand off", true]], "five acts, each with a tooltip that says what it means");
-  assert.ok(!html.includes("Export the PDD"), "exporting the PDD alone is no act of the Checklist");
+  assert.deepEqual(marked(html), [["Title", "empty", []], ["2.1 Purpose", "empty", []], ["2.2 Scope", "empty", []], ["2.3 Trigger", "empty", []],
+    ["2.4 Result", "empty", []], ["2.5 Key contacts", "empty", []], ["3.2 Process steps", "", ["5 steps to check", "5 steps to describe"]],
+    ["4.1 Differences between transactions", "", ["2 transactions to review"]], ["4.2 Business rules", "empty", []], ["4.3 Exceptions", "empty", []],
+    ["6 Volume and effort", "empty", []], ["7 Improvement and automation scope", "empty", []]]);
+  assert.equal(contentsOf(html).length, 17, "every section is listed, marked or not");
 });
 
-test("once every stage before the hand-off is done, the line shrinks to one short line with Hand off..., and the document opens", () => {
+test("before the page is written there is the next act and no contents", () => {
+  const html = sideHtml(session(), null, ALL_THERE);
+  assert.equal(nextOf(html).next, "pattern");
+  assert.ok(!html.includes("doc-contents"));
+});
+
+test("once everything before the hand-off is done, one line says so with Hand off..., and nothing is marked", () => {
   const sess = session({});
   checkAll(sess);
   openRuns(sess, "c2", "c3");
   sess.annotations.document = Object.assign({}, FULL_DOC);
-  const html = overviewHtml(sess);
-  assert.ok(html.startsWith('<div class="ov-next ov-next-ready" id="ov-next" data-next="handoff">'), html.slice(0, 90));
-  assert.ok(html.includes('<span class="ov-next-label">Checklist</span><span class="ov-next-ready-text">Everything before the hand-off is done.</span>'));
-  assert.ok(!html.includes("ov-next-stage"), "no stage list");
-  assert.ok(/<button type="button" class="primary" id="btn-ov-next" data-next-act="handoff" title="[^"]+">Hand off\.\.\.<\/button>/.test(html), html.slice(0, 400));
-  assert.ok(html.includes('<details class="analysis-section analysis-module ov-doc" id="ov-doc" open>'), "the home leads with the document");
-  assert.ok(overviewHtml(sess, null, false).includes('id="ov-doc">'), "a document the analyst closed stays closed");
+  for (const s of sess.annotations.steps) s.description = "What is done.";
+  const html = sideOf(sess);
+  assert.ok(html.includes('class="doc-card ov-next-ready" id="ov-next"'), html.slice(0, 90));
+  assert.deepEqual(nextOf(html), { next: "handoff", say: "Everything before the hand-off is done.", button: "Hand off..." });
+  assert.deepEqual(marked(html), []);
+});
+
+test("Write the document names the first empty place and leads to it", () => {
+  const sess = session({});
+  checkAll(sess);
+  openRuns(sess, "c2", "c3");
+  sess.annotations.document = { title: "Order intake", purpose: "Why", trigger: "An order e-mail" };
+  assert.deepEqual(nextOf(sideOf(sess)), { next: "document", say: "3 of 10 places in the document are written.", button: "Write the scope" });
+  for (const f of DOC_FIELDS) {
+    const doc = Object.assign({}, FULL_DOC, { [f.key]: "" });
+    if (!f.optional) assert.equal(nextAct(pathState(Object.assign({}, sess, { annotations: Object.assign({}, sess.annotations, { document: doc }) }))).button, "Write " + f.the);
+  }
 });
 
 test("lane FX2: an As-Is map made before the steps changed is a Checklist item, and the PDD is not ready meanwhile", () => {
@@ -316,40 +348,34 @@ test("lane FX2: an As-Is map made before the steps changed is a Checklist item, 
   assert.ok(fs2.existsSync(path.join(sess.sessionFolder, e.file)));
   let st = pathState(sess);
   assert.equal(st.ready, true, "made from the steps as they are: nothing to check");
-  assert.ok(!overviewHtml(sess).includes('data-stage="asis"'));
+  assert.ok(!sideOf(sess).includes('data-todo="asis"'));
   sess.annotations.steps[0].name = "Look up the customer";
   st = pathState(sess);
   assert.equal(st.asIsStale, true);
   assert.equal(st.done.asis, false);
   assert.equal(st.next, "asis");
   assert.equal(st.ready, false, "the Checklist no longer says the PDD is ready");
-  const html = overviewHtml(sess);
-  assert.ok(/<li class="ov-next-stage next" data-stage="asis" title="The PDD prints an edited map that is older than the steps\.">Choose the map the PDD prints<\/li>/.test(html), html.slice(0, 900));
-  assert.ok(html.includes('data-next-act="asis"'));
-  assert.ok(html.includes(">Choose the map in Process</button>"));
-  assert.ok(html.includes('<div class="ov-next-say">The PDD prints an edited map made before the steps changed, not the process map.</div>'));
-  // Still listed, not done, while an earlier act is the next one.
+  assert.deepEqual(nextOf(sideOf(sess)), { next: "asis", button: "Choose the map in Process",
+    say: "The PDD prints an edited map made before the steps changed, not the process map." });
+  // Still marked in the contents while an earlier act is the next one.
   sess.annotations.document.purpose = "";
-  const html2 = overviewHtml(sess);
-  assert.ok(/<li class="ov-next-stage" data-stage="asis" title="[^"]+">Choose the map the PDD prints<\/li>/.test(html2));
+  assert.deepEqual(contentsOf(sideOf(sess)).find((c) => c[0] === "3.1 As-Is process map"), ["3.1 As-Is process map", "", ["An older map is printed"]]);
 });
 
-test("with no transactions, the Checklist carries the mark-transactions instruction and button", () => {
+test("with no transactions, the next act is the instruction and the button that mark them", () => {
   const sess = session({ stats: { meta: { worker_id: "w1" }, case_stats: [] } });
   for (const s of sess.annotations.steps) s.case_id = null;
-  const html = overviewHtml(sess);
-  assert.ok(html.includes('data-next="runs"'));
-  assert.ok(html.includes("This recording has no transactions marked."));
-  assert.ok(html.includes("choose Start a transaction here."));
-  assert.ok(!html.includes("Apply marker changes"), "D4: the transactions marked reach the steps by themselves");
-  assert.ok(html.includes(">Mark the transactions on the Timeline</button>"));
+  const next = nextOf(sideOf(sess));
+  assert.equal(next.next, "runs");
+  assert.ok(next.say.startsWith("This recording has no transactions marked.") && next.say.endsWith("choose Start a transaction here."), next.say);
+  assert.equal(next.button, "Mark the transactions on the Timeline");
 });
 
 test("the project line: name, who recorded it, the transactions and the steps of the process, each once", () => {
   const sess = session({});
   checkAll(sess);
   sess.annotations.steps.find((s) => s.step_id === "b").state = "hidden";
-  const html = overviewHtml(sess);
+  const html = cardOf(sess);
   assert.ok(html.includes('<strong class="ov-summary-name">Order intake</strong>'));
   assert.ok(html.includes("recorded by w1"));
   assert.ok(html.includes('<span data-summary="runs">3 transactions</span>'));
@@ -357,61 +383,61 @@ test("the project line: name, who recorded it, the transactions and the steps of
   assert.ok(!/steps confirmed|of \d+ steps/.test(html), "no count summed over every transaction");
   assert.ok(!html.includes("0s ·") && !/ · \d+m\d+s · /.test(html), "no recording length");
   sess.annotations.pattern_run = { case_id: "c2", confirmed_at: null };
-  assert.ok(overviewHtml(sess).includes('<span data-summary="steps">4 steps</span>'), "whichever transaction gives the order");
+  assert.ok(cardOf(sess).includes('<span data-summary="steps">4 steps</span>'), "whichever transaction gives the order");
 });
 
 test("lane FX1: the capture app's default request never names the project: the folder's name does", () => {
   const sess = session({ sessionFolder: "D:/SME/20260925-085516",
     manifest: { engagement_id: "default", engagement_name: "Default engagement" } });
-  let html = overviewHtml(sess);
+  let html = cardOf(sess);
   assert.ok(html.includes('<strong class="ov-summary-name">20260925-085516</strong>'), html.slice(0, 900));
   assert.ok(!html.includes("Default engagement") && !/>default</.test(html));
   delete sess.stats;                                 // before the analysis: the same name
-  html = overviewHtml(sess);
+  html = cardOf(sess);
   assert.ok(html.includes('<strong class="ov-summary-name">20260925-085516</strong>'));
   const win = session({ sessionFolder: ["C:", "Users", "sme", "20260925-085517"].join(String.fromCharCode(92)),
     manifest: { engagement_id: "default" } });
-  assert.ok(overviewHtml(win).includes('<strong class="ov-summary-name">20260925-085517</strong>'), "a Windows path");
+  assert.ok(cardOf(win).includes('<strong class="ov-summary-name">20260925-085517</strong>'), "a Windows path");
   const coded = session({ manifest: { engagement_id: "REQ-2026-042", config: { engagement_name: "Default engagement" } } });
-  assert.ok(overviewHtml(coded).includes('<strong class="ov-summary-name">REQ-2026-042</strong>'));
+  assert.ok(cardOf(coded).includes('<strong class="ov-summary-name">REQ-2026-042</strong>'));
 });
 
 test("lane FX3: the capture's request shows on the project line, its code next to its name, never only in the tooltip", () => {
   // The request names the project: its code beside its name.
-  let html = overviewHtml(session({}));
+  let html = cardOf(session({}));
   assert.ok(html.includes('<strong class="ov-summary-name">Order intake</strong> <span class="ov-summary-code" data-summary="request">(eng-1)</span>'), html.slice(0, 900));
   // The document title (or the recording's name) names the project: the request is a part of its own.
   const titled = session({});
   titled.annotations.document = { title: "Supplier invoices" };
-  html = overviewHtml(titled);
+  html = cardOf(titled);
   assert.ok(html.includes('<strong class="ov-summary-name">Supplier invoices</strong> · <span data-summary="request">Request: Order intake (eng-1)</span>'), html.slice(0, 900));
-  const named = overviewHtml(session({ manifest: { engagement_id: "REQ-2026-042", engagement_name: "Invoice intake review", label: "Invoices with Sam" } }));
+  const named = cardOf(session({ manifest: { engagement_id: "REQ-2026-042", engagement_name: "Invoice intake review", label: "Invoices with Sam" } }));
   assert.ok(named.includes('<strong class="ov-summary-name">Invoices with Sam</strong> · <span data-summary="request">Request: Invoice intake review (REQ-2026-042)</span>'));
   // A code alone names the project and is not repeated; the defaults show nothing.
-  const coded = overviewHtml(session({ manifest: { engagement_id: "REQ-2026-042" } }));
+  const coded = cardOf(session({ manifest: { engagement_id: "REQ-2026-042" } }));
   assert.ok(coded.includes('<strong class="ov-summary-name">REQ-2026-042</strong>') && !coded.includes('data-summary="request"'));
-  const defaults = overviewHtml(session({ manifest: { engagement_id: "default", engagement_name: "Default engagement" } }));
+  const defaults = cardOf(session({ manifest: { engagement_id: "default", engagement_name: "Default engagement" } }));
   assert.ok(!defaults.includes('data-summary="request"'));
 });
 
 test("the project line names the SME when the capture app's Profile recorded a name, else the Windows login", () => {
   const sess = session({ manifest: { engagement_id: "eng-1", engagement_name: "Order intake",
     config: { worker: { id: "w1", name: "Ana Novak" } } } });
-  assert.ok(overviewHtml(sess).includes("recorded by Ana Novak"));
+  assert.ok(cardOf(sess).includes("recorded by Ana Novak"));
   sess.manifest.config.worker.name = "W1";
-  assert.ok(overviewHtml(sess).includes("recorded by w1"), "a name that only repeats the login is the login");
+  assert.ok(cardOf(sess).includes("recorded by w1"), "a name that only repeats the login is the login");
 });
 
 test("the project line's tooltip names the capture's request (AD-30), never as the project, and not the capture app's default", () => {
   const titleOf = (html) => { const m = /<div class="ov-summary-line"(?: title="([^"]*)")?>/.exec(html); return m ? m[1] || "" : null; };
-  const set = titleOf(overviewHtml(session({})));
+  const set = titleOf(cardOf(session({})));
   assert.ok(set.startsWith("Request: Order intake (eng-1) · Analyzed "), set);
   assert.ok(!/project/i.test(set), set);
-  const defaults = titleOf(overviewHtml(session({ manifest: { engagement_id: "default", engagement_name: "Default engagement" } })));
+  const defaults = titleOf(cardOf(session({ manifest: { engagement_id: "default", engagement_name: "Default engagement" } })));
   assert.ok(defaults.startsWith("Analyzed ") && !/request|default|project/i.test(defaults), defaults);
   const bare = session({ manifest: { engagement_id: "default" } });
   bare.stats.meta = {};
-  assert.equal(titleOf(overviewHtml(bare)), "", "nothing to say: no tooltip");
+  assert.equal(titleOf(cardOf(bare)), "", "nothing to say: no tooltip");
 });
 
 test("the marker warnings name the transaction in the new words; a label that only numbers it is left out (AD-29)", () => {
@@ -419,14 +445,14 @@ test("the marker warnings name the transaction in the new words; a label that on
   const marker = (sec, type, label) => ({ type: "marker", timestamp: at(sec), data: { marker_type: type, label: label || null } });
   const sess = session({ events: [{ type: "activity", timestamp: at(0) }, marker(30, "end"),
     marker(60, "start", "Run 2"), marker(62, "end"), marker(300, "start", "Order entry")] });
-  const html = overviewHtml(sess);
-  const warn = html.slice(html.indexOf('class="ov-summary-warn"'), html.indexOf('id="ov-doc"'));
+  const html = cardOf(sess);
+  const warn = html.slice(html.indexOf('class="ov-summary-warn"'));
   assert.ok(warn.includes("⚠ The end at 0:30 has no open transaction to end."), warn);
   assert.ok(warn.includes("⚠ The transaction at 1:00 is only 2s long (accidental?)"), warn);
   assert.ok(warn.includes('⚠ The transaction "Order entry" at 5:00 has no end.'), warn);
   assert.ok(warn.includes('data-fix="close-start">End it where the recording ends</button>'), "the fix stays");
   assert.ok(!/\bRun\b|unlabeled|matching End|open Start/.test(warn), warn);
-  const numbered = overviewHtml(session({ events: [{ type: "activity", timestamp: at(0) }, marker(60, "start", "Transaction 2")] }));
+  const numbered = cardOf(session({ events: [{ type: "activity", timestamp: at(0) }, marker(60, "start", "Transaction 2")] }));
   assert.ok(numbered.includes("⚠ The transaction at 1:00 has no end."), "the capture app's own number is not repeated");
 });
 
@@ -439,7 +465,7 @@ function sourceRows(html) {
 }
 
 test("plan D5: the video and the transcript are rows of their own under the project line, each with its acts named with its object", () => {
-  const none = overviewHtml(session({}));
+  const none = cardOf(session({}));
   const line = none.slice(none.indexOf('class="ov-summary-line"'), none.indexOf('<table class="ov-sources"'));
   assert.ok(line.length > 0 && !/btn-attach|No video|No transcript/.test(line), "the project line says only what it says about the project");
   assert.deepEqual(sourceRows(none), [
@@ -448,7 +474,7 @@ test("plan D5: the video and the transcript are rows of their own under the proj
   ]);
   assert.ok(none.includes('<caption class="sr-only">'), "the table says what it holds to a screen reader");
   // A recording's own video and a transcript made from a Teams file.
-  const both = overviewHtml(session({ recordingAvailable: true, recordingPath: "C:\\rec\\Order call.mp4",
+  const both = cardOf(session({ recordingAvailable: true, recordingPath: "C:\\rec\\Order call.mp4",
     transcript: { version: 1, segments: [], source_file: "transcript/Order call.vtt" } }));
   assert.deepEqual(sourceRows(both), [
     { key: "video", head: "Video", what: "Order call.mp4", acts: ["btn-attach-video:Replace the video..."] },
@@ -456,7 +482,7 @@ test("plan D5: the video and the transcript are rows of their own under the proj
       acts: ["btn-attach-transcript:Replace the transcript...", "btn-remove-transcript:Remove the transcript"] },
   ]);
   // One video the analyst attached: its name, Replace, Remove and Add.
-  const one = overviewHtml(session({ annotations: Object.assign(session().annotations,
+  const one = cardOf(session({ annotations: Object.assign(session().annotations,
     { external_videos: [{ id: "v1", path: "video/first call.webm", offset_ms: 0 }] }),
     videos: [{ id: "v1", path: "D:\\p\\video\\first call.webm" }], transcript: { version: 1, segments: [] } }));
   const rows = sourceRows(one);
@@ -468,53 +494,15 @@ test("plan D5: the video and the transcript are rows of their own under the proj
     assert.equal(new Set(labels).size, labels.length, "no act twice in a row: " + r.key);
     assert.ok(labels.filter((l) => /^Replace/.test(l)).length <= 1, "never two Replace in one row");
   }
-  const unreadable = overviewHtml(session({ transcriptError: "it is not valid JSON" }));
+  const unreadable = cardOf(session({ transcriptError: "it is not valid JSON" }));
   assert.deepEqual(sourceRows(unreadable)[1], { key: "transcript", head: "Transcript", what: "The transcript cannot be read",
     acts: ["btn-attach-transcript:Replace the transcript...", "btn-remove-transcript:Remove the transcript"] });
   // Read only (a hand-off, or open in another window): the rows, no acts.
-  const ro = sourceRows(overviewHtml(session({ readOnly: true, recordingAvailable: true })));
+  const ro = sourceRows(cardOf(session({ readOnly: true, recordingAvailable: true })));
   assert.deepEqual(ro.map((r) => [r.what, r.acts.length]), [["Video", 0], ["No transcript", 0]]);
 });
 
-test("the fact tiles, the badge, the separate mark-runs line and the export bar are gone", () => {
-  const html = overviewHtml(session());
-  for (const gone of ["ov-tile", "ov-facts", "ov-badge", "ov-mark-runs", "ov-export-bar", "btn-ov-export-pdd"]) {
-    assert.ok(!html.includes(gone), gone);
-  }
-});
-
-test("the document is collapsed while acts are left, says how many fields are written and which are empty, and narrates nothing", () => {
-  const sess = session({});
-  sess.annotations.document = { title: "Order intake", purpose: "Why", trigger: "An order e-mail" };
-  const html = overviewHtml(sess);
-  assert.ok(html.includes('<details class="analysis-section analysis-module ov-doc" id="ov-doc">'), "closed by default");
-  assert.ok(html.includes('<summary class="analysis-module-head"><span class="analysis-module-title">Document</span>' +
-    '<span class="analysis-module-takeaway" id="ov-doc-status">3 of 10 written. To write: ' +
-    "Scope, Result, Key contacts, Business rules, Exceptions, Volume and effort, Improvement and automation scope</span>"));
-  // AD-29: an empty field asks its short question. This lane: no line or
-  // tooltip says who writes the fields or where the PDD prints them.
-  assert.ok(!/In the PDD|The PDD prints|ov-doc-who|ov-block-who|ov-doc-where/.test(html));
-  assert.ok(html.includes('<textarea class="ov-doc-input" data-doc="purpose" placeholder="Why is the process done, and for whom?" ' +
-    'rows="3">Why</textarea>'));
-  assert.ok(/data-doc="title"[^>]*value="Order intake"/.test(html));
-  for (const [key, label] of [["trigger", "Trigger"], ["result", "Result"], ["effort", "Volume and effort"],
-    ["improvement", "Improvement and automation scope"]]) {
-    assert.ok(html.includes('<span class="ov-doc-label">' + label + "</span>"), label);
-    assert.ok(html.includes('data-doc="' + key + '"'), key);
-  }
-  assert.ok(html.includes('data-doc="trigger" placeholder="What starts the process?" rows="3">'));
-  assert.ok(html.includes('data-doc="result" placeholder="What does the process end with?"'));
-  assert.ok(html.includes('data-doc="effort" placeholder="How often is the process done, and how long does one take?"'));
-  assert.ok(html.includes('data-doc="improvement" placeholder="What could be improved or automated?"'));
-  assert.ok(/data-doc="trigger"[^>]*>An order e-mail<\/textarea>/.test(html));
-  const none = overviewHtml(session({}));
-  assert.ok(none.includes('id="ov-doc-status">0 of 10 written</span>'), "with nothing written, the count alone");
-  const all = session({});
-  all.annotations.document = Object.assign({}, FULL_DOC);
-  assert.ok(overviewHtml(all).includes('id="ov-doc-status">10 of 10 written</span>'));
-});
-
-test("lane FX2: a project without start markers is one transaction on the project line; its Checklist asks for no transactions to be marked", () => {
+test("lane FX2: a project without start markers is one transaction on the project line; its checklist asks for no transactions to be marked", () => {
   const sess = session({ stats: { meta: {}, case_stats: [{ case_id: "imp", start_ts: t(0), end_ts: null, implicit: true }] },
     manifest: { source: "blank", label: "Order intake" }, events: [] });
   for (const s of sess.annotations.steps) s.case_id = "imp";
@@ -522,14 +510,12 @@ test("lane FX2: a project without start markers is one transaction on the projec
   assert.equal(st.implicit, true);
   assert.equal(st.recording, false);
   assert.ok(!("runs" in st.done), "no act for the transactions without a recording");
-  const html = overviewHtml(sess);
-  assert.ok(!html.includes('data-stage="runs"'), html.slice(0, 600));
+  const html = cardOf(sess);
   assert.ok(html.includes('<span data-summary="runs">One transaction (not marked)</span>'));
   assert.ok(!/1 transaction</.test(html));
   // A recording with its markers keeps its count.
-  const marked = overviewHtml(session());
-  assert.ok(marked.includes('<span data-summary="runs">3 transactions</span>'));
-  assert.ok(marked.includes(">Mark the transactions</li>"));
+  const withMarkers = cardOf(session());
+  assert.ok(withMarkers.includes('<span data-summary="runs">3 transactions</span>'));
 });
 
 /* ---- A project without a recording: its steps are added by hand ---------- */
@@ -552,37 +538,23 @@ function handStep(id, min, name, description, caseId) {
     time_range: { start: t(min), end: t(min + 1) } };
 }
 
-const stagesOf = (html) => [...html.matchAll(/<li class="ov-next-stage[^"]*" data-stage="(\w+)" title="([^"]+)">(?:<span[^>]*>✓<\/span>)?([^<]+)<\/li>/g)]
-  .map((m) => [m[1], m[3]]);
-const buttonOf = (html) => { const m = /<button[^>]*id="btn-ov-next"[^>]*data-next-act="([^"]+)"[^>]*>([^<]*)<\/button>/.exec(html); return m ? [m[1], m[2]] : null; };
-const sayOf = (html) => { const m = /<div class="ov-next-say">([^<]*)<\/div>/.exec(html); return m ? m[1] : null; };
-const checklistOf = (html) => html.slice(0, html.indexOf('id="ov-summary"'));
-
 test("a project from a video: the acts are Add the steps, Write the steps, Write the document and Hand off, the next one marked on the Timeline", () => {
   const sess = handSession();
   const st = pathState(sess);
   assert.equal(st.recording, false);
   assert.deepEqual(st.stages, ["steps", "written", "document", "asis", "handoff"], "one transaction: no review (asis is drawn only while due)");
   assert.equal(st.next, "steps");
-  const html = overviewHtml(sess);
-  assert.deepEqual(stagesOf(html), [["steps", "Add the steps"], ["written", "Write the steps"],
-    ["document", "Write the document"], ["handoff", "Hand off"]]);
-  assert.ok(html.includes('data-stage="steps" title="Add the steps on the Timeline (Add step, or S) or in Process."'));
-  assert.ok(html.includes('data-stage="written" title="Give each step a name of its own and a description."'));
-  assert.ok(html.includes('data-stage="handoff" title="Hand a numbered version to the developers."'));
-  assert.deepEqual(buttonOf(html), ["steps-timeline", "Mark the steps on the Timeline"]);
-  assert.equal(sayOf(html), "Play the video and press S, or click Add step, where each step starts.");
-  assert.ok(!/Confirm|Mark the transactions|Export the PDD/.test(checklistOf(html)), "no act with nothing behind it");
+  assert.deepEqual(nextOf(sideOf(sess)), { next: "steps", button: "Mark the steps on the Timeline",
+    say: "Play the video and press S, or click Add step, where each step starts." });
 });
 
 test("an empty project (no video): the steps are added in Process", () => {
-  const html = overviewHtml(handSession({ video: false }));
-  assert.deepEqual(buttonOf(html), ["steps-list", "Add the steps in Process"]);
-  assert.equal(sayOf(html), "Click Add step for each step of the process, or Paste notes... to add them all at once.");
+  assert.deepEqual(nextOf(sideOf(handSession({ video: false }))), { next: "steps", button: "Add the steps in Process",
+    say: "Click Add step for each step of the process, or Paste notes... to add them all at once." });
   // A video the recording itself holds counts as one.
   const withRec = handSession({ video: false });
   withRec.recordingAvailable = true;
-  assert.deepEqual(buttonOf(overviewHtml(withRec)), ["steps-timeline", "Mark the steps on the Timeline"]);
+  assert.equal(nextOf(sideOf(withRec)).button, "Mark the steps on the Timeline");
 });
 
 test("Add the steps is ticked once there is a visible step; a hidden one does not count", () => {
@@ -599,16 +571,14 @@ test("Write the steps: every visible step of the reference transaction needs a n
   let st = pathState(sess);
   assert.equal(st.done.written, false);
   assert.deepEqual(st.unwritten.map((s) => s.step_id), ["s1", "s2"]);
-  const html = overviewHtml(sess);
-  assert.deepEqual(buttonOf(html), ["written", "Write the steps in Process"]);
-  assert.equal(sayOf(html), "2 of 2 steps have no name of their own or no description.");
+  assert.deepEqual(nextOf(sideOf(sess)), { next: "written", say: "2 of 2 steps have no name of their own or no description.", button: "Write the steps in Process" });
   // A name of its own, but no description yet.
   sess.annotations.steps[0].name = "Check the customer";
   assert.equal(pathState(sess).unwritten.length, 2, "a name alone is not enough");
   sess.annotations.steps[0].description = "Look the customer up in the CRM.";
   st = pathState(sess);
   assert.deepEqual(st.unwritten.map((s) => s.step_id), ["s2"], "the first step that lacks one is the one Steps opens on");
-  assert.equal(sayOf(overviewHtml(sess)), "1 of 2 steps has no name of its own or no description.");
+  assert.equal(nextOf(sideOf(sess)).say, "1 of 2 steps has no name of its own or no description.");
   // The name + Step gives is no name of its own, at any number; an empty
   // name and a blank description are nothing.
   for (const [name, desc] of [["Step 12", "Enter the order."], ["", "Enter the order."], ["   ", "Enter the order."],
@@ -625,7 +595,6 @@ test("Write the steps: every visible step of the reference transaction needs a n
   st = pathState(sess);
   assert.equal(st.done.written, true);
   assert.equal(st.next, "document");
-  assert.ok(!/Confirm/.test(checklistOf(overviewHtml(sess))));
 });
 
 test("a project from a video goes from its first act to the hand-off with no Confirm click", () => {
@@ -635,9 +604,7 @@ test("a project from a video goes from its first act to the hand-off with no Con
   const st = pathState(sess);
   assert.equal(st.ready, true);
   assert.equal(st.next, "handoff");
-  const html = overviewHtml(sess);
-  assert.ok(html.includes('<span class="ov-next-ready-text">Everything before the hand-off is done.</span>'));
-  assert.deepEqual(buttonOf(html), ["handoff", "Hand off..."]);
+  assert.deepEqual(nextOf(sideOf(sess)), { next: "handoff", say: "Everything before the hand-off is done.", button: "Hand off..." });
   assert.ok(!sess.annotations.pattern_run, "nothing was confirmed");
 });
 
@@ -648,7 +615,7 @@ test("without a recording, Review the other transactions is listed only with two
   const st = pathState(sess);
   assert.deepEqual(st.stages, ["steps", "written", "review", "document", "asis", "handoff"]);
   assert.equal(st.next, "review", "transaction 2 differs and is not opened");
-  assert.deepEqual(buttonOf(overviewHtml(sess)), ["review", "Review transaction 2 in Process"]);
+  assert.equal(nextOf(sideOf(sess)).button, "Review transaction 2 in Process");
   sess.annotations.opened_runs = ["r2"];
   assert.equal(pathState(sess).next, "document");
 });
@@ -660,14 +627,10 @@ test("Hand off is ticked once a version exists, and the short line then names th
   let st = pathState(sess);
   assert.equal(st.done.handoff, true);
   assert.equal(st.next, "document", "a version does not tick the acts before it");
-  let html = overviewHtml(sess);
-  assert.ok(/<li class="ov-next-stage done" data-stage="handoff" title="[^"]+"><span class="ov-next-mark" aria-hidden="true">✓<\/span>Hand off<\/li>/.test(html));
   sess.annotations.document = Object.assign({}, FULL_DOC);
   st = pathState(sess);
   assert.equal(st.ready, true);
-  html = overviewHtml(sess);
-  assert.ok(html.includes('<span class="ov-next-ready-text">Version 2 was handed off on 2026-11-09. Hand off again after a change.</span>'), html.slice(0, 400));
-  assert.deepEqual(buttonOf(html), ["handoff", "Hand off..."]);
+  assert.deepEqual(nextOf(sideOf(sess)), { next: "handoff", say: "Version 2 was handed off on 2026-11-09. Hand off again after a change.", button: "Hand off..." });
 });
 
 /* ---- A recording: nothing to confirm is nothing owed ---------------------- */
@@ -704,14 +667,6 @@ test("checked steps stay done, and a recording lists its own acts", () => {
 
 /* ---- Lane B-V2: what a reader of the next version will miss --------------- */
 
-/* Lookups that call every step pictured and in a system (the unit tests have
-   no project folder and no recording). */
-const ALL_THERE = { shotCount: () => 1, systemOf: () => "SAP", isNarration: () => false };
-const missOf = (html) => {
-  const m = /<details class="analysis-section analysis-module ov-miss" id="ov-miss"( open)?>[\s\S]*?<\/details>/.exec(html);
-  return m ? m[0] : null;
-};
-
 /* A project from a video, written and its document written: the Checklist is ready. */
 function readyHandSession() {
   const sess = handSession({ steps: [handStep("s1", 1, "Check the customer", "Look the customer up."),
@@ -720,76 +675,49 @@ function readyHandSession() {
   return sess;
 }
 
-test("lane B-V2: before the Checklist is ready nothing shows, even with entries; never a heading or 0 things", () => {
+const stepItems = (html) => (contentsOf(html).find((c) => c[0] === "3.2 Process steps") || [])[2];
+const NOTHING_SEEN = { shotCount: () => 0, systemOf: () => "", isNarration: () => false };
+
+test("pictures and systems are asked for once the rest is done, or a version went out", () => {
   const sess = handSession({ steps: [handStep("s1", 1, "Step 1", "")] });
-  assert.equal(pathState(sess).ready, false);
-  const html = overviewHtml(sess, null, null, ALL_THERE);
-  assert.equal(missOf(html), null);
-  assert.ok(!html.includes("will miss"));
-});
-
-test("lane B-V2: once the Checklist is ready, the line counts the entries, closed by default, each entry a link under the Checklist", () => {
-  const sess = readyHandSession();
-  // Write the steps asks for every step's name and description, so a step
-  // without a description keeps the Checklist from ready: give it one, and
-  // leave out its picture and system instead.
-  sess.annotations.steps[1].description = "Type the order in.";
-  assert.equal(pathState(sess).ready, true);
-  const html = overviewHtml(sess, null, null, { shotCount: (s) => (s.step_id === "s1" ? 1 : 0),
-    systemOf: (s) => (s.step_id === "s1" ? "SAP" : ""), isNarration: () => false });
-  const miss = missOf(html);
-  assert.ok(miss, html.slice(0, 600));
-  assert.ok(!/id="ov-miss" open/.test(miss), "closed by default");
-  assert.ok(miss.includes('<span class="ov-miss-line" id="ov-miss-line">A reader of the next version will miss 2 things</span>'), miss);
-  assert.ok(miss.includes('<span class="analysis-module-chevron" aria-hidden="true"></span>'), "the Document's chevron");
-  assert.deepEqual([...miss.matchAll(/<button type="button" class="link-btn ov-miss-go" data-miss="(\w+)" data-miss-i="\d+">([^<]+)<\/button>/g)]
-    .map((m) => [m[1], m[2]]), [["pictures", "1 step has no picture: Enter the order."], ["systems", "1 step has no system: Enter the order."]]);
-  // Directly under the Checklist, before the project line.
-  assert.ok(html.indexOf('id="ov-next"') < html.indexOf('id="ov-miss"') && html.indexOf('id="ov-miss"') < html.indexOf('id="ov-summary"'));
-  // One entry: "1 thing".
-  const one = overviewHtml(sess, null, null, Object.assign({}, ALL_THERE, { systemOf: (s) => (s.step_id === "s1" ? "SAP" : "") }));
-  assert.ok(missOf(one).includes("A reader of the next version will miss 1 thing</span>"));
-});
-
-test("lane B-V2: ready with nothing missing, nothing shows", () => {
-  const sess = readyHandSession();
-  sess.annotations.steps[1].description = "Type the order in.";
-  const html = overviewHtml(sess, null, null, ALL_THERE);
-  assert.equal(pathState(sess).ready, true);
-  assert.equal(missOf(html), null);
-  assert.ok(!html.includes("will miss"));
-});
-
-test("lane B-V2: once a version was handed off the list shows even while the Checklist is not ready", () => {
-  const sess = handSession({ steps: [handStep("s1", 1, "Check the customer", "")] });
+  assert.deepEqual(stepItems(sideOf(sess, NOTHING_SEEN)), ["1 step to name", "1 step to describe"]);
+  const ready = readyHandSession();
+  ready.annotations.steps[1].description = "Type the order in.";
+  assert.equal(pathState(ready).ready, true);
+  const html = sideOf(ready, { shotCount: (s) => (s.step_id === "s1" ? 1 : 0), systemOf: () => "", isNarration: () => false });
+  assert.deepEqual(stepItems(html), ["1 step without a picture", "2 steps without a system"]);
+  assert.ok(html.includes('data-todo="pictures" data-step="s2"'), "the item opens the step it is about");
+  assert.deepEqual(marked(sideOf(ready)), [], "with nothing missing, nothing is marked");
   sess.annotations.handoffs = [{ version: 1, handed_off_at: "2026-11-02T09:00:00.000Z", by: "rasha", note: "First hand-off" }];
   assert.equal(pathState(sess).ready, false);
-  const miss = missOf(overviewHtml(sess, null, null, ALL_THERE));
-  assert.ok(miss, "shown after a hand-off");
-  assert.ok(miss.includes('data-miss="descriptions"') && miss.includes('data-miss="document"'), miss);
-  assert.ok(miss.includes("1 step has no description: Check the customer."));
-  assert.ok(miss.includes("10 document fields are empty: Title, Purpose, Scope, Trigger, Result, Key contacts, Business rules, Exceptions, Volume and effort, Improvement and automation scope."));
+  assert.deepEqual(stepItems(sideOf(sess, NOTHING_SEEN)), ["1 step to name", "1 step to describe", "1 step without a picture", "1 step without a system"]);
 });
 
-test("lane B-V2: a hand-off opened read only shows no such list", () => {
+test("a step's items stand under the chapter that describes it", () => {
+  const sess = readyHandSession();
+  const blocks = blocksOf(sess).filter((b) => b.step !== "s2");
+  const at = blocks.findIndex((b) => /^4\./.test(b.text || ""));
+  blocks.splice(at, 0, { t: "h", level: 2, text: "3.3 Sub-process 1: Check" }, { t: "h", level: 3, text: "Step 1.1: Enter the order", step: "s2" });
+  assert.deepEqual(marked(sideHtml(sess, blocks, ALL_THERE)), [["3.3 Sub-process 1: Check", "", ["1 step to describe"]]]);
+});
+
+test("a hand-off opened read only lists the contents, with no act and nothing to do", () => {
   const sess = handSession({ steps: [handStep("s1", 1, "Check the customer", "")] });
-  sess.annotations.handoffs = [{ version: 1, handed_off_at: "2026-11-02T09:00:00.000Z", by: "rasha", note: "First hand-off" }];
   sess.readOnly = true;
-  const html = overviewHtml(sess, null, null, ALL_THERE);
-  assert.equal(missOf(html), null);
-  assert.ok(!html.includes("will miss"));
+  const html = sideOf(sess);
+  assert.ok(!html.includes("ov-next") && !html.includes("data-todo"));
+  assert.equal(contentsOf(html)[1][0], "1 Document control");
 });
 
-test("lane B-V2: a recording with every step checked misses no check, only what is not written", () => {
-  // Every step is checked, but the steps' drafted descriptions are only the recorder's narration.
+test("the recorder's narration is no description; the library activity's is, because the PDD prints it", () => {
   const sess = session({});
   checkAll(sess);
-  openRuns(sess, "c2", "c3");
-  sess.annotations.document = Object.assign({}, FULL_DOC);
   for (const s of sess.annotations.steps) s.description = "Clicked " + s.step_id + ".";
-  const miss = missOf(overviewHtml(sess, null, null, Object.assign({}, ALL_THERE, { isNarration: () => true })));
-  assert.ok(miss.includes("no description: Step a, Step b, Step c and 2 more"), miss);
-  assert.ok(!miss.includes("not been checked"), "nothing left to check");
+  const narrated = Object.assign({}, ALL_THERE, { isNarration: () => true });
+  assert.deepEqual(stepItems(sideOf(sess, narrated)), ["5 steps to describe"], "every step checked: no check is asked for");
+  sess.library = { library: { applications: [{ name: "SAP", activities: [{ id: "x1", name: "Post", description: "Post the invoice." }] }] } };
+  sess.annotations.steps[0].library_activity = "x1";
+  assert.deepEqual(stepItems(sideOf(sess, narrated)), ["4 steps to describe"]);
 });
 
 /* ---- C24 (lane C): what the SME gives at the end ------------------------------ */
@@ -797,61 +725,45 @@ test("lane B-V2: a recording with every step checked misses no check, only what 
 const SME = { trigger: "An order <b>mail</b> in the shared mailbox", result: "A sales order in SAP",
   effort: "About 30 a day", exceptions: "A new customer: I create them first" };
 
-function smeLines(html) {
-  return [...html.matchAll(/<div class="ov-sme" data-sme="(\w+)">([\s\S]*?)<\/div>/g)].map((m) => ({ key: m[1], body: m[2] }));
-}
+const waitingOf = (sess) => SmeGives.waitingAnswers(sess.manifest, sess.annotations);
 
-test("C24: each SME answer waits under its field with Use and Dismiss; the document's line counts them", () => {
+test("C24: beside a place, what the SME answered to it, with Use and Dismiss, and the other places with an answer", () => {
   const sess = session({ manifest: { engagement_id: "eng-1", sme_answers: SME } });
-  const html = overviewHtml(sess);
-  const lines = smeLines(html);
-  assert.deepEqual(lines.map((l) => l.key), ["trigger", "result", "exceptions", "effort"]);
-  assert.ok(lines[0].body.includes("<strong>The SME wrote:</strong> An order &lt;b&gt;mail&lt;/b&gt; in the shared mailbox"),
-    "the answer is text, never HTML");
-  assert.ok(lines.every((l) => l.body.includes('data-sme-act="use"') && l.body.includes('data-sme-act="dismiss"')));
+  const html = smeHtml(waitingOf(sess), { key: "trigger" }, false);
+  assert.ok(html.includes("An order &lt;b&gt;mail&lt;/b&gt; in the shared mailbox"), "the answer is text, never HTML");
+  assert.ok(html.includes(">Use as the trigger</button>") && html.includes('data-sme-act="dismiss"'));
   assert.ok(html.includes('title="Writes the SME&#39;s answer into this field."'));
-  assert.ok(html.includes('title="Hides the SME&#39;s answer for this field. Ctrl+Z brings it back."'));
-  assert.match(html, /<div class="ov-doc-cell" data-doc-cell="trigger"><label class="ov-doc-field">[\s\S]*?data-doc="trigger"/);
-  assert.ok(html.includes("0 of 10 written. The SME answered 4 questions.</span>"), html);
+  assert.deepEqual([...html.matchAll(/data-sme-go="(\w+)">([^<]+)</g)].map((m) => m.slice(1, 3)),
+    [["result", "Result"], ["exceptions", "Exceptions"], ["effort", "Volume and effort"]]);
+  assert.ok(html.includes("The SME also answered: "));
+  // Beside a place without one: where the answers are.
+  const other = smeHtml(waitingOf(sess), { key: "scope" }, false);
+  assert.ok(!other.includes("data-sme-act") && other.includes("The SME answered: ") && other.includes('data-sme-go="trigger"'));
+  // The contents say where they wait.
+  assert.deepEqual(marked(sideOf(sess)).filter((c) => c[1] === "SME answered").map((c) => c[0]),
+    ["2.3 Trigger", "2.4 Result", "4.3 Exceptions", "6 Volume and effort"]);
 });
 
-test("C24: a field that holds the answer, or a dismissed key, has no line waiting (positive control above)", () => {
+test("C24: an answer used or dismissed waits no more (positive control above)", () => {
   const sess = session({ manifest: { sme_answers: SME } });
   sess.annotations.document = { trigger: SME.trigger };
   sess.annotations.sme_answers_dismissed = ["exceptions"];
-  const html = overviewHtml(sess);
-  assert.deepEqual(smeLines(html).map((l) => l.key), ["result", "effort"]);
-  assert.ok(!html.includes("Written from") && !html.includes("data-sme-from"), "no line says where a field's text came from");
-  assert.ok(html.includes("The SME answered 2 questions.</span>"));
-  sess.annotations.sme_answers_dismissed = ["exceptions", "result", "effort"];
-  const none = overviewHtml(sess);
-  assert.deepEqual(smeLines(none), []);
-  assert.ok(!none.includes("The SME answered"));
-});
-
-test("C24: a project opened read only shows the answers as text, with no buttons", () => {
-  const sess = session({ manifest: { sme_answers: SME }, readOnly: true });
-  const lines = smeLines(overviewHtml(sess));
-  assert.equal(lines.length, 4);
-  assert.ok(lines.every((l) => !l.body.includes("<button")), "no Use, no Dismiss");
-  const html = overviewHtml(sess);
-  assert.ok(html.includes("0 of 10 written. The SME answered 4 questions.</span>"), "read only: how many");
-});
-
-test("C24: an answer used, edited or not, has no line under its field", () => {
-  const sess = session({ manifest: { sme_answers: SME } });
+  assert.deepEqual(waitingOf(sess).map((w) => w.key), ["result", "effort"]);
   sess.annotations.document = { trigger: SME.trigger + " or a call" };
   sess.annotations.sme_answers_dismissed = ["trigger"];
-  const html = overviewHtml(sess);
-  assert.deepEqual(smeLines(html).map((l) => l.key), ["result", "exceptions", "effort"]);
-  assert.ok(!html.includes('data-doc-cell="trigger"'));
-  sess.annotations.document = { trigger: SME.trigger };
-  assert.ok(!overviewHtml(sess).includes('data-doc-cell="trigger"'), "nor while the text is exactly the answer");
+  assert.deepEqual(waitingOf(sess).map((w) => w.key), ["result", "exceptions", "effort"], "used, then edited");
+  assert.equal(smeHtml([], { key: "trigger" }, false), "");
+});
+
+test("C24: a project opened read only shows the answer as text, with no Use and no Dismiss", () => {
+  const sess = session({ manifest: { sme_answers: SME }, readOnly: true });
+  const html = smeHtml(waitingOf(sess), { key: "result" }, true);
+  assert.ok(html.includes("A sales order in SAP") && !html.includes("data-sme-act"));
 });
 
 test("C24: a file the SME added that is not in the folder is said once on the project line's warnings", () => {
   const sess = session({ smeFilesMissing: ["Order 10900.msg"] });
-  const html = overviewHtml(sess);
+  const html = cardOf(sess);
   assert.equal(html.split("The SME&#39;s file Order 10900.msg is not in the project folder.").length - 1, 1, html);
-  assert.ok(!overviewHtml(session({})).includes("is not in the project folder"));
+  assert.ok(!cardOf(session({})).includes("is not in the project folder"));
 });

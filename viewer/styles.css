@@ -1113,49 +1113,116 @@ body.tl-edge-dragging .tl-case-label { visibility: hidden; }
   font-family: var(--font-ui); font-size: 13px; font-weight: 600; color: #2c2418; background: #fff;
   border: 2px solid #a8431f; border-radius: 6px;
 }
-/* ===== Overview view (lab-phase §A5 — the honesty redesign's landing) ===== */
-.session-layout-overview {
-  display: flex; flex-direction: column;
-  flex: 1;
-  /* NO min-height:0 and no scroll box of its own (L5b): the same trap as
-     .session-layout-process above. With them the Overview was the one
-     flex child that absorbed all the shrinking, so on a 768 px tall window
-     the open Session summary and the Raw events bar squeezed it to 24 px
-     (1366x768) or 0 px (1024x768): the Overview's content could not be
-     seen or clicked. Content height + the view's own
-     overflow:auto scrolls the whole page instead. */
+/* The Document page (views/document-view.js, contract C30): three columns,
+   each scrolling on its own, the page of the document between what is still
+   to do and what belongs to the place being written. */
+.session-layout-overview { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#overview-content { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.view.on-document { padding: 0; overflow: hidden; scrollbar-gutter: auto; }
+.view.on-document > .loaded > .anno-error-banner,
+.view.on-document > .loaded > .log-host { margin: 8px 12px 0; }
+.view.on-document #overview-content:has(> .ov-waiting) { overflow: auto; padding: 18px 20px; gap: 14px; }
+.doc-layout { flex: 1; min-height: 0; display: flex; position: relative; }
+.doc-side, .doc-beside, .doc-scroll { position: relative; }
+.doc-side, .doc-beside { overflow-y: auto; box-sizing: border-box; padding: 14px 12px; display: flex; flex-direction: column; gap: 12px; }
+.doc-side { flex: 0 0 256px; border-right: 1px solid var(--rule); }
+.doc-beside { flex: 0 0 300px; border-left: 1px solid var(--rule); }
+.doc-beside[hidden], .doc-beside [hidden] { display: none; }
+#doc-side-top { display: flex; flex-direction: column; gap: 12px; }
+.doc-side > *, .doc-beside > *, #doc-side-top > * { flex: none; }
+.doc-card { background: var(--bg-2); border: 1px solid var(--rule); border-radius: var(--radius); padding: 10px 12px; min-width: 0; }
+.doc-card:empty, #doc-beside-sme:empty { display: none; }
+.doc-side-title, .doc-card h3 { margin: 0 0 6px; font-family: var(--font-ui); letter-spacing: 0; text-transform: none; font-size: 13px; font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
+.doc-card h3 { font-size: 12px; color: var(--fg-2); }
+#ov-next { background: var(--accent-muted); border-color: var(--accent); }
+#ov-next.ov-next-ready { background: var(--bg-2); border-color: var(--rule); }
+.ov-next-say { margin: 0 0 8px; font-size: 12px; color: var(--fg); line-height: 1.5; }
+#btn-ov-next { width: 100%; white-space: normal; }
+/* The contents: a section per line, the one on screen marked. */
+#doc-contents { list-style: none; margin: 0 -6px; padding: 0; }
+.doc-go { display: flex; width: 100%; gap: 6px; align-items: baseline; justify-content: space-between; text-align: left;
+  font-size: 12px; line-height: 1.4; padding: 3px 6px; min-height: 24px; border: 0; background: transparent; color: var(--fg); white-space: normal; }
+.doc-go:hover { background: var(--bg-3); color: var(--fg); }
+.doc-go[aria-current] { background: var(--accent-muted); }
+.doc-c1 > .doc-go { font-weight: 600; margin-top: 4px; }
+.doc-c2 > .doc-go { padding-left: 16px; color: var(--fg-2); }
+.doc-state { flex: none; font-weight: 400; color: var(--link); }
+.doc-state::before { content: "•"; margin-right: 4px; }
+.doc-todo { padding-left: 24px; }
+.doc-todo .link-btn { font-size: 12px; min-height: 24px; text-align: left; }
+/* The page: paper in both themes, as it prints. */
+.doc-scroll { flex: 1 1 auto; min-width: 0; overflow-y: auto; padding: 18px 20px 40px; background: var(--bg-3); }
+.doc-note { margin: 0 auto 12px; max-width: 760px; font-size: 13px; color: var(--fg-2); }
+.doc-note:empty { display: none; }
+.doc-paper { --ink: #20242c; --ink-2: #565d69; --line: #c9cfd8; --gap: #b05a00; --act: #99591c;
+  color-scheme: light; box-sizing: border-box; max-width: 760px; margin: 0 auto; padding: 44px 52px 56px; background: #fff; color: var(--ink);
+  box-shadow: var(--shadow-lg); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.doc-paper:empty { display: none; }
+.doc-paper h2, .doc-paper h3, .doc-paper h4 { color: #1f3a5f; margin: 0; line-height: 1.3; letter-spacing: 0; text-transform: none; font-family: var(--font-ui); font-weight: 600; }
+.doc-paper h2 { font-size: 19px; margin: 30px 0 8px; }
+.doc-paper h3 { font-size: 15.5px; margin: 22px 0 6px; }
+.doc-paper h4 { font-size: 13.5px; }
+.doc-paper :is(h2, h3):focus { outline: none; }
+.doc-paper .doc-p, .doc-paper .doc-small { margin: 6px 0; }
+.doc-paper .doc-small { font-size: 12px; color: var(--ink-2); }
+.doc-paper .doc-subtitle { font-size: 14px; color: var(--ink-2); }
+.doc-paper .doc-bullet { padding-left: 18px; position: relative; }
+.doc-paper .doc-bullet::before { content: "•"; position: absolute; left: 5px; }
+.doc-paper .link-btn { color: var(--act); font-size: 12px; }
+.doc-step-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 20px 0 4px; }
+.doc-step-head .link-btn { flex: none; }
+.doc-field { margin: 4px 0; }
+/* A place: written text with a thin edge, an empty one dashed and its
+   question in it. */
+.doc-paper .doc-place { display: block; width: 100%; box-sizing: border-box; field-sizing: content; min-height: 0; resize: none; overflow: hidden;
+  margin: 0; padding: 5px 8px; font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 3px; }
+.doc-paper .doc-place:hover { border-color: #8a93a2; }
+.doc-paper .doc-place::placeholder { color: var(--gap); opacity: 1; }
+.doc-paper .doc-place:placeholder-shown { border: 1px dashed var(--gap); background: #fffaf3; }
+.doc-paper .doc-place[data-optional]:placeholder-shown { border-color: var(--line); background: #fff; }
+.doc-paper .doc-place[data-optional]::placeholder { color: var(--ink-2); }
+.doc-paper .doc-place.is-current { border-color: var(--act); box-shadow: 0 0 0 1px var(--act); }
+.doc-paper .doc-place:focus { outline: 2px solid var(--act); outline-offset: 0; border-color: transparent; box-shadow: none; }
+.doc-title .doc-place { font-size: 25px; font-weight: 600; line-height: 1.25; color: #1f3a5f; padding: 6px 8px; }
+.doc-table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12.5px; }
+.doc-table :is(th, td) { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+.doc-table thead th { background: #eef1f6; }
+.doc-kv th { width: 34%; background: #f6f7fa; font-weight: 600; }
+.doc-map { display: block; width: 100%; margin: 8px 0; padding: 0; background: #fff; border: 1px solid var(--line); overflow: hidden; }
+.doc-map:hover { background: #fff; border-color: var(--act); }
+.doc-map img { display: block; width: auto; max-width: 100%; height: auto; margin: 0 auto; min-height: 60px; }
+.doc-shot { display: block; max-width: 100%; height: auto; margin: 8px 0; border: 1px solid var(--line); }
+.doc-foot { display: flex; gap: 16px; margin-top: 28px; padding-top: 12px; border-top: 1px dashed var(--line); }
+/* The attachments' rows on the page. */
+.doc-paper .att-label-input { color: var(--ink); background: #fff; border: 1px solid var(--line); }
+.doc-paper :is(.att-file, .att-step, .att-from) { color: var(--ink-2); }
+/* Beside the place being written. */
+.doc-beside .tr-row { flex-wrap: wrap; gap: 2px 8px; padding: 7px 0; }
+.doc-beside .tr-text { flex: 1 0 100%; }
+.doc-beside .tr-row .tr-add { margin-left: auto; }
+.doc-sme-others { margin: 6px 0 0; font-size: 12px; color: var(--fg-2); }
+.doc-sme-others:first-child { margin-top: 0; }
+.doc-sme-others .link-btn { padding: 0; }
+.ov-sme-text { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: var(--fg); overflow-wrap: anywhere; }
+/* The project's sources in the narrow column: a source per block. */
+.doc-side .ov-sources :is(tbody, tr, th, td) { display: block; padding: 0; }
+.doc-side .ov-sources { width: 100%; }
+.doc-side .ov-sources tr + tr { margin-top: 8px; }
+/* A narrow window: one column, scrolling as one. */
+@media (max-width: 900px) {
+  .doc-layout { display: block; overflow-y: auto; }
+  .doc-side, .doc-beside { border: 0; overflow: visible; }
+  .doc-scroll { overflow: visible; padding: 12px; }
+  .doc-paper { padding: 24px 22px 32px; }
 }
-#overview-content {
-  display: flex; flex-direction: column; gap: 14px;
-  max-width: 980px; width: 100%; margin: 0 auto;
+/* Between the two, the column beside the page goes under the contents'
+   width first. */
+@media (max-width: 1100px) and (min-width: 901px) {
+  .doc-side { flex-basis: 220px; }
+  .doc-beside { flex-basis: 240px; }
+  .doc-scroll { padding: 14px 12px 32px; }
+  .doc-paper { padding: 30px 28px 40px; }
 }
-/* The Checklist, first on the home: the path's acts, ticked or not, and one
-   button for the next act. */
-.ov-next {
-  display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap;
-  background: var(--accent-muted); border: 1px solid var(--accent);
-  border-radius: var(--radius); padding: 10px 14px;
-}
-.ov-next-label {
-  font-size: 12px; font-weight: 600; letter-spacing: 0.4px;
-  text-transform: uppercase; color: var(--fg-2);
-}
-.ov-next-stages {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
-  list-style: none; margin: 0; padding: 0; flex: 1 1 auto; min-width: 0;
-}
-.ov-next-stage {
-  font-size: 12px; color: var(--fg-3); padding: 2px 8px; white-space: nowrap;
-  border: 1px solid transparent; border-radius: var(--radius-sm);
-}
-.ov-next-stage.done { color: var(--va); }
-.ov-next-stage.next { color: var(--fg); font-weight: 600; border-color: var(--accent); background: var(--bg-2); }
-.ov-next-mark { margin-right: 4px; }
-.ov-next > button { flex: 0 0 auto; }
-.ov-next-say { flex-basis: 100%; font-size: 13px; color: var(--fg); line-height: 1.5; }
-/* Every stage before the export done: one short line, the document leads. */
-.ov-next.ov-next-ready { padding: 6px 14px; }
-.ov-next-ready-text { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--fg-2); }
 /* Before the analysis: where it is, on one line under the top bar. */
 .analysis-empty.ov-waiting { padding: 24px 16px 12px; }
 /* The session summary: one line, plus warning lines only when needed. */
@@ -1183,33 +1250,11 @@ body.tl-edge-dragging .tl-case-label { visibility: hidden; }
   margin-top: 6px; font-style: normal; color: var(--fg-2); }
 .ov-stage-detail { margin-top: 4px; font-size: 12px; color: var(--fg-3);
   font-family: var(--font-mono); overflow-wrap: anywhere; }
-/* The document (contract C6): a disclosure (.analysis-module) around a
-   grid of the PDD's document fields. */
-.ov-doc-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 16px; }
-.ov-doc-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.ov-doc-label { font-size: 12px; font-weight: 600; color: var(--fg); }
-.ov-doc-optional { font-size: 12px; font-weight: 400; color: var(--fg-3); }
-.ov-doc-input { width: 100%; box-sizing: border-box; font-family: var(--font-ui); font-size: 13px; }
-textarea.ov-doc-input { min-height: 64px; }
-/* AD-29: an empty field looks empty: its question is light and italic, well
-   apart from written text (about 3:1 on the field in both themes). */
-.ov-doc-input::placeholder { color: color-mix(in srgb, var(--fg-3) 60%, var(--fg-4)); font-style: italic; opacity: 1; }
-/* C24 (lane C): the SME's answer under its field, with Use and Dismiss; the
-   field and the line share the field's cell of the grid. */
-.ov-doc-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.ov-sme { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 6px 8px; border-radius: 4px;
-  background: var(--bg-3); font-size: 12px; line-height: 1.5; color: var(--fg); min-width: 0; }
-.ov-sme-text { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
-.ov-sme .ov-sme-use { flex: none; padding: 2px 10px; font-size: 12px; }
-.ov-sme .link-btn { flex: none; font-size: 12px; }
-/* Lane B-V2: what a reader of the next version will miss, under the
-   Checklist (a disclosure like the Document's), each entry a link. */
-.ov-miss-line { font-size: 13px; color: var(--fg); flex: 1; min-width: 0; }
-.ov-miss-list { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 2px; }
-.ov-miss-list .link-btn, .modal-pick-list .link-btn { font-size: 12px; min-height: 24px; padding: 2px 0;
+/* What a reader of the next version will miss, in the hand-off's dialog. */
+.modal-pick-list .link-btn { font-size: 12px; min-height: 24px; padding: 2px 0;
   text-align: left; line-height: 1.5; overflow-wrap: anywhere; }
 
-/* ===== Analysis states and modules (the Overview) ===== */
+/* ===== Analysis states ===== */
 .analysis-empty {
   color: var(--fg-3); font-size: 13px; padding: 32px; text-align: center;
 }
@@ -1217,35 +1262,6 @@ textarea.ov-doc-input { min-height: 64px; }
   color: var(--fg-3); font-size: 12px; font-style: italic;
   padding: 6px 2px 0; line-height: 1.5;
 }
-.analysis-section {
-  background: var(--bg-2); border-radius: var(--radius);
-  box-shadow: var(--shadow); padding: 12px 14px;
-}
-/* Item 21: the collapsible Analysis module. A uniform header (title +
-   one-line takeaway + chevron); the takeaway renders even when collapsed
-   (the module's memo altitude). Collapse persists per analyst. */
-details.analysis-module { padding: 0; }
-.analysis-module-head {
-  display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
-  cursor: pointer; padding: 12px 14px; list-style: none; user-select: none;
-}
-.analysis-module-head::-webkit-details-marker { display: none; }
-.analysis-module-head:hover { background: var(--bg-3); }
-.analysis-module[open] .analysis-module-head { border-bottom: 1px solid var(--rule-soft); }
-.analysis-module-title {
-  font-size: 12px; font-weight: 600; letter-spacing: 0.4px;
-  text-transform: uppercase; color: var(--fg-3);
-}
-.analysis-module-takeaway { font-size: 12px; color: var(--fg-2); flex: 1; min-width: 0; }
-.analysis-module-takeaway[data-gated] { color: var(--warn); }
-.analysis-module-chevron {
-  flex: 0 0 auto; color: var(--fg-3); font-size: 12px; line-height: 1;
-  transition: transform var(--transition);
-}
-.analysis-module-chevron::before { content: "▸"; }
-.analysis-module[open] .analysis-module-chevron::before { content: "▾"; }
-.analysis-module-body { padding: 12px 14px; }
-.analysis-module[open] .analysis-module-body { padding-top: 12px; }
 /* Multi-line prompt modal (project notes) */
 .modal-textarea {
   width: 100%; min-height: 140px; resize: vertical;
@@ -1668,7 +1684,7 @@ input[aria-invalid="true"], input.time-field[aria-invalid="true"] { border-color
   font-family: var(--font-mono); margin-left: 4px;
 }
 
-/* Warning lines (the Overview's session summary) and small fix buttons. */
+/* Warning lines (the project card) and small fix buttons. */
 .summary-problem {
   display: flex; align-items: center; gap: 10px;
   padding: 6px 10px; font-size: 12px; color: var(--fg-2);
@@ -1771,8 +1787,10 @@ input[aria-invalid="true"], input.time-field[aria-invalid="true"] { border-color
 .app.read-only #btn-map-print-process,
 .app.read-only .help-action,
 .app.read-only #btn-restore-annotations { display: none !important; }
-/* A field that is read, not typed in: no fill, a dashed edge. */
-.app.read-only #ov-doc :is(input, textarea)[readonly] { background: transparent; border-style: dashed; resize: none; }
+/* The document of a hand-off reads as printed: its places are text, an empty
+   one says it is empty. */
+.app.read-only #ov-doc :is(input, textarea)[readonly] { background: transparent; border-color: transparent; padding-left: 0; }
+.app.read-only #ov-doc textarea[data-desc]:placeholder-shown { display: none; }
 /* 2.0.1: a hand-off opened read only reads the selected step as a record:
    its fields as text, an empty description left out (C25: No longer needed
    and Done by are drawn as text there, step-editor.js). */
@@ -2267,7 +2285,7 @@ button.danger:disabled {
 .tr-text { flex: 1 1 auto; min-width: 0; color: var(--fg); overflow-wrap: anywhere; }
 .tr-row .tr-add { flex: 0 0 auto; align-self: center; padding: 1px 8px; font-size: 12px; }
 .tr-note { margin: 4px 0; font-size: 12px; color: var(--fg-3); }
-/* The two transcript disclosures (the step editor's, the Overview's): the
+/* The two transcript disclosures (the step editor's, the Document's): the
    step editor's More pattern, one chevron, native marker suppressed. */
 .tr-more { margin-top: 8px; border-top: 1px solid var(--rule-soft); }
 .tr-more-head {
@@ -2278,7 +2296,7 @@ button.danger:disabled {
 .tr-more-head:hover { color: var(--fg-2); }
 .tr-more[open] > .tr-more-head { color: var(--link); }
 .tr-more-title { text-transform: uppercase; letter-spacing: 0.6px; }
-/* What the Overview's list holds ("What was said outside the transactions"). */
+/* What the Document's list holds ("What was said outside the transactions"). */
 .tr-more-what { color: var(--fg-3); }
 .tr-more-chevron { font-size: 12px; color: var(--fg-4); }
 .tr-more-chevron::before { content: "▸"; }
@@ -2286,15 +2304,12 @@ button.danger:disabled {
 .tr-more-body { padding-bottom: 4px; }
 /* The step editor's list scrolls on its own, so Save stays in reach. */
 #step-said .tr-list { max-height: 180px; overflow-y: auto; }
-/* The Overview's disclosure spans the document sections' grid. */
-.ov-tr { grid-column: 1 / -1; }
 .ov-tr-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 8px; }
 .ov-tr-speaker {
   background: var(--bg-3); color: var(--fg); border: 1px solid var(--field-border);
   border-radius: var(--radius-sm); padding: 6px 8px; font-family: inherit; font-size: 12px;
 }
 .ov-tr-search { flex: 1 1 200px; min-width: 0; }
-.ov-tr .tr-list { max-height: 320px; overflow-y: auto; }
 /* The "Add to" menu, opened at its button. */
 .project-menu-popup.tr-add-menu { position: fixed; right: auto; top: auto; min-width: 180px; }
 
@@ -2525,10 +2540,9 @@ button.danger:disabled {
 .att-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .att-row .link-btn, .step-note .link-btn { flex: none; font-size: 12px; }
 .att-file, .att-step { max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The Overview's Attachments, under the document fields. */
-.ov-attach { grid-column: 1 / -1; min-width: 0; }
+/* The Document's Attachments, at the end of the page. */
+.ov-attach { min-width: 0; }
 .ov-attach .att-label-input { flex: 1 1 auto; min-width: 120px; font-family: var(--font-ui); font-size: 12px; }
-.ov-attach-empty { margin: 4px 0 0; font-size: 12px; color: var(--fg-3); }
 /* C24 (lane C): a file the SME added says so. */
 .att-from { flex: none; font-size: 12px; color: var(--fg-3); white-space: nowrap; }
 .project-menu-popup.shot-src-menu { position: fixed; right: auto; top: auto; min-width: 180px; }
@@ -2693,7 +2707,7 @@ button.danger:disabled {
 .trt-gap-text { background: var(--bg-2); padding: 0 4px; border-radius: 2px; font-weight: 600; }
 .trt-gap .trt-include { background: var(--bg-2); padding: 0 4px; }
 .trt-list.narrowed .trt-gap { display: none; }
-/* Copy to...'s menu (the Overview's, with a heading and the step's
+/* Copy to...'s menu (the Document's, with a heading and the step's
    description first): an item that cannot act stays readable. */
 .tr-add-menu .tr-add-menu-head { margin: 0; padding: 4px 10px 6px; font-size: 12px; color: var(--fg-3); }
 .tr-add-menu .project-menu-item[aria-disabled="true"] { color: var(--fg-3); cursor: default; }

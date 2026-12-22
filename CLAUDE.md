@@ -19,7 +19,7 @@ Project context for Claude Code. Read *Start here* first. Full docs index:
   [COMPANION-CRITIQUE-2026-09-23.md](docs/To-Do/COMPANION-CRITIQUE-2026-09-23.md).
 - **Cycle state** (lanes, the autonomous decisions AD-1 to AD-50, the merge
   gates): [.claude/agent-findings/2026-09-23_ba-helper-cycle-resume-state.md](.claude/agent-findings/2026-09-23_ba-helper-cycle-resume-state.md).
-  Data contracts C1 to C29:
+  Data contracts C1 to C30:
   [.claude/agent-findings/2026-09-23_ba-helper-contracts.md](.claude/agent-findings/2026-09-23_ba-helper-contracts.md).
 - **Baseline** (health, CI history, code review RP-01 to RP-36):
   [docs/To-Do/RESTART-POINT-2026-09-22.md](docs/To-Do/RESTART-POINT-2026-09-22.md).
@@ -49,14 +49,15 @@ A Windows tool in three layers that never talk over a network:
    and screenshots (OBS video optional); the end summary makes a zip for
    the analyst, after four optional one-line questions and example files
    (C24, `sme-answers.js`: `manifest.sme_answers`, `manifest.sme_files`
-   and their copies in `attachments/`), which the viewer's Overview offers
-   under their document fields and adopts as attachments.
+   and their copies in `attachments/`), which the viewer offers
+   beside their document fields and adopts as attachments.
 2. **Normalization** (`normalization/`): the Python pipeline: runs from the
    markers, drafted steps, statistics and the analysis, the step-level map
    (`--mine`) and the PDD (`--pdd-out`).
 3. **Viewer** (`viewer/`): the analyst's Electron app, with its own Python;
-   it runs the pipeline by itself. Three levels: Overview, Timeline, Process
-   (the map with the steps under it).
+   it runs the pipeline by itself. Three levels: Timeline, Process
+   (the map with the steps under it), Document (the PDD as it will print,
+   written in place).
 
 What travels is the **session folder**: copied from the SME's machine to the
 analyst's, and handed to the developers as numbered versions (*Hand-offs*
@@ -85,13 +86,14 @@ attachments, edited maps) lives in it too. No AI ships inside the product.
    where it branches or loops (*Condition*, *Decision*), each once whichever
    transaction it is read in; *Mark all as checked* for the rest.
 4. **Review the other runs**: each lists its differences from the first.
-5. **Write the document** on the Overview (trigger, result, volume and
-   effort, and improvement among its fields).
+5. **Write the document** on the Document page, in the places where it
+   prints (trigger, result, volume and effort, and improvement among its
+   fields; each step's description too).
 6. **Check the map**: it is on Process, over the steps, and drawn again at
    every change (ADR-0031): there is nothing to copy or make again. *Draw the
    To-Be map* makes an editable copy of it for the PDD, kept once something in
    it is changed.
-7. **Hand off**, the Checklist's last act and the Export menu's first group
+7. **Hand off**, the Document's last act and the Export menu's first group
    (*For the developers and the archive*): one zip next to the folder with
    the project, the PDD, the Technical details (where something was
    recorded, or a step lists its information), the process map (SVG and BPMN) and *Start here.txt* of that
@@ -100,8 +102,9 @@ attachments, edited maps) lives in it too. No AI ships inside the product.
    *Single files*: the PDD, the *Technical details (.xlsx)* and the map
    (image, BPMN). Each export opens Explorer at the file.
 
-The Checklist fits the project: a recording's acts are Mark the
-transactions, Check the steps (ticked once none is left as only the recorder
+The acts fit the project (`checklist.js` `pathState`; the Document's *Next*
+card and the top bar's *Next: ...* do the next one): a recording's are Mark the
+transactions, Check the steps (done once none is left as only the recorder
 wrote it), Review the other transactions (only those
 that differ), Write the document, Hand off; a project made from a video or
 from nothing has Add the steps, Write the steps, Review the other
@@ -292,7 +295,7 @@ the folder.
   linking there, `pdd-zip.js`, `--pdd-attachments`; a hand-off's PDD links
   into the project folder beside it), and `step.system`. Removing one
   deletes its entry and file; Undo restores both. C24 (lane C): the SME's
-  end-summary answers (`manifest.sme_answers`) wait under their document
+  end-summary answers (`manifest.sme_answers`) wait beside their document
   fields with *Use* and *Dismiss* (`sme-gives.js`,
   `annotations.sme_answers_dismissed`), and the SME's example files
   (`manifest.sme_files`) become attachments `from: "sme"` when an editable
@@ -360,6 +363,22 @@ the folder.
     can still hold. *Change this step* holds what is done to the step.
   - **Where it was seen** (`views/step-seen.js`), beside the card: the video at
     its moment, the screenshots, one chip per time it was done, what was said.
+- **Document** (C30, [ADR-0032](docs/adr/0032-the-document-is-written-on-its-page.md);
+  the level's key stays `overview`, `views/document-view.js`). The PDD as it
+  will print, every section in the order of the Word file, written in place.
+  - **One writer**: `document-draw.js` hands the project to
+    `normalization/draw_page.py` (IPC `viewer:drawPage`, nothing written) at
+    every change; `pdd_export.py`'s own section functions write into
+    `pdd_page.Page`. What the PDD says is decided there, never in the viewer.
+  - **Places**: the C6 fields (`[data-doc]`) and each step's description
+    (`[data-desc]`, saved to every time the step was done). `#ov-doc` says
+    `data-state="written"` once the page follows the project.
+  - **The contents are the checklist** (`document-page.js` `contents`,
+    `todos`): what is empty or still to do, on the section it belongs to.
+    Over them the next act; under them the project's card
+    (`project-card.js`: the video's and the transcript's rows).
+  - **Beside the place** (`document-beside.js`), only with a transcript or an
+    SME's answer: the answer to it, and what was said, one click to use each.
 - **The Timeline's pane** (lane PANE, plan section 11.2,
   `views/timeline-pane.js`, the pure rows in `pane-lists.js`): beside the
   video, five tabs (`#tp-tabs`, a real tablist): *Steps (n)*,
@@ -429,7 +448,7 @@ the folder.
   keyboard, bound while it is open). The pipeline never touches a copy. No
   As-Is copy is made any more: one from an earlier version opens read only
   and is what the PDD prints until *Print the process map instead*; when the
-  steps change after it was made, Process and the Checklist say so
+  steps change after it was made, Process and the Document's contents say so
   (`asis-freshness.js`, `forked_from_steps`).
 - **The richer step map** (C18, AD-32, as 2.0.1 amended it).
   `process_map_step.bpmn` names its main end after the Result and each early
@@ -494,9 +513,8 @@ the folder.
   will miss (`viewer/readiness.js`: the steps not checked,
   steps without a name, description, picture or system, decisions without
   a condition, empty document fields, a stale As-Is map) is listed in the
-  dialog (*Hand off anyway*, each line a link that cancels) and, once the
-  Checklist is ready or a version exists, under the Checklist (`#ov-miss`);
-  it never blocks. Every PDD says its
+  dialog (*Hand off anyway*, each line a link that cancels) and marked in the
+  Document's contents; it never blocks. Every PDD says its
   version ("Version N, handed off <date> by <name>", else "Working copy
   after version N") over a Version history table. *Open a
   zip...* (Open menu, and the page shown while no project is open) takes
@@ -553,10 +571,10 @@ the folder.
   (`flow-view-transcript.js` `renderTab`, `transcript-list.js`); after
   each sentence *Add step here* adds a step there and *Copy to...* opens
   one menu (the selected step's description, then the document's fields:
-  the Overview's `showDocTargetMenu`). The owner's copy rule (lane E): a
+  `document-beside.js` `showDocTargetMenu`). The owner's copy rule (lane E): a
   label is a verb and its object, a tooltip one sentence saying what the
   click does, no unnamed menu button, a message says what happened.
-  The Overview's list holds all the talk while no transaction is marked
+  The Document's list holds all the talk while no transaction is marked
   (E6). *Starts here* on a step's row in the Timeline's pane (E5, lane
   PANE; `steps-view.js` `showStepAt`) gives a step written first the
   playhead's moment, its place in the process kept; the right-click menu's
@@ -565,10 +583,9 @@ the folder.
   the viewer analyzes a folder on open when it is missing or lower. 7: the
   process steps, each stored once (C28). 6: the
   drafts' names, the sign-in, the page systems and the screen's map. 5 (2.0.1)
-  cut `pdd_data`, `pdd_time` and `steps_signature`: the Overview no longer
-  shows the PDD's rows (its Observations are gone), so opening it never
-  runs an analysis. 4 cut the analysis layer nothing read (facts, findings,
-  the step-based estimates, `pdd_findings`) and gave the Overview's one
+  cut `pdd_data`, `pdd_time` and `steps_signature`, the rows the Overview
+  showed; opening the Document never runs an analysis. 4 cut the analysis layer nothing read (facts, findings,
+  the step-based estimates, `pdd_findings`) and gave the project card's one
   check its own key, `coverage_caveat` (lane FX1).
 - **Raw data is immutable.** `events.jsonl` is append-only; analyst edits
   live in `annotations.json`, replaced atomically, the viewer keeping

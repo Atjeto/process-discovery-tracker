@@ -266,9 +266,9 @@ helpers in `pipeline_stages.py`, in this order:
    under the run open at its start lost it).
 7. **Analysis** (`_run_analysis`). `analysis.json`: what the viewer and
    the PDD read. The transaction check (`case_quality.py`, the Process page's message and
-   the Checklist) and the apps the recorder saw with less detail
-   (`capture_detail.py`, `coverage_caveat`, the warning on the Overview's
-   project line) read the derived stream without the stretches left out of
+   the checklist) and the apps the recorder saw with less detail
+   (`capture_detail.py`, `coverage_caveat`, the warning on the Document's
+   project card) read the derived stream without the stretches left out of
    the analysis. A stage that fails writes its key as `null` and one entry in
    `stage_errors` (contract C12). Lane FX1 cut the analysis layer nothing read
    (the facts, the findings, the step-based estimates and `pdd_findings`),
@@ -465,6 +465,14 @@ standard output. The elements are `bpmn_observed.py`'s, as in the file; the
 layout is `screen_map.py`'s, in one row. Nothing is written. The file
 `process_map_screen.bpmn` that earlier versions wrote is taken out of the
 folder when an analysis ends (`session_io._RETIRED`).
+
+**The PDD on the screen** (contract C30, ADR-0032) works the same way:
+`viewer/document-draw.js` starts `draw_page.py <folder>` with the project on
+standard input and reads the page's blocks and the map's BPMN from standard
+output. The text is `pdd_export.py`'s: its section functions write into
+`pdd_page.Page`, which stands in for the Word document and keeps blocks
+instead of paragraphs. A change to a section changes both
+(`test_pdd_page.py` compares them). Nothing is written.
 
 ## The PDD (`pdd_export.py`)
 
@@ -772,11 +780,13 @@ SCHEMA.md.
 | `classification.py`, `classification_overrides.py` | Taxonomy classification and the override replay; internal only. |
 | `stats_compute.py` | Builds the `stats.json` statistics; step statistics group by `process_label`. |
 | `case_quality.py` | The transaction check of `analysis.json`: how the runs were found, how many, and the share of the recorded actions inside them. |
-| `capture_detail.py` | `coverage_caveat` of `analysis.json`: the apps the recorder saw with less detail, with one plain claim the Overview shows. |
+| `capture_detail.py` | `coverage_caveat` of `analysis.json`: the apps the recorder saw with less detail, with one plain claim the Document's project card shows. |
 | `mining.py` | The pure-Python BPMN writer and layout (`export_bpmn`: task kinds, the system labels (a map's one label placed where the legend was), the Done by labels under the tasks (C25; a map's one label placed clear of the system's), notes, data objects and the Waste marks placed with the rest, a gateway's flows from its corners; one `_Plane` per map, a sub-process's map written inside its collapsed `bpmn:subProcess` and drawn in a diagram of its own, C19); only the step map uses it. |
 | `bpmn_observed.py` | The step map from the runs' visible steps: the chain, the mined model or the step flow edges, with its documentation, event and branch names, early ends, what C18 and C25 add beside the tasks (`_map_extras`: the task kinds, the system and Done by labels), and a plane per sub-process (`_sub_process_planes`, C19). |
 | `bpmn_model.py` | The few classes of a map the writer needs (nodes, flows, traces), under PM4Py's names, so a map is drawn without loading that library. |
 | `draw_map.py` | Contract C29: the step map for the screen, from the steps as the viewer holds them (JSON on standard input) to BPMN on standard output; writes nothing in the folder. |
+| `draw_page.py` | Contract C30: the PDD's page for the screen, from the project as the viewer holds it (JSON on standard input) to blocks and the map's BPMN on standard output; writes nothing in the folder. |
+| `pdd_page.py` | `Page`, the stand-in for the Word document `pdd_export.py`'s sections write into for the screen. |
 | `screen_map.py` | Contract C29: that map's layout, one row: the usual way straight, what happens only sometimes above it, an early end just under it, a loop back under everything. |
 | `step_flow.py` | The step flow of contract C17, pure (no pm4py): `flow_edges` (the rule the viewer's map shares, pinned by `shared/flow-links-golden.json`), `changes_map`, `declares_flow`, and a step's `condition_of`, `links_of` and `node_of` (the map node: a drafted step, `draft_key`, or a drafted sub-step, `action_key`, is its name). |
 | `sub_process_maps.py` | Contract C19, pure (no pm4py): `map_tree`, the maps a project holds (the main one, then one per sub-process, depth first), each with its path of nodes, its number and the traces it is drawn from, pinned with the viewer by `shared/sub-process-maps-golden.json`. The step map's planes and the PDD's chapters read it. |

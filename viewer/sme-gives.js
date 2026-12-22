@@ -12,10 +12,10 @@
  *     recording's attachments/ folder ([{ file, label, added_at }]).
  * The viewer never writes either (C24, round trip).
  *
- * The answers: the Overview shows each under its document field while the
+ * The answers: the Document shows each beside its place while the
  * field's text is not the answer and the key is not dismissed
  * (`annotations.sme_answers_dismissed`, an array of keys), with Use and
- * Dismiss (views/overview-view.js). Use writes the answer and dismisses the
+ * Dismiss (views/document-beside.js). Use writes the answer and dismisses the
  * key in one undoable edit (usedAnswer), so a used answer stays gone after
  * the field is edited.
  * The files: when an editable project opens, each listed file that is in
@@ -29,7 +29,7 @@
  * passed in.
  */
 
-/* The four questions' keys, in the order of the Overview's fields. */
+/* The four questions' keys, in the order of the document's fields. */
 const ANSWER_KEYS = ["trigger", "result", "exceptions", "effort"];
 
 /* The words (C24 and the brief, word for word). */
@@ -70,8 +70,8 @@ function holdsAnswer(fieldText, answer) {
   return !!_text(answer) && _text(fieldText) === _text(answer);
 }
 
-/* The answers that wait under their fields: [{ key, answer }] in the
-   Overview's order, each one whose field's text is not the answer and whose
+/* The answers that wait beside their places: [{ key, answer }] in the
+   document's order, each one whose field's text is not the answer and whose
    key is not dismissed. `document`: annotations.document. */
 function waitingAnswers(manifest, annotations) {
   const answers = answersOf(manifest);
@@ -159,7 +159,7 @@ function adoptFiles(annotations, add, newId) {
   return add.length;
 }
 
-/* The Overview's line for a file listed but not in the folder. */
+/* The Document's line for a file listed but not in the folder. */
 function missingLine(name) {
   return "The SME's file " + name + " is not in the project folder.";
 }

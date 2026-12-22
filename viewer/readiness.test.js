@@ -51,7 +51,7 @@ test("a project with nothing missing has no entry", () => {
 test("drafts: plural and singular, the step a draft leads to the first of them", () => {
   const two = miss([step("a", "c1", 1, { state: "auto_suggested" }), step("b", "c1", 3, { state: "auto_matched" }),
     step("c", "c1", 5)]);
-  assert.deepEqual(two, [{ key: "drafts", count: 2, text: "2 steps have not been checked.",
+  assert.deepEqual(two, [{ key: "drafts", count: 2, text: "2 steps have not been checked.", stepIds: ["a", "b"],
     lead: { kind: "step", stepId: "a" } }]);
   const one = miss([step("a", "c1", 1), step("b", "c1", 3, { state: "auto_suggested" })]);
   assert.equal(one[0].text, "1 step has not been checked.");
@@ -60,7 +60,7 @@ test("drafts: plural and singular, the step a draft leads to the first of them",
 
 test("names: a step named as + Step names it, or with no name, has no name of its own", () => {
   const list = miss([step("a", "c1", 1, { name: "Step 2" }), step("b", "c1", 3, { name: "  " }), step("c", "c1", 5)]);
-  assert.deepEqual(list, [{ key: "names", count: 2, text: "2 steps have no name of their own: Step 2, Unnamed step.",
+  assert.deepEqual(list, [{ key: "names", count: 2, text: "2 steps have no name of their own: Step 2, Unnamed step.", stepIds: ["a", "b"],
     lead: { kind: "step", stepId: "a" } }]);
   const one = miss([step("a", "c1", 1), step("b", "c1", 3, { name: "Step 3" })]);
   assert.equal(one[0].text, "1 step has no name of its own: Step 3.");
@@ -73,7 +73,7 @@ test("descriptions: empty after trimming, or only the recorder's narration", () 
   const list = miss([step("a", "c1", 1, { description: " " }), step("b", "c1", 3, { description: "Clicked OK." }),
     step("c", "c1", 5), step("d", "c1", 7, { description: undefined })],
   { isNarration: (s) => s.description === "Clicked OK." });
-  assert.deepEqual(list, [{ key: "descriptions", count: 3, text: "3 steps have no description: Do a, Do b, Do d.",
+  assert.deepEqual(list, [{ key: "descriptions", count: 3, text: "3 steps have no description: Do a, Do b, Do d.", stepIds: ["a", "b", "d"],
     lead: { kind: "step", stepId: "a" } }]);
   assert.equal(miss([step("a", "c1", 1, { description: "" })])[0].text, "1 step has no description: Do a.");
 });
@@ -87,14 +87,14 @@ test("the names: the first three, then and N more", () => {
 
 test("pictures: a step that shows no screenshot (the step card's count)", () => {
   const list = miss([step("a", "c1", 1), step("b", "c1", 3), step("c", "c1", 5)], { shotCount: (s) => (s.step_id === "b" ? 2 : 0) });
-  assert.deepEqual(list, [{ key: "pictures", count: 2, text: "2 steps have no picture: Do a, Do c.",
+  assert.deepEqual(list, [{ key: "pictures", count: 2, text: "2 steps have no picture: Do a, Do c.", stepIds: ["a", "c"],
     lead: { kind: "step", stepId: "a" } }]);
   assert.equal(miss([step("a", "c1", 1)], { shotCount: () => 0 })[0].text, "1 step has no picture: Do a.");
 });
 
 test("systems: a step done in no system the app knows", () => {
   const list = miss([step("a", "c1", 1), step("b", "c1", 3)], { systemOf: (s) => (s.step_id === "a" ? "" : "SAP") });
-  assert.deepEqual(list, [{ key: "systems", count: 1, text: "1 step has no system: Do a.", lead: { kind: "step", stepId: "a" } }]);
+  assert.deepEqual(list, [{ key: "systems", count: 1, text: "1 step has no system: Do a.", stepIds: ["a"], lead: { kind: "step", stepId: "a" } }]);
   assert.equal(miss([step("a", "c1", 1), step("b", "c1", 3)], { systemOf: () => " " })[0].text, "2 steps have no system: Do a, Do b.");
 });
 
@@ -104,7 +104,7 @@ test("conditions: a link whose condition is empty is a decision that does not sa
     step("b", "c1", 3, { links: [{ to: "a", when: "the stock is short" }] }),
     step("c", "c1", 5, { links: [{ to: "a", when: "  " }, { to: "end", when: "cancelled" }] }),
   ]);
-  assert.deepEqual(list, [{ key: "conditions", count: 2, text: "2 decisions do not say when: Do a, Do c.",
+  assert.deepEqual(list, [{ key: "conditions", count: 2, text: "2 decisions do not say when: Do a, Do c.", stepIds: ["a", "c"],
     lead: { kind: "step", stepId: "a" } }]);
   assert.equal(miss([step("a", "c1", 1, { links: [{ to: "end" }] })])[0].text, "1 decision does not say when: Do a.");
   // A link without a target is no link (step-flow.js links), so it asks nothing.
@@ -139,7 +139,7 @@ test("the steps of a sub-process are looked at, after their parent, in process o
     step("s1", "c1", 2, { description: "", sub_steps: [step("ss", "c1", 2, { description: "" })] }),
   ] });
   const list = miss([parent, step("q", "c1", 5, { description: "" })]);
-  assert.deepEqual(list, [{ key: "descriptions", count: 4, text: "4 steps have no description: Do s1, Do ss, Do s2 and 1 more.",
+  assert.deepEqual(list, [{ key: "descriptions", count: 4, text: "4 steps have no description: Do s1, Do ss, Do s2 and 1 more.", stepIds: ["s1", "ss", "s2", "q"],
     lead: { kind: "step", stepId: "s1" } }]);
 });
 
@@ -156,7 +156,7 @@ test("a step done only in another transaction is looked at, as the PDD describes
   const steps = [step("a", "c1", 1), step("b", "c2", 21, { description: "", state: "auto_suggested" })];
   const got = miss(steps);
   assert.deepEqual(keys(got), ["drafts", "descriptions"]);
-  assert.deepEqual(got[1], { key: "descriptions", count: 1, text: "1 step has no description: Do b.",
+  assert.deepEqual(got[1], { key: "descriptions", count: 1, text: "1 step has no description: Do b.", stepIds: ["b"],
     lead: { kind: "step", stepId: "b" } });
   // Another transaction's copy of a step asks nothing.
   assert.deepEqual(miss([step("a", "c1", 1), step("a2", "c2", 21, { name: "Do a", description: "" })]), []);
@@ -193,9 +193,15 @@ test("no reference transaction (no steps yet): only the document and the As-Is m
   assert.deepEqual(keys(list), ["document"]);
 });
 
-test("the Overview's line and the dialog's lead", () => {
-  assert.equal(R.overviewLine([{}]), "A reader of the next version will miss 1 thing");
-  assert.equal(R.overviewLine([{}, {}, {}]), "A reader of the next version will miss 3 things");
+test("a step the library describes is not without a description: the PDD prints the activity's", () => {
+  const one = step("a", "c1", 1, { description: "", library_activity: "x1" });
+  const run = { caseId: "c1", members: [one], visible: [one] };
+  const of = (over) => keys(R.missing({ annotations: { steps: [one] }, runs: [run], reference: run }, lookups(over)));
+  assert.ok(of({}).includes("descriptions"), "control: nothing describes it");
+  assert.ok(!of({ libraryDescription: (s) => (s.library_activity === "x1" ? "Post the invoice." : "") }).includes("descriptions"));
+});
+
+test("the dialog's lead", () => {
   assert.equal(R.dialogLead(2), "A reader of version 2 will miss:");
 });
 

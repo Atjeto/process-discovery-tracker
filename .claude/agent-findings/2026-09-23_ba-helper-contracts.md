@@ -1224,3 +1224,15 @@ Why: the steps were listed and edited in three places, and the map followed them
 - Scope: with the block `all:` (*The process*) on screen an act on a step reaches its time in every transaction; under a transaction's chip, and on the Timeline, only the one shown (`steps-view.js` `_inAll`).
 - A copy of kind or role `as_is` opens read only; only the To-Be map is edited.
 - `process_map_screen.bpmn` is retired (`session_io._RETIRED`): an analysis that ends takes an old one out.
+
+## C30. The Document page, written by the PDD's own writer at every change (piece 4 of the whole-app design, approved by the owner, 2026-12-22)
+
+Why: the PDD's fields were a form in a panel, and the document itself was first seen in Word. The decision is ADR-0032.
+
+- `draw_page.py <folder>` reads `{ annotations, case_stats, app_names, manifest, as_is, to_be, handoff }` as JSON on standard input (`as_is`, `to_be`: an edited map is chosen for the PDD and its file is there; `handoff`: the version of a hand-off opened to read) and writes `{ blocks, map }` on standard output; nothing in the folder. `map`: the print layout of the step map as BPMN, "" with no step in a transaction. IPC `viewer:drawPage`; the viewer asks through `document-draw.js` `request(session, { asIs, toBe, handoff })`, one at a time, the newest waiting.
+- One writer: `pdd_export.py`'s section functions write into a `Document` for the file and into `pdd_page.Page` for the page. A rule about what the PDD says goes there, never into the viewer. `test_pdd_page.py` compares the two on the ten example projects and the demo.
+- A block is one of `title`, `h` (`level`, `text`), `p` (`runs`, `style`), `small`, `field` (`key`, `text`), `desc` (`step`, `text`), `kv` (`rows` of `[name, value, key?]`), `table` (`header`, `rows`), `map` (`which`, `path`, `alt`), `img` (`src`, `alt`, `w`, `h`), `attachments`; any may carry `step`, the step it is about.
+- A place is `[data-doc="<C6 key>"]` or `[data-desc="<step_id>"]`. A field saves as "edit document field <label>", a description through the step card's own save (C28: it reaches every time the step was done). The place being typed in keeps its text and cursor while the page is written again; every other place takes the page's text (`_syncPlaces`).
+- `#ov-doc[data-state]` is `writing`, `written` or `failed`. Failed: the reason, and the fields alone.
+- The level's key stays `overview` (`State.getLevel()`, `data-level`), shown as *Document*.
+- The checklist's rules (`pathState`, `nextAct`, `nextActText`, `DOC_FIELDS`) are in `viewer/checklist.js`, pure. The contents carry them (`document-page.js` `contents`, `todos`); pictures and systems are asked for once everything else is done or a version went out.

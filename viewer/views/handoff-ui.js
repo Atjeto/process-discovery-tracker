@@ -103,11 +103,11 @@ async function handOff() {
   const names = Handoff.fileNames(base, version);
   // Lane B-V2: what a reader of this version will miss, each line leading to
   // where it is fixed (a click cancels the hand-off). Lazy require: the
-  // Overview's module wires the DOM it renders into.
-  const Overview = require("./overview-view.js");
-  const missing = Overview.missingOf(sess);
+  // Document page's module wires the DOM it renders into.
+  const DocumentView = require("./document-view.js");
+  const missing = DocumentView.missingOf(sess);
   const note = await promptModal(dialogOptions({ version, zipName: names.zip, recording: holdsTechDetails(sess), missing,
-    onPick: (entry) => Overview.goToMissing(entry) }));
+    onPick: (entry) => DocumentView.goToMissing(entry) }));
   if (note === null || State.getSession() !== sess) return;
   _setBusy(true);
   const entry = Handoff.newEntry({ version, note, by: _user(), now: new Date().toISOString() });

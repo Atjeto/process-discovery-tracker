@@ -1,6 +1,6 @@
 /*
  * flow-view-transcript.js: the meeting transcript on the Timeline level and
- * on the Overview's recording line (contract C8, plan section 7). Nothing
+ * on the Document page's project card (contract C8, plan section 7). Nothing
  * here reads meaning into the text; transcript-model.js holds the time rule
  * and every computation.
  *   1. The Transcript lane (a plugin flow-view-timeline.js stacks, which
@@ -15,8 +15,8 @@
  *      transcript.json; running Sync again is the correction.
  *   3. Attach a transcript... (#btn-attach-transcript, Replace the
  *      transcript... once one is attached) and Remove the transcript
- *      (#btn-remove-transcript), its inverse, in the Overview's transcript
- *      row (plan D5; overview-view.js renders them), and
+ *      (#btn-remove-transcript), its inverse, in the project card's transcript
+ *      row (plan D5; project-card.js renders them), and
  *      Replace and Remove on the lane label. The clicks are delegated, so the
  *      buttons may be rendered again at any time.
  * Cross-surface glue (loadSessionIntoView, renderTimeline) is injected by
@@ -292,7 +292,7 @@ async function _applySync(sess, part, absOffsetMs) {
 /* ---- Attach, Replace, Remove ------------------------------------------------ */
 
 /* The Lanes menu lists the lane only while a usable transcript is attached.
-   (The recording line follows the file itself: overview-view.js.) */
+   (The recording line follows the file itself: project-card.js.) */
 function renderTranscriptMenu() {
   const sess = State.getSession();
   const laneRow = document.getElementById("lane-transcript-row");
@@ -408,7 +408,7 @@ function onSessionLoaded() {
   const err = sess && sess.transcriptError;
   const key = err ? sess.sessionFolder + "\n" + err : null;
   if (key && key !== _errorShown) {
-    toast("The transcript could not be read: " + err + ". Replace it on the Overview, in the Transcript row.", "error");
+    toast("The transcript could not be read: " + err + ". Replace it on the Document page, in the Transcript row.", "error");
   }
   _errorShown = key;
 }
@@ -425,7 +425,7 @@ function onSessionLoaded() {
    sentence takes the clock there (playing on only if it played). Its menu:
    Add a step here (what S does at that moment), Add to the selected step's
    description (the step editor's handler), Add to a document field (the
-   Overview's menu). A stretch put aside (left-out.js) stands in one row,
+   Document's menu). A stretch put aside (left-out.js) stands in one row,
    with Include again. Read only: reading, searching and seeking only.
    The list is built once per change of what it shows (_tabKey) and never
    while typing or playing: a tick toggles one class. */
@@ -713,7 +713,7 @@ function _selectedHit() {
 
 /* Copy to...: one menu, "Copy this sentence to", first the selected step's
    description (shown and not acting while no step is selected), then the
-   document's fields (the Overview's menu, overview-view.js
+   document's fields (document-beside.js
    showDocTargetMenu). `keyboard`: the first item takes the focus. */
 function _openCopyMenu(btn, s, keyboard) {
   const sess = State.getSession();
@@ -727,7 +727,7 @@ function _openCopyMenu(btn, s, keyboard) {
       act: () => _addToDescription(s) }
     : { label: "The description of a step (select a step first)", off: true,
       title: "Select a step on the Timeline first.", act: () => {} };
-  require("./overview-view.js").showDocTargetMenu(btn, s, { head: "Copy this sentence to", first, focus: keyboard });
+  require("./document-beside.js").showDocTargetMenu(btn, s, { head: "Copy this sentence to", first, focus: keyboard });
 }
 
 /* The selected step's description gets the sentence, through the step

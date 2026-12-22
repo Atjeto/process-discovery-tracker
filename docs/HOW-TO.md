@@ -39,8 +39,8 @@ on this computer, in every window.
   opens it and analyzes the recording by itself: the top bar says *Updating
   steps and map...* until it is done. You can also drop the zip on the page
   shown while no project is open. The SME can answer four short questions
-  and add example files when the recording stops: the answers wait under
-  their fields on the Overview, the files are in Files.
+  and add example files when the recording stops: the answers wait beside
+  their places in the Document, the files are in Files.
 - **From a video.** Choose *New*, *New project from a video...* and pick the
   video, for example a Teams recording of the SME at work, with its
   transcript if you have one: pick both at once. Several videos go one after
@@ -62,18 +62,23 @@ Help, *Recording keys*, lists what to tell the SME before they record.
 
 ## Your first hour
 
-The Overview's *Checklist* lists the main acts below and ticks each one when
-it is done; its button takes you to the next. For a recording the acts are
-*Mark the transactions*, *Check the steps*, *Review the other transactions*,
-*Write the document* and *Hand off*. For a project made from a video or from
-nothing they are *Add the steps*, *Write the steps* (a name of its own and a
-description for each step), *Review the other transactions* when it has two or
-more, *Write the document* and *Hand off*. On the Timeline and in Process, the
-top bar shows the next act, such as *Next: write the steps (1 of 7)*, and a
-click on it opens the Checklist.
+A project has three pages. The *Timeline* is what was seen: the recording, the
+video and the talk. *Process* is what is done: the map and its steps. The
+*Document* is what the reader gets: the PDD as it will print, and you write in
+it.
 
-1. **Attach the video and the transcript.** On the Overview, click *Attach a
-   video...* in the *Video* row and pick the video. PDT opens the Timeline:
+The Document's *Next* card names the next thing to do and its button takes you
+there. For a recording the acts are: mark the transactions, check the steps,
+review the other transactions, write the document and hand off. For a project
+made from a video or from nothing they are: add the steps, write the steps (a
+name of its own and a description for each step), review the other transactions
+when it has two or more, write the document and hand off. On the Timeline and
+in Process, the top bar shows the same act, such as *Next: write the steps (1
+of 7)*, and a click on it takes you there. The *Contents* under the card say
+what is left in each section.
+
+1. **Attach the video and the transcript.** On the Document page, click *Attach
+   a video...* in the *Video* row and pick the video. PDT opens the Timeline:
    pause the video at a moment you recognize, click *Mark frame*, then click
    the same moment on the timeline. The video is copied into the project
    folder. Attach the meeting transcript (a Teams .vtt or .docx) with *Attach
@@ -137,7 +142,7 @@ click on it opens the Checklist.
    change it or click *Mark as checked* beside its name. *Show the next one*,
    above the map, takes you to the next step not checked. *Mark all as
    checked* (Ctrl+Enter), beside it, accepts the ones that are left as they
-   are. When no step is left, the Checklist ticks the act. To take a mark
+   are. When no step is left, *Next* moves on. To take a mark
    back, click *Change this step* and choose *Mark as not checked*.
 7. **Look at how the other transactions differ.** Click *Transaction 2* above
    the map: the map shows the way it took, the steps it did not do fade, and
@@ -146,7 +151,7 @@ click on it opens the Checklist.
    list* the rows say it too: *Extra*, *Again* or *Moved* on a step, and a
    greyed *Skipped* row where a step of transaction 1 is missing. A missing
    step that has a condition reads *Not done* instead, which is no difference.
-   The Checklist asks you to open only the transactions that differ.
+   *Next* asks you to open only the transactions that differ.
    Transaction 2 has two extra steps: the printed confirmation and the Notepad
    lookup. Transaction 3 has one: *Create the new customer*. The PDD describes
    an extra step in the place it was done, so write its description too.
@@ -157,16 +162,19 @@ click on it opens the Checklist.
    differed is kept as a note. Where it took two different steps for one, open
    the transaction with the wrong one, select it, click *Change this step*,
    choose *This is a different step...* and name it.
-8. **Fill the document fields on the Overview.** Open *Document* and write
-   each field: title, purpose, scope, trigger, result, key contacts,
-   business rules, exceptions, volume and effort, and the improvement and
-   automation scope (the request and the notes are optional). For example, the title *Order to
+8. **Write the document.** Open *Document*: the page is the PDD as it will
+   print. Write in its places: title, purpose, scope, trigger, result, key
+   contacts, business rules, exceptions, volume and effort, and the improvement
+   and automation scope (the request and the notes are optional), and what the
+   person does in each step. An empty place asks its question, and the
+   *Contents* mark the sections that are empty. For example, the title *Order to
    cash: enter a customer order*, the trigger *A customer order arrives by
    e-mail* and the volume and effort *About 40 orders a day, 2 to 3 minutes
-   each*. The PDD prints each field in its own place, and the title names
+   each*. The title names
    the files PDT makes: *Order to cash enter a customer order PDD.docx* (a
-   file name cannot hold the colon). With a transcript, *Add to* puts a
-   sentence into a field. Where a value is typed again in another system
+   file name cannot hold the colon). With a transcript, what was said stands
+   beside the place you write in: *Add to the purpose* adds a sentence to it. An
+   answer the SME gave stands there too: *Use as the trigger* writes it. Where a value is typed again in another system
    (here, the product from Order Desk in the tracking sheet in Excel), the
    PDD says so under the improvement scope.
 9. **Check the map.** In Process, click *The process*: this is the map the PDD
@@ -176,7 +184,7 @@ click on it opens the Checklist.
    the result you wrote, with a decision before each step only some orders
    need, such as *Create the new customer*. Click a box to see each time the
    step happened, with its moment in the video and its screenshots.
-10. **Hand off.** Click *Hand off...* on the Checklist, or choose *Export*,
+10. **Hand off.** Click *Hand off...* on the *Next* card, or choose *Export*,
     *Hand off...*. PDT makes one zip with the whole project, the PDD and the
     process map (see *Hand over to the developers*). The PDD is written
     again from the project each time, so hand off again after a change. For
@@ -256,7 +264,7 @@ click on it opens the Checklist.
 
 ### Work with several videos
 
-1. On the Overview, click *Add a video...* in the *Video* row and pick one
+1. On the Document page, click *Add a video...* in the *Video* row and pick one
    or more videos: several go in the order of their names. In a project made from videos they go after the last one, back to
    back. In a recording you sync the first with two clicks, as when you
    attach one, and the others go after it; *Sync video...* on a video's band
@@ -353,8 +361,8 @@ click on it opens the Checklist.
 4. *File*: for example the material mapping file, on the demo's *Look up the
    SAP material*. It is copied into the project folder, the PDD lists it, and
    the PDD's export carries it. For a file of the whole project, such as the
-   demo's order tracking sheet, use *Add file...* under the document fields on
-   the Overview.
+   demo's order tracking sheet, use *Attach a file...* at the end of the
+   Document.
 
 ### Leave out an app or a stretch of the recording
 
@@ -433,8 +441,8 @@ no name of their own, no description, no picture or no system, a decision that
 does not say when, empty document fields, or an edited As-Is map made before
 the steps changed. Click a line to go where it is fixed (nothing is handed
 off), or click *Hand off anyway*. Once everything before the hand-off is done,
-or after a version was handed off, the same list shows under the Checklist on
-the Overview: click *A reader of the next version will miss* to open it.
+or after a version was handed off, the Document's *Contents* say the same, each
+line on the section it belongs to.
 
 **What the zip holds.** The whole project folder, without the backup copies of
 the working file and the analysis log. At its top: *Start here.txt*, which says
@@ -518,7 +526,7 @@ app.
 | Word | Meaning |
 |---|---|
 | Project | What you open or start in PDT: one folder with the recording or video, your work and all you add. |
-| Request | The name and code of the request the project is for, written in the document's *Request* field. The Overview shows it on the project line. |
+| Request | The name and code of the request the project is for, written in the document's *Request* field. The Document shows it on the project's card. |
 | SME | The subject matter expert who does the process and records it. |
 | Transaction | One pass through the process, for example one order. |
 | Step | One piece of work in the process, for example *Enter the order*. It is written once, whichever transactions did it. |

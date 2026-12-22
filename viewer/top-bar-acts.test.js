@@ -2,15 +2,15 @@
 /*
  * Lane W0 (plan 11.1 and 11.4): the top bar's next act of the Checklist and
  * its Undo and Redo. The next act is named from the Checklist's own stages
- * and counts (overview-view.js pathState, nextActText), never from a second
+ * and counts (checklist.js pathState, nextActText), never from a second
  * rule; top-bar-acts.js says what shows where. The DOM half (the click that
- * lands on the Checklist's button, the buttons following the stacks, the
+ * does the act, the buttons following the stacks, the
  * widths) is pinned by e2e/overview-smoke.js on the real viewer.
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { pathState, nextActText } = require("./views/overview-view.js");
-const { topBarActs, nextTitle, NEXT_TITLE, UNDO_LABEL, REDO_LABEL, UNDO_TITLE, REDO_TITLE } = require("./top-bar-acts.js");
+const { pathState, nextActText, nextAct } = require("./checklist.js");
+const { topBarActs, nextTitle, nextWhat, UNDO_LABEL, REDO_LABEL, UNDO_TITLE, REDO_TITLE } = require("./top-bar-acts.js");
 
 const t = (min) => new Date(Date.UTC(2026, 4, 17, 9, min)).toISOString();
 
@@ -62,7 +62,7 @@ test("a recording: the next act names the Checklist's stage, its first letter in
   assert.equal(pathState(sess).next, "review");
   assert.equal(next(sess), "Next: review the other transactions");
   sess.annotations.opened_runs = ["c2", "c3"];
-  assert.equal(next(sess), "Next: write the document (0 of 10)");
+  assert.equal(next(sess), "Next: write the title (0 of 10)");
 });
 
 test("a project from a video: add the steps, then write the steps with the Checklist's own count", () => {
@@ -81,10 +81,10 @@ test("a project from a video: add the steps, then write the steps with the Check
   assert.equal(next(hand({ video: false })), "Next: add the steps");
 });
 
-test("write the document counts the Overview's own fields, and the map the PDD prints keeps its capitals", () => {
+test("write the document names the first empty field and counts them, and the map the PDD prints keeps its capitals", () => {
   const sess = hand({ steps: [handStep("s1", 1, "Check the customer", "Look up.")] });
   sess.annotations.document = { purpose: "Why", scope: "What", notes: "not counted" };
-  assert.equal(next(sess), "Next: write the document (2 of 10)");
+  assert.equal(next(sess), "Next: write the title (2 of 10)");
   // The stage's label, from the same list the Checklist draws.
   assert.equal(nextActText({ next: "asis", done: { asis: false } }), "Next: choose the map the PDD prints");
 });
@@ -97,13 +97,13 @@ test("hand off is named while no version exists; once one is handed off and noth
   assert.equal(next(sess), null);
   // A version does not tick the acts before it: an emptied field is named again.
   sess.annotations.document.purpose = "";
-  assert.equal(next(sess), "Next: write the document (9 of 10)");
+  assert.equal(next(sess), "Next: write the purpose (9 of 10)");
 });
 
 const SHOWN = { session: true, readOnly: false, unreadable: false, level: "flow", checklist: true, mapEditorOpen: false,
   nextText: "Next: add the steps", canUndo: true, canRedo: false };
 
-test("the next act shows on the Timeline and Process, and not on the Overview", () => {
+test("the next act shows on the Timeline and Process, and not on the Document page", () => {
   for (const level of ["flow", "steps", "map"]) {
     const v = topBarActs(Object.assign({}, SHOWN, { level }));
     assert.deepEqual(v.next, { shown: true, text: "Next: add the steps" }, level);
@@ -143,11 +143,14 @@ test("Undo and Redo follow the stacks: shown, and enabled only with something to
 });
 
 test("the words are the plan's (11.4), and a cut text reads whole in the tooltip", () => {
-  assert.equal(NEXT_TITLE, "Opens the Checklist.");
   assert.equal(UNDO_LABEL, "Undo");
   assert.equal(REDO_LABEL, "Redo");
   assert.equal(UNDO_TITLE, "Undoes the last change. Key: Ctrl+Z");
   assert.equal(REDO_TITLE, "Does the undone change again. Key: Ctrl+Y");
-  assert.equal(nextTitle("Next: write the steps (1 of 7)", false), "Opens the Checklist.");
-  assert.equal(nextTitle("Next: write the steps (1 of 7)", true), "Opens the Checklist. Next: write the steps (1 of 7)");
+  const what = nextWhat(nextAct(pathState(recording())));
+  assert.equal(what, "Opens Process: merge, split and name the steps, or mark them as checked.");
+  assert.equal(nextTitle(what, "Next: check the steps", false), what);
+  assert.equal(nextTitle(what, "Next: check the steps", true), "Next: check the steps. " + what);
+  // An act without a tooltip of its own says what the checklist says about it.
+  assert.equal(nextWhat(nextAct(pathState(hand()))), "Play the video and press S, or click Add step, where each step starts.");
 });

@@ -279,13 +279,11 @@ async function laneE() {
     try {
       await page.click('.view-mode-btn[data-level="overview"]');
       k = await page.evaluate(() => {
-        const d = document.getElementById("ov-doc"); if (d) d.open = true;
-        const t = document.getElementById("ov-tr"); if (t) t.open = true;
         return { count: (document.getElementById("ov-tr-count") || {}).textContent, what: (document.getElementById("ov-tr-what") || {}).textContent,
           rows: document.querySelectorAll("#ov-tr-list .tr-row").length, during: !!document.querySelector(".ov-tr-during-cb") };
       });
     } catch (e) { err = errText(e); }
-    record("(k) lane E, E6: with its one transaction not marked, the Overview's From the transcript lists all 15 sentences, says \"Everything that was said\" and offers no \"Include talk during the transactions\"",
+    record("(k) lane E, E6: with its one transaction not marked, beside the document's purpose the Document lists all 15 sentences, says \"Everything that was said\" and offers no \"Include talk during the transactions\"",
       !err && k.count === "(15)" && k.rows === 15 && k.what === "Everything that was said" && !k.during, JSON.stringify({ err, k }));
   }
 
@@ -611,7 +609,7 @@ async function laneE() {
     const q = (s) => document.querySelector(s);
     const label = q("#timeline .tl-tr-label");
     const said = q("#step-said");
-    const ov = q("#ov-tr");
+    const ov = q("#ov-tr") && q("#ov-tr").checkVisibility() ? q("#ov-tr") : null;
     return {
       attach: (q("#btn-attach-transcript") || {}).textContent || null,
       lineState: ((q('#ov-summary [data-summary="transcript"]') || {}).textContent || "").trim(),
@@ -636,10 +634,8 @@ async function laneE() {
         duringLabel: ((ov.querySelector(".ov-tr-during") || {}).textContent || "").trim(),
         rows: [...ov.querySelectorAll(".tr-row .tr-text")].map((e) => e.textContent),
         times: [...ov.querySelectorAll(".tr-row .tr-time")].map((e) => ({ text: e.textContent, title: e.title || "" })),
-        // P1.10: the disclosure sits in the document sections, which sit
-        // directly under the summary line.
-        inDocUnderSummary: !!(ov.closest("#ov-doc") && q("#ov-summary") &&
-          q("#ov-summary").nextElementSibling === q("#ov-doc")),
+        beside: ((q("#doc-beside-title") || {}).textContent || ""),
+        adds: [...new Set([...ov.querySelectorAll(".tr-add-to")].map((b) => b.textContent))],
       } : null,
     };
   });
@@ -652,12 +648,7 @@ async function laneE() {
   };
   const openOverviewTranscript = async () => {
     await level("overview");
-    await page.evaluate(() => {
-      const doc = document.getElementById("ov-doc");
-      if (doc && !doc.open) doc.querySelector("summary").click();
-      const tr = document.getElementById("ov-tr");
-      if (tr && !tr.open) tr.querySelector("summary").click();
-    });
+    await page.waitForSelector('#ov-doc[data-state="written"]', { timeout: 60000 });
   };
 
   // ---- (a) before an import: only the menu item --------------------------
@@ -711,10 +702,10 @@ async function laneE() {
     const ok = !err && flow.laneName === "Transcript" && /Not synced/.test(flow.label) && flow.syncAction &&
       JSON.stringify(flow.laneActs) === JSON.stringify(["Sync the transcript...", "Replace the transcript...", "Remove the transcript"]) &&
       flow.blocks.length === 0 && step && step.note === NOT_SYNCED && step.rows.length === 0 && step.buttons.length === 0 &&
-      ov && ov.count === "(10)" && ov.rows.length === 10 && ov.note === NOT_SYNCED && !ov.during && ov.inDocUnderSummary &&
+      ov && ov.count === "(10)" && ov.rows.length === 10 && ov.note === NOT_SYNCED && !ov.during && ov.beside === "Beside the purpose" &&
       ov.what === "Everything that was said";
-    record("(c) not synced: the lane, named Transcript at the left, says Not synced with Sync the transcript..., Replace the transcript... and Remove the transcript (lane A-2: each names its object), the step editor shows one line, the Overview lists all 10 (\"Everything that was said\") with the line and no transactions filter, in the document under the project line",
-      ok, JSON.stringify({ err, label: flow && flow.label, laneName: flow && flow.laneName, blocks: flow && flow.blocks.length, step, ov: ov && { count: ov.count, what: ov.what, rows: ov.rows.length, note: ov.note, during: ov.during, inDocUnderSummary: ov.inDocUnderSummary } }));
+    record("(c) not synced: the lane, named Transcript at the left, says Not synced with Sync the transcript..., Replace the transcript... and Remove the transcript (lane A-2: each names its object), the step editor shows one line, the Document lists all 10 (\"Everything that was said\") with the line and no transactions filter, beside the purpose",
+      ok, JSON.stringify({ err, label: flow && flow.label, laneName: flow && flow.laneName, blocks: flow && flow.blocks.length, step, ov: ov && { count: ov.count, what: ov.what, rows: ov.rows.length, note: ov.note, during: ov.during, beside: ov.beside } }));
     if (!ok) await shot(page, "fail-transcript-not-synced.png");
   }
 
@@ -809,7 +800,7 @@ async function laneE() {
 
   // ---- (f) the Overview ---------------------------------------------------
   {
-    let err = null, def = null, analyst = null, search = null, during = null, field = null, menu = null, disk = null;
+    let err = null, def = null, analyst = null, search = null, during = null, field = null, place = null, added = null, disk = null;
     const rows = async () => (await surfaces()).overview;
     try {
       await openOverviewTranscript();
@@ -823,28 +814,29 @@ async function laneE() {
       await page.locator("#ov-tr .ov-tr-during-cb").check({ timeout: T });
       during = await rows();
       await page.locator("#ov-tr .ov-tr-during-cb").uncheck({ timeout: T });
+      // The place written in names the act; a click adds the sentence there.
+      await page.locator('#ov-doc [data-doc="business_rules"]').click({ timeout: T });
+      await wait(200);
+      place = await rows();
       await page.locator('#ov-tr .tr-add-to[data-seg="t0007"]').click({ timeout: T });
-      await page.locator('#ov-tr-add-menu [data-doc-target="business_rules"]').click({ timeout: T });
-      field = await page.$eval('#ov-doc [data-doc="business_rules"]', (el) => el.value);
       disk = await waitDisk(ANNO, (a) => ((a.document || {}).business_rules || "").includes(S.t0007));
-      await page.locator('#ov-tr .tr-add-to[data-seg="t0007"]').click({ timeout: T });
-      menu = await page.$$eval("#ov-tr-add-menu [data-doc-target]", (bs) => bs.map((b) => ({ key: b.dataset.docTarget, text: b.textContent, disabled: b.disabled })));
-      await page.keyboard.press("Escape");
+      field = await page.$eval('#ov-doc [data-doc="business_rules"]', (el) => el.value);
+      added = await page.waitForFunction(() => { const b = document.querySelector('#ov-tr .tr-add-to[data-seg="t0007"]'); return b.disabled ? b.textContent : null; }, null, { timeout: T })
+        .then((h) => h.jsonValue());
     } catch (e) { err = errText(e); }
     const outside = [S.t0001, S.t0002, S.t0003, S.t0006, S.t0007, S.t0009, S.t0010];
-    const br = menu && menu.find((m) => m.key === "business_rules");
     // AD-29: the title line says what the list holds; the two sentences said
     // before the recording read "m:ss before", and no time is negative.
     const before = def ? def.times.filter((x) => / before$/.test(x.text)) : [];
     const noMinus = [def, during].every((v) => v && v.times.every((x) => !/^-/.test(x.text)));
-    const okWords = !err && def && def.what === "What was said outside the transactions" &&
-      during && during.what === "What was said, during the transactions too" &&
+    const okWords = !err && def && def.what === "Said outside the transactions" &&
+      during && during.what === "Everything that was said" &&
       def.duringLabel === "Include talk during the transactions" &&
       before.length === 2 && before.every((x) => /^\d+:\d{2} before$/.test(x.text) &&
         x.title === "Said " + x.text.replace(/ before$/, "") + " before the recording started") &&
       JSON.stringify(def.rows.slice(0, 2)) === JSON.stringify([S.t0001, S.t0002]) &&
       def.times.slice(0, 2).every((x) => / before$/.test(x.text)) && noMinus;
-    record("(f) AD-29: the Overview's list says what it holds (outside the transactions, or during them too), its checkbox reads Include talk during the transactions, and the sentences said before the recording read m:ss before (never a negative time)",
+    record("(f) AD-29: the Document's list says what it holds (outside the transactions, or everything), its checkbox reads Include talk during the transactions, and the sentences said before the recording read m:ss before (never a negative time)",
       okWords, JSON.stringify({ err, what: def && def.what, duringWhat: during && during.what, duringLabel: def && def.duringLabel,
         times: def && def.times.slice(0, 3), noMinus }));
     const ok = !err && def && def.count === "(7)" && JSON.stringify(def.rows) === JSON.stringify(outside) && def.note === "" && def.during &&
@@ -852,10 +844,10 @@ async function laneE() {
       JSON.stringify(search.rows) === JSON.stringify([S.t0007]) && search.count === "(1)" &&
       during.rows.length === 10 && during.count === "(10)" &&
       field === S.t0007 && disk && disk.document.business_rules === S.t0007 &&
-      JSON.stringify(menu.map((m) => m.key)) === JSON.stringify(["purpose", "scope", "trigger", "result", "business_rules", "exceptions", "effort", "improvement", "notes"]) &&
-      br && br.disabled && br.text === "Business rules (added)" && menu.filter((m) => m.disabled).length === 1;
-    record("(f) the Overview lists the talk outside the transactions (7); the speaker filter, the search and the transactions checkbox narrow and widen it; Add to offers every field but the title and contacts (trigger, result, volume and effort, and improvement included) and Business rules saves document.business_rules",
-      ok, JSON.stringify({ err, def: def && { count: def.count, n: def.rows.length }, analyst: analyst && analyst.rows.length, search: search && search.rows, during: during && during.rows.length, field, menu }));
+      JSON.stringify(def.adds) === JSON.stringify(["Add to the purpose"]) && place.beside === "Beside the business rules" &&
+      JSON.stringify(place.adds) === JSON.stringify(["Add to the business rules"]) && added === "Added";
+    record("(f) beside the document the talk outside the transactions (7); the speaker filter, the search and the transactions checkbox narrow and widen it; the act names the place written in, and a click adds the sentence there and saves it (document.business_rules)",
+      ok, JSON.stringify({ err, def: def && { count: def.count, n: def.rows.length }, analyst: analyst && analyst.rows.length, search: search && search.rows, during: during && during.rows.length, field, place: place && [place.beside, place.adds], added }));
     if (!ok) await shot(page, "fail-transcript-overview.png");
   }
 
@@ -963,7 +955,7 @@ async function laneE() {
       await waitToast(/Transcript removed/);
       after = await surfaces();
     } catch (e) { err = errText(e); }
-    const ok = !err && toast.error && /^The transcript could not be read: it is not valid JSON \(.+\)\. Replace it on the Overview, in the Transcript row\.$/.test(toast.text) &&
+    const ok = !err && toast.error && /^The transcript could not be read: it is not valid JSON \(.+\)\. Replace it on the Document page, in the Transcript row\.$/.test(toast.text) &&
       st.attach === "Replace the transcript..." && st.lineState === "The transcript cannot be read" && !st.removeHidden && st.laneRowHidden && st.label === null &&
       st.laneName === null && st.said === null && st.overview === null && again === false &&
       !fs.existsSync(TRANSCRIPT) && after.attach === "Attach a transcript..." && after.removeHidden;
