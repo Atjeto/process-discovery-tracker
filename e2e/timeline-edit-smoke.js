@@ -993,10 +993,17 @@ async function laneE(TMP) {
     return asked;
   };
   const stepsGroups = async () => {
-    await level("steps");
+    // Each block of the Process page: its chip, and what the line under the
+    // bar says of it.
+    await require("./process-page.js").on(page).open();
     await wait(300);
-    const out = await page.evaluate(() => [...document.querySelectorAll("#step-list .run-group")].map((g) =>
-      ((g.querySelector(".run-title") || {}).textContent || "").trim() + ": " + ((g.querySelector(".run-meta") || {}).textContent || "").trim()));
+    const out = await page.evaluate(() => {
+      const facts = () => ((document.querySelector("#process-line .process-facts") || {}).textContent || "").trim();
+      const keys = [...document.querySelectorAll("#tx-chips:not([hidden]) .tx-chip")].map((c) => c.dataset.block);
+      if (!keys.length) return ["Transaction 1: " + facts()];
+      return keys.map((k) => { const c = document.querySelector('#tx-chips .tx-chip[data-block="' + k + '"]'); c.click();
+        return document.querySelector('#tx-chips .tx-chip[data-block="' + k + '"]').textContent.trim() + ": " + facts(); });
+    });
     await level("flow");
     return out;
   };
@@ -1047,11 +1054,9 @@ async function laneE(TMP) {
     await page.waitForFunction(() => (require("./state.js").getSession().annotations.steps || []).length === 1, null, { timeout: T });
     const step = (await anno()).steps[0];
     stepId = step.step_id;
-    // Lane E-1, lane PANE: the step just added opens in the pane beside the
-    // video, the step panel closed (the timeline keeps its width); 6 px after
-    // the step's start is measured again.
-    await page.waitForFunction((sid) => (document.getElementById("tp-editor") || { dataset: {} }).dataset.stepId === sid &&
-      document.getElementById("step-panel").hidden, step.step_id, { timeout: T });
+    // Lane PANE: the step just added opens in the pane beside the video (the
+    // timeline keeps its width); 6 px after the step's start is measured again.
+    await page.waitForFunction((sid) => (document.getElementById("tp-editor") || { dataset: {} }).dataset.stepId === sid, step.step_id, { timeout: T });
     await wait(300);
     g = await geo();
     await rightClickItem(xOf(g, Date.parse(step.time_range.start)) + 6, g.lowY, "Start a transaction here");
@@ -1080,7 +1085,7 @@ async function laneE(TMP) {
       /^tl-case-band( dangling)?$/.test(a.drawn.cls) && !/appl|pending/i.test(a.drawn.title) &&
       /open: no end marked yet/.test(a.drawn.title) && /Drag its start to move it; right-click where it ends to end it[.]/.test(a.drawn.title) &&
       a.asked === false && a.runs.length === 1 && a.runs[0].label === "Order 1" && a.inRun &&
-      JSON.stringify(a.groups) === '["Transaction 1: 1 step"]' && a.applied.bands === 1 && a.applied.cls.every((c) => /^tl-case-band( dangling)?$/.test(c)),
+      JSON.stringify(a.groups) === '["Transaction 1: Order 1 · 1 step"]' && a.applied.bands === 1 && a.applied.cls.every((c) => /^tl-case-band( dangling)?$/.test(c)),
     JSON.stringify(a));
 
   // (b) The step's start dragged out of the transaction, then back by Ctrl+Z.
@@ -1114,7 +1119,7 @@ async function laneE(TMP) {
   } catch (e) { b.err = errText(e); }
   record("(b) a step's start dragged out of its transaction: the step leaves it at once (Outside the transactions), its start the one dropped, its end kept, its time shown while dragging; Ctrl+Z puts it back, Ctrl+Y again",
     !b.err && b.during.dragging && /^0:\d\d$/.test(b.during.tip || "") && b.movedS < -1 && b.endKept && b.state === "manually_authored" &&
-      JSON.stringify(b.groups) === '["Transaction 1: 0 steps","Outside the transactions: 1 step"]' && b.undone && b.redone,
+      JSON.stringify(b.groups) === '["Transaction 1: Order 1 · 0 steps","Outside the transactions: 1 step"]' && b.undone && b.redone,
     JSON.stringify(b));
 
   // (c) The transaction's start dragged to the step's start: it snaps.
@@ -1143,7 +1148,7 @@ async function laneE(TMP) {
   } catch (e) { c.err = errText(e); }
   record("(c) the transaction's start dragged twice, the second time to 4 px from the step's start: it snaps there, the band stands there drawn as any transaction (D4), no button; applied by itself, the transaction starts at the step and holds it",
     !c.err && /^tl-case-band( dangling)?$/.test(c.band.cls) && !c.band.update && c.bandAtStep && c.asked === false && c.snapped && c.inRun &&
-      JSON.stringify(c.groups) === '["Transaction 1: 1 step"]',
+      JSON.stringify(c.groups) === '["Transaction 1: Order 1 · 1 step"]',
     JSON.stringify(c));
 
   // (d) Esc during a drag puts the side back and saves nothing.
@@ -1191,10 +1196,8 @@ async function laneE(TMP) {
   // (f) The System field: the arrow in its padding; Enter saves and leaves it.
   let f = {};
   try {
-    await level("steps");
-    await page.evaluate(() => { const b = document.querySelector("#step-list .run-group:not(.open) .run-row"); if (b && !document.querySelector("#step-list .run-group.open .step-row")) b.click(); });
-    await wait(300);
-    await page.locator('#step-list .step-row[data-step-id="' + stepId + '"] .step-name').click({ timeout: T });
+    await require("./process-page.js").on(page).list("first");
+    await require("./process-page.js").on(page).select(stepId);
     await page.waitForSelector("#step-system", { timeout: T });
     await page.click("#step-system");
     // The arrow is a browser part no style reading reaches (getComputedStyle
@@ -1236,17 +1239,11 @@ async function laneE(TMP) {
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + (t % 10 ? "." + (t % 10) : ""); };
   // The moment a typed "m:ss" or "m:ss.t" names (a time is typed to a tenth).
   const typedIso = (text) => { const [m, s] = text.split(":"); return new Date(origin + Math.round((Number(m) * 60 + Number(s)) * 1000)).toISOString(); };
-  const openTransaction = async () => {
-    await level("steps");
-    await page.evaluate(() => { const r = document.querySelector("#step-list .run-group:not(.run-group-outside) .run-row");
-      if (r && !r.closest(".run-group").classList.contains("open")) r.click(); });
-    await wait(400);
-  };
+  const P = require("./process-page.js").on(page);
+  const openTransaction = async () => { await P.list("first"); await wait(400); };
   const selectStep = async (id) => {
-    await page.evaluate((sid) => { if (!document.querySelector('#step-list .step-row[data-step-id="' + sid + '"]')) {
-      const g = document.querySelector("#step-list .run-group-outside:not(.open) .run-row"); if (g) g.click(); } }, id);
-    await wait(300);
-    await page.locator('#step-list .step-row[data-step-id="' + id + '"] .step-name').click({ timeout: T });
+    if (!(await page.locator(P.rowOf(id)).count())) await P.chip("outside");
+    await P.select(id);
     await page.waitForSelector("#step-start", { timeout: T });
   };
 
@@ -1334,7 +1331,7 @@ async function laneE(TMP) {
 
   // (h) The transaction's Starts at, typed: it applies by itself.
   let hT = {};
-  const txField = (side) => page.locator('#step-list .run-group.open .run-times [data-side="' + side + '"]');
+  const txField = (side) => page.locator('#process-line .run-times [data-side="' + side + '"]');
   try {
     await openTransaction();
     const run0 = (await runs())[0];
@@ -1345,7 +1342,7 @@ async function laneE(TMP) {
     await page.waitForFunction(() => { const s = require("./state.js").getSession(), ME = require("./marker-edits.js");
       return ME.pendingEditCount(s.annotations.marker_edits, ME.lastAnalysisMs(s)) > 0 || !!document.getElementById("run-status"); }, null, { timeout: T });
     hT.beside = await page.evaluate(() => {
-      const t = document.querySelector("#step-list .run-group.open .run-times");
+      const t = document.querySelector("#process-line .run-times");
       return { text: (t.textContent || "").replace(/\s+/g, " ").trim(), buttons: t.querySelectorAll("button").length,
         fields: [...t.querySelectorAll("input.time-field")].map((f) => f.className) };
     });
@@ -1362,7 +1359,7 @@ async function laneE(TMP) {
   let iT = {};
   try {
     await openTransaction();
-    iT.before = await page.evaluate(() => { const f = document.querySelector('#step-list .run-group.open .run-times [data-side="end"]');
+    iT.before = await page.evaluate(() => { const f = document.querySelector('#process-line .run-times [data-side="end"]');
       return { value: f.value, placeholder: f.placeholder }; });
     const run0 = (await runs())[0];
     const atText = clockOf(new Date(Date.parse(run0.start_ts) + 20000).toISOString());
@@ -1440,7 +1437,7 @@ async function laneE(TMP) {
     await level("flow");
     await page.waitForFunction(() => /^Video · /.test((document.getElementById("timeline-summary") || {}).textContent || ""), null, { timeout: 30000 });
     await openTransaction();
-    kT.before = await page.evaluate(() => [...document.querySelectorAll("#step-list .run-group.open .run-times input")]
+    kT.before = await page.evaluate(() => [...document.querySelectorAll("#process-line .run-times input")]
       .map((i) => ({ side: i.dataset.side, value: i.value, ph: i.placeholder })));
     await typeIn(txField("start"), "0:02");
     kT.asked = await apply();
@@ -1513,7 +1510,7 @@ async function laneE(TMP) {
     lT.openAfter = await openBand(ids[2]);
   } catch (e) { lT.err = errText(e); }
   record("(l) steps added one after another on the Timeline, each right-clicked on the band of the one before it (Add a step here there, under that step's name): each ends the one before it and only the newest is open (fading out; \"to open\" in Steps, no length), the one before it showing its end and how long it took; End the transaction here, right-clicked on the transaction's band, ends the last step (applied by itself)",
-    !lT.err && lT.firstAtStart && lT.menu.head === "Step 1" && lT.menu.items.includes("Add a step here") && lT.menu.items.includes("Open in Steps") &&
+    !lT.err && lT.firstAtStart && lT.menu.head === "Step 1" && lT.menu.items.includes("Add a step here") && lT.menu.items.includes("Open in Process") &&
       lT.chain && lT.lastToEnd && JSON.stringify(lT.open) === "[false,false,true]" &&
       lT.newest.end === "" && lT.newest.ph === "open" && !/took/.test(lT.newest.line) &&
       lT.before.end !== "" && /took/.test(lT.before.line) &&
@@ -1528,7 +1525,7 @@ async function laneE(TMP) {
   try {
     await openTransaction();
     await typeIn(txField("start"), "0:03");
-    mT.note = await page.evaluate(() => { const t = document.querySelector("#step-list .run-group.open .run-times");
+    mT.note = await page.evaluate(() => { const t = document.querySelector("#process-line .run-times");
       return { text: (t.textContent || "").replace(/\s+/g, " ").trim(), buttons: t.querySelectorAll("button").length }; });
     mT.asked = await apply();
     await openTransaction();

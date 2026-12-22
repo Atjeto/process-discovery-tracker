@@ -3,10 +3,10 @@
  * pure half. A step may carry `only_when` (a condition: the step happens only
  * then) and `links` ([{ to: step_id | "end", when }]: after the step, when
  * the condition holds, the process goes back to an earlier step, skips to a
- * later one or ends). Here: what the step pane's Flow line and the step panel
- * say, the steps a link can go to, the edits, and the repairs when a target
+ * later one or ends). Here: what the step card's What happens next
+ * says, the steps a link can go to, the edits, and the repairs when a target
  * step is hidden, removed, merged or split. No DOM, no State:
- * views/steps-view.js, step-editor.js and views/step-panel.js use it; the
+ * views/steps-view.js and step-editor.js use it; the
  * unit tests drive it. The map's edges are process-map-levels.js's.
  */
 
@@ -16,8 +16,6 @@ const { stepLinks } = require("./process-map-levels.js");
 
 /* A link's `to` for the end of the process. */
 const END = "end";
-
-const DEFAULT_LINE = "Then: the next step";
 
 /* The analyst's text as one line, whitespace collapsed, as the map and the
    pipeline read it. */
@@ -29,20 +27,7 @@ function onlyWhen(step) { return _text(step && step.only_when); }
 /* The step's links (C17), the well-formed ones. */
 function links(step) { return stepLinks(step); }
 
-/* Nothing set on the step: the Flow line reads DEFAULT_LINE. */
-function isDefault(step) { return !onlyWhen(step) && !links(step).length; }
-
 /* ---- Where a link goes ---------------------------------------------------- */
-
-/* The Flow line of a step with nothing set, naming where the process goes
-   next (2.0.1): "Then: Save order", "Then: the end". */
-function nextLine(list, step) {
-  const steps = list || [];
-  const i = steps.findIndex((s) => s && step && s.step_id === step.step_id);
-  if (i < 0) return DEFAULT_LINE;
-  const next = steps[i + 1];
-  return next ? "Then: " + (_text(next.name) || "(unnamed step)") : "Then: the end";
-}
 
 /* A step's number as the list shows it: `numbers` (a Map of step_id, the
    document's numbers), else its place in the list. */
@@ -120,17 +105,6 @@ function linkReading(list, step, link, others, numbers) {
   return VERB[p.kind] + " step " + p.number + ", " + p.name + (when ? ", when " + when : "");
 }
 
-/* The short form (the step panel): "Goes back to step 2 when the check fails". */
-function linkShort(list, step, link, others, numbers) {
-  const p = linkPlace(list, step, link, others, numbers);
-  const when = _text(link && link.when);
-  const head = p.kind === "end" ? "Ends here"
-    : p.kind === "other" ? "Goes to " + p.name
-    : p.kind === "missing" ? "Goes to a step no longer in this transaction"
-      : VERB[p.kind] + " step " + p.number;
-  return head + (when ? " when " + when : "");
-}
-
 /* A condition holds for its step's box in every transaction (C17), so a step
    with none of its own takes the one set on the same step elsewhere:
    `inherited` is [{ text, where }] (where: the transaction's title). The
@@ -142,17 +116,6 @@ function inheritedLine(inherited) {
   const where = new Set(list.map((x) => x.where));
   return "Only when " + list.map((x) => _text(x.text)).join(" or ") +
     " (set in " + (where.size === 1 ? list[0].where : "other transactions") + ") · then the next step";
-}
-
-/* The step panel's one line: "Only when X · Goes back to step 2 when Y", or
-   "" when nothing is set. The panel shows a map box, so `conditions` (when
-   given) are the ones set on any of its steps; the links are the step's. */
-function panelLine(list, step, conditions, others, numbers) {
-  const conds = Array.isArray(conditions) ? conditions.map(_text).filter(Boolean) : [onlyWhen(step)].filter(Boolean);
-  const parts = [];
-  if (conds.length) parts.push("Only when " + [...new Set(conds)].join(" or "));
-  for (const l of links(step)) parts.push(linkShort(list, step, l, others, numbers));
-  return parts.join(" · ");
 }
 
 /* ---- Edits (each returns true when the step changed) ---------------------- */
@@ -306,8 +269,8 @@ function mergedLinks(members) {
 }
 
 module.exports = {
-  END, DEFAULT_LINE, onlyWhen, links, isDefault, nextLine,
-  linkChoices, linkPlace, linkReading, linkShort, linkVerb, inheritedLine, panelLine,
+  END, onlyWhen, links,
+  linkChoices, linkPlace, linkReading, linkVerb, inheritedLine,
   setOnlyWhen, addLink, setLinkTarget, setLinkWhen, removeLink,
   dropLinksTo, repointLinks, retargetLinks, splitFlow, mergedLinks,
 };

@@ -10,7 +10,7 @@
  * (opts.report, save-state.js): a start when an edit waits to be written, an
  * end when the file is written or the write failed.
  *
- * A new copy (the Map's Edit, refmap-ui.js) opens from its XML before its
+ * A new copy (Draw the To-Be map, refmap-ui.js) opens from its XML before its
  * file exists (opts.xml): nothing is written until the analyst changes it,
  * and opts.onChange hears each change first, so the copy is kept then.
  * changed() tells whether the map differs from the one opened, so a copy
@@ -93,8 +93,8 @@
     });
   }
 
-  /* Render the .bpmn file into host, editable. `opts`: { editable: true } (the
-     editor is the only caller), `report`, which hears each save (see
+  /* Render the .bpmn file into host, editable. `opts`: { editable: true } (false:
+     looked at only, an As-Is copy made before ADR-0031), `report`, which hears each save (see
      createDelayedWrite), `xml`, the map to open when its file is not written
      yet (a new copy: the first write creates it), and `onChange`, which
      hears each change (an edit, its undo, its redo) before its write waits.
@@ -121,10 +121,13 @@
       viewer = null;
     }
     // Lane FX3: names break between words (bpmn-text-wrap.js).
-    const v = viewer = new BpmnJS({ container: host, additionalModules: [TextWrapModule] });
+    const readOnly = !!opts && opts.editable === false;
+    const Viewer = readOnly ? require("bpmn-js/dist/bpmn-navigated-viewer.production.min.js") : BpmnJS;
+    const v = viewer = new Viewer({ container: host, additionalModules: [TextWrapModule] });
     try {
       const result = await viewer.importXML(xml);
       const warnings = (result && result.warnings) || [];
+      if (readOnly) { fitClear(); try { host.__bpmnViewer = viewer; } catch (_) { /* no handle */ } return; }
       // The import is the baseline (clear undo): only the analyst's own edits
       // count, and only they are saved back.
       try {
@@ -141,7 +144,7 @@
       try { v.get("keyboard").bind(document); }
       catch (e) { console.warn("[bpmn] the editor's keys were not bound:", e && e.message); }
       fitClear();
-      try { host.__bpmnViewer = viewer; } catch (_) {}   // debug/verification handle (cf. dfg host.__cy)
+      try { host.__bpmnViewer = viewer; } catch (_) {}   // a handle for the smokes
       /* Persist the analyst's edits back to the .bpmn (delayed): each edit,
          its undo and its redo (an undo back to the map as opened is written
          too), never the import's own clear, so opening a map never rewrites
@@ -189,7 +192,7 @@
   }
 
   /* Write an edit still waiting for its delayed write now: the editor
-     closes, and the Map shows the map from its file. */
+     closes, and Edited maps reads the map from its file. */
   function flush() {
     return writer ? writer.flush() : Promise.resolve();
   }

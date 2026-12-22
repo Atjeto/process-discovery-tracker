@@ -34,7 +34,7 @@ How it was made (2026-09-27):
    Decision to a step another transaction did), Enter the order opened as a
    sub-process, a waste flag, a description, notes on a step and at a
    moment, attachments, an analyst screenshot for the PDD, transaction 1
-   confirmed and the others reviewed, the document, an edited As-Is map, a
+   confirmed and the others reviewed, the document, a
    To-Be map with a service task and a send task, and a hand-off (version
    1, by "Process team").
 

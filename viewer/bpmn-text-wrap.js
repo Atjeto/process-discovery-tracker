@@ -11,7 +11,7 @@
  * box, so every line diagram-js is given already fits and it has nothing
  * to cut: a word is broken only when it is wider than the box on its own.
  *
- * Used by every bpmn-js the viewer creates: the Map's picture (asis-view.js),
+ * Used by every bpmn-js the viewer creates: the Process page's map (map-canvas.js),
  * the map editor (bpmn-viewer.js), and the pictures of the PDD and Export's
  * map image (refmap-ui.js). The diagram's file is never changed: only the
  * text drawn.

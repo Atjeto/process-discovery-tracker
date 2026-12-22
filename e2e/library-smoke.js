@@ -172,7 +172,8 @@ const st = (id, state, name, more) => Object.assign({ step_id: id, state, name, 
   const addStep = async (name) => {
     await page.click("#btn-add-manual-step");
     await prompt(name);
-    await page.waitForFunction((n) => [...document.querySelectorAll("#step-list .step-row .step-name")].some((x) => x.textContent === n), name, { timeout: T });
+    await page.waitForFunction((n) => (require("./state.js").getSession().annotations.steps || []).some((x) => x.name === n), name, { timeout: T });
+    await wait(300);
     return (await session()).steps.find((x) => x.name === name).step_id;
   };
   const selectStep = async (id) => {
@@ -218,8 +219,9 @@ const st = (id, state, name, more) => Object.assign({ step_id: id, state, name, 
     await page.waitForFunction((f) => { const s = require("./state.js").getSession(); return !!s && String(s.sessionFolder).toLowerCase() === f.toLowerCase(); },
       path.resolve(BLANK), { timeout: 60000 });
     await settled();
-    await level("steps");
+    await require("./process-page.js").on(page).open();
     callId = await addStep("Call");
+    await require("./process-page.js").on(page).list();
     await selectStep(callId);
     await page.locator("#step-name").focus();
     a.noSystem = await pickerState();
@@ -354,10 +356,10 @@ const st = (id, state, name, more) => Object.assign({ step_id: id, state, name, 
   let f = {};
   try {
     await page.click("#btn-help");
-    await page.locator('.help-nav-item[data-section="stepsphases"]').click({ timeout: T });
+    await page.locator('.help-nav-item[data-section="process"]').click({ timeout: T });
     await page.waitForFunction(() => /^Library /.test(((document.getElementById("help-library") || {}).textContent || "").trim()), null, { timeout: T });
     f = await page.evaluate(() => {
-      const sec = document.querySelector('.help-section[data-section="stepsphases"]');
+      const sec = document.querySelector('.help-section[data-section="process"]');
       const heads = [...sec.querySelectorAll("h3")].map((h) => h.textContent.trim());
       const i = heads.indexOf("The activity library");
       const lib = document.getElementById("help-library");

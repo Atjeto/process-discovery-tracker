@@ -262,7 +262,7 @@ function appLeftOut(app, ignored) {
 }
 /* What such a band says under the pointer, before the band's own lines. */
 function appLeftOutTitle(system) {
-  return "Left out of the analysis: " + (system || "this app") + " is among the apps outside the process, set in Steps.";
+  return "Left out of the analysis: " + (system || "this app") + " is among the apps outside the process, set in Process.";
 }
 
 /* What a band left out of the analysis says under the pointer. Lane E (E4):
@@ -529,7 +529,7 @@ function renderTimelineSummary() {
 function _showStepBandMenu(x, y, stepId, ts, at, name) {
   const items = [];
   const addItem = (label, handler) => items.push([label, handler]);
-  addItem("Open in Steps", () => {
+  addItem("Open in Process", () => {
     if (stepId) {
       // This step is the explicit target: drop a seek position an earlier
       // click parked for the Steps view, or it would select the step at that
@@ -551,7 +551,7 @@ function _showStepBandMenu(x, y, stepId, ts, at, name) {
       require("./flow-view-video.js").seekClock(startMs, true);
     });
   }
-  // 2.0.1: take the step out here, as in Steps: a step added by hand is
+  // 2.0.1: take the step out here, as in Process: a step added by hand is
   // deleted (asked first), a recorded one hidden; Ctrl+Z brings it back.
   const sess = State.getSession();
   const hit = stepId && sess && !RO.isReadOnly(sess)
@@ -632,7 +632,7 @@ function _menu(x, y, items) {
 const LANE_KEY = "pdt.timelineLanes";
 const LANE_DEFAULTS = {
   // V2 item 8: the Steps lane is on by default (the Timeline's link to Steps
-  // and to the step panel).
+  // and to the step card).
   screenshots: false, cases: true, steps: true,
   // Lane LANES: the Systems lane (a recording) has a toggle of its own; the
   // Idle lane, under Notes, is off until chosen (plan section 11.3).
@@ -2074,7 +2074,7 @@ function _drawThroughLanes(host, stack, layout, g) {
    left open at the end of the recording extends to `last` (dangling). Runs
    never overlap, so the lane packing puts them on one lane. Returns
    { cases: [...], lanesNeeded }; each run is
-   { id, startMs, endMs, label, title ("Transaction N", the Steps level's
+   { id, startMs, endMs, label, title ("Transaction N", the Process page's
    name for it, AD-29), dangling, lane, startKey, endKey }, the keys the
    event ids of the markers at its sides (2.0.3: what a side dragged moves):
    its Start, and the End or the next Start that ends it (null when it runs

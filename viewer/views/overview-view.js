@@ -80,8 +80,7 @@ function _technicalDetail(err) {
 
 /* AD-14: with no run markers there are no runs (transactions, AD-29). One
    plain instruction and one button that opens the Timeline with the Markers
-   panel showing. The Map level's lock message (mapLockHtml below) and the
-   Steps level use the same sentence and the same verb, so the surfaces
+   panel showing. The Process page's message (mapLockHtml below) uses the same sentence and the same verb, so the surfaces
    cannot drift apart. */
 const NO_RUNS_MARKED = "This recording has no transactions marked.";
 const MARK_RUNS_INSTRUCTION = "On the Timeline, right-click where each transaction starts and " +
@@ -119,9 +118,9 @@ function _runOf(sess) {
   return run && sess && run.folder === sess.sessionFolder ? run : null;
 }
 
-/* ---- The Map level's lock message ---------------------------------------- */
+/* ---- Why there is no map ---------------------------------------- */
 
-/* The HTML the Map level shows instead of the process map, or null when the
+/* The HTML the Process page shows instead of the process map, or null when the
    map can be drawn. The map draws how the runs flow, so it needs the run
    check to have run and at least one run to be marked. AD-18: one run is
    enough, and so is any coverage. Each state says what actually happened:
@@ -145,15 +144,14 @@ function mapLockHtml(analysis, run) {
     escapeHtml(MARK_RUNS_BUTTON) + "</button>";
 }
 
-/* What the Map says (plain text) when the transactions are known but no
+/* What Process says (plain text) when the transactions are known but no
    step can be drawn. A project with no steps yet (a blank one, C16, has its
    one transaction from the start) is told to add them, never that its
    transactions are not marked; one whose steps are all hidden, or all
    outside the transactions, is told none is visible. `steps`:
    annotations.steps. */
-const NO_STEPS_YET = "No steps yet: add steps in Steps to build the map.";
-const NO_VISIBLE_STEPS = "No steps to draw yet: the transactions have no visible steps. " +
-  "Add or unhide steps in the Steps view.";
+const NO_STEPS_YET = "No steps yet. Add step adds one, and Paste notes... one for each line of your notes.";
+const NO_VISIBLE_STEPS = "The transactions have no visible steps to draw. Add a step, or show the hidden ones.";
 function mapEmptyText(steps) {
   return Array.isArray(steps) && steps.length ? NO_VISIBLE_STEPS : NO_STEPS_YET;
 }
@@ -206,11 +204,11 @@ const PATH_STAGES = [
   { key: "runs", label: "Mark the transactions", recording: true,
     title: "Mark where each transaction starts and ends." },
   { key: "steps", label: "Add the steps", recording: false,
-    title: "Add the steps on the Timeline (Add step, or S) or in Steps." },
+    title: "Add the steps on the Timeline (Add step, or S) or in Process." },
   { key: "written", label: "Write the steps", recording: false,
     title: "Give each step a name of its own and a description." },
   { key: "pattern", label: "Check the steps", recording: true,
-    title: "Check the steps the recorder wrote, in Steps." },
+    title: "Check the steps the recorder wrote, in Process." },
   // Without a recording, listed only when the project has two or more
   // transactions: one has no other to review.
   { key: "review", label: "Review the other transactions",
@@ -220,14 +218,14 @@ const PATH_STAGES = [
   // Lane FX2: listed only while the As-Is map the PDD prints was made
   // before the steps changed (asis-freshness.js); not an act otherwise
   // (AD-28: the As-Is map is not a stage).
-  { key: "asis", label: "Check the As-Is map", onlyWhenDue: true,
-    title: "The As-Is map is older than the steps: check it on the Map, or Copy again." },
+  { key: "asis", label: "Choose the map the PDD prints", onlyWhenDue: true,
+    title: "The PDD prints an edited map that is older than the steps." },
   { key: "handoff", label: "Hand off",
     title: "Hand a numbered version to the developers." },
 ];
 
 /* Lane FX2: the Checklist's line while the As-Is map is older than the steps. */
-const ASIS_STALE = "The As-Is map was made before the steps changed: check it, or Copy again.";
+const ASIS_STALE = "The PDD prints an edited map made before the steps changed, not the process map.";
 
 /* The name + Step and + Add step give a new step ("Step 12", steps-view.js
    nextStepName): no name of its own. One pattern, readiness.js's. */
@@ -242,7 +240,7 @@ function _stepWritten(s) {
 }
 
 /* The analyst path's state, derived from the session data alone (pure: the
-   runs as the Steps level builds them, the reference run record, the runs
+   runs as the Process page builds them, the reference run record, the runs
    opened, the document fields, the hand-offs). Each stage is done or not on
    its own; the next act is the first stage that is not done, else the
    hand-off (it can always be made again).
@@ -255,7 +253,7 @@ function _stepWritten(s) {
                (contract C28: changed, added or marked as checked in some
                transaction) (a recording).
      review:   every other run that differs from the reference run has been
-               opened in Steps, where its differences show
+               opened in Process, where its differences show
                (annotations.opened_runs; AD-28). Without a recording it is listed only with two or
                more runs.
      document: every document field that fills a PDD placeholder is written.
@@ -327,7 +325,7 @@ const HANDOFF_BUTTON_TITLE = "Make a numbered version of the project for the dev
 
 /* The one button for the next act: its text and, where the text alone does
    not say enough, the sentence shown before it. A transaction's title reads
-   lower case inside a sentence ("Review transaction 2 in Steps"). */
+   lower case inside a sentence ("Review transaction 2 in Process"). */
 function _nextAct(state) {
   switch (state.next) {
     case "runs":
@@ -336,31 +334,31 @@ function _nextAct(state) {
       return state.video
         ? { button: "Mark the steps on the Timeline", act: "steps-timeline",
           say: "Play the video and press S, or click Add step, where each step starts." }
-        : { button: "Add the steps in Steps", act: "steps-list", say: "Click + Add step for each step of the process, or Paste notes... to add them all at once." };
+        : { button: "Add the steps in Process", act: "steps-list", say: "Click Add step for each step of the process, or Paste notes... to add them all at once." };
     case "written": {
       const n = state.unwritten.length;
-      return { button: "Write the steps in Steps",
+      return { button: "Write the steps in Process",
         say: n + " of " + _plural(state.refStepCount, "step", "steps") + " " +
           (n === 1 ? "has no name of its own" : "have no name of their own") + " or no description." };
     }
     case "pattern":
-      return { button: state.pattern ? "Check the steps in Steps" : "Open the transactions in Steps",
-        title: "Opens Steps: fix the steps' boundaries and names, or mark them as checked.",
+      return { button: state.pattern ? "Check the steps in Process" : "Open the transactions in Process",
+        title: "Opens Process: merge, split and name the steps, or mark them as checked.",
         say: state.unchecked.length ? _plural(state.unchecked.length, "step the recorder wrote has", "steps the recorder wrote have") +
           " not been checked." : "" };
     case "review":
       // The review is owed only while a transaction that differs is not
       // opened yet, and the button opens one of those (lane FX1).
-      return { button: "Review " + state.nextOther.title.toLowerCase() + " in Steps",
-        title: "Opens the transaction in Steps, with what it did differently.",
+      return { button: "Review " + state.nextOther.title.toLowerCase() + " in Process",
+        title: "Opens the transaction in Process, with what it did differently.",
         say: _plural(state.differing, "transaction differs", "transactions differ") + " from " +
           state.pattern.title.toLowerCase() + "." };
     case "document":
       return { button: "Write the document",
         title: "Opens the document fields." };
     case "asis":
-      return { button: "Check the As-Is map", say: ASIS_STALE,
-        title: "Opens the Map: edit the As-Is map to match the steps, or Copy again." };
+      return { button: "Choose the map in Process", say: ASIS_STALE,
+        title: "Opens Process: the line over the map prints the process map instead." };
     default:
       return { button: HANDOFF_BUTTON, title: HANDOFF_BUTTON_TITLE };
   }
@@ -431,24 +429,19 @@ function _nextLineHtml(state) {
     "</div>";
 }
 
-/* Land on the Steps level with `stepId` selected, so the arrival reveals it
-   (the same arrival "Open in Steps" uses). */
+/* Land on the Process page with `stepId` selected, so the arrival reveals it
+   (the same arrival "Open in Process" uses). */
 function _openStepInSteps(stepId) {
   if (stepId) State.setSelectedStepId(stepId);
   const btn = document.querySelector('.view-mode-btn[data-level="steps"]');
   if (btn) btn.click();
 }
 
-/* Land on the Steps level with `run` open: its first step is selected. */
+/* Land on the Process page with the transaction `run` shown, its first step
+   selected. */
 function _openRunInSteps(run) {
-  const first = run && ((run.visible && run.visible[0]) || (run.members && run.members[0]));
-  _openStepInSteps(first && first.step_id);
-}
-
-/* Lane FX2: the Map, where the As-Is map shows with its Edit and Copy again. */
-function _openMap() {
-  const btn = document.querySelector('.view-mode-btn[data-level="map"]');
-  if (btn) btn.click();
+  if (run) require("./steps-view.js").openTransaction(run.caseId, true);
+  _openStepInSteps(null);
 }
 
 /* The Timeline, where the steps are marked at the moments of the video. */
@@ -479,10 +472,10 @@ function _goNext(act) {
   if (act === "steps-timeline") { _openTimeline(); return; }
   if (act === "steps-list") { _openStepInSteps(null); return; }
   if (act === "written") { _openStepInSteps(state.unwritten[0] && state.unwritten[0].step_id); return; }
-  if (act === "pattern") { _openRunInSteps(state.pattern); return; }
+  if (act === "pattern") { _openStepInSteps((state.unchecked[0] || {}).step_id); return; }
   if (act === "review") { _openRunInSteps(state.nextOther); return; }
   if (act === "document") { _openDocument(); return; }
-  if (act === "asis") { _openMap(); return; }
+  if (act === "asis") { _openStepInSteps(null); return; }
   _handOff();
 }
 
@@ -494,8 +487,8 @@ function _wireNextLine(host) {
 /* ---- 1b. What a reader of the next version will miss (lane B-V2) ----------- */
 
 /* The lookups readiness.js cannot do itself, for the project on screen: the
-   screenshots a step shows (the step pane's, analyst-ui.js shotsOf), the
-   system it is done in (the step pane's System, system-names.js
+   screenshots a step shows (the step card's, analyst-ui.js shotsOf), the
+   system it is done in (the step card's System, system-names.js
    whereOfStep) and whether its description is only the recorder's
    narration (step-facts.js). */
 function _missLookups(sess) {
@@ -547,12 +540,12 @@ function _missingHtml(sess, state, entries) {
 
 /* Go where an entry leads: a step opens Steps with it selected, a document
    field opens the Document with the cursor in its first empty field, the
-   As-Is map opens the Map. The hand-off dialog's entries lead here too. */
+   As-Is map opens Process. The hand-off dialog's entries lead here too. */
 function goToMissing(entry) {
   const lead = entry && entry.lead;
   if (!lead) return;
   if (lead.kind === "step") { _openStepInSteps(lead.stepId); return; }
-  if (lead.kind === "map") { _openMap(); return; }
+  if (lead.kind === "map") { _openStepInSteps(null); return; }
   if (lead.kind === "document") {
     const btn = document.querySelector('.view-mode-btn[data-level="overview"]');
     if (btn && !btn.classList.contains("active")) btn.click();
@@ -727,7 +720,7 @@ function _summaryWarnings(sess) {
     const time = sinceStart(p.timestamp, origin);
     // AD-29: each line names the transaction. A label that only numbers it
     // ("Transaction 2", or "Run 2" in a recording made before 2.0.0) says
-    // nothing the line does not, so it is left out, as in Steps.
+    // nothing the line does not, so it is left out, as in Process.
     const named = p.label && !RunsModel.numberOnlyLabel(p.label) ? ' "' + escapeHtml(p.label) + '"' : "";
     let text = "", fix = "";
     if (p.kind === "dangling_start") {
@@ -758,7 +751,7 @@ function _summaryWarnings(sess) {
     const err = _stageError(analysis, "case_quality");
     if (err) {
       out.push('<div class="analysis-note ov-stage-not-run">' + escapeHtml("The transaction check could not run " +
-        "on this recording, so the transactions are not compared and the Map is not shown.") + "</div>" + _technicalDetail(err));
+        "on this recording, so the transactions are not compared and the map is not drawn.") + "</div>" + _technicalDetail(err));
     }
   }
   // C24 (lane C): a file the SME added that did not come with the project.

@@ -22,7 +22,7 @@
  */
 
 const DONE_BY_MAX = 80;
-/* The tick's words, and the tag a Steps row and the step panel show. */
+/* The tick's words, and the tag a row of the list and the card show. */
 const NOT_NEEDED_LABEL = "No longer needed";
 /* The tooltip of the tick and of the tag. */
 const NOT_NEEDED_TITLE = "This step should not be needed: rework, duplicate effort or copying between systems.";

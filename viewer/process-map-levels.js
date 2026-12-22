@@ -1,8 +1,10 @@
 "use strict";
 
 /*
- * process-map-levels.js: build the process map (a directly-follows graph,
- * DFG) from the runs' steps: the one map of the Map level (BA-helper cycle).
+ * process-map-levels.js: the process map as a directly-follows graph
+ * (DFG) of the runs' steps: which step follows which, how often, and the
+ * conditions and links the analyst set. The Process page's map is drawn by
+ * the pipeline from the same rule (flow-links-golden.json pins the two).
  *
  * A node is a step (mapNodeLabel: the value-free name every run shares), and
  * an edge joins two consecutive steps of one run. One trace per RUN gives the
@@ -15,8 +17,7 @@
  * (step.links) add edges and labels, by the rule shared/flow-links-golden.json
  * pins for this map and for the pipeline's step BPMN.
  *
- * Pure (no DOM, no cytoscape) so it is unit-testable. The output shape
- * matches dfg-viewer.js's input: { edges, start_activities, end_activities,
+ * Pure (no DOM), so it is unit-testable. The output: { edges, start_activities, end_activities,
  * start_edges, end_edges }.
  */
 
@@ -389,8 +390,7 @@ function buildAnnotationDfg(runs, opts) {
 
   const edges = [], startEdges = [], endEdges = [];
   for (const r of order) {
-    // `total_ms` is ADDITIVE next to the traversal count: dfg-viewer keeps
-    // rendering count-weighted when asked (or when no time was measurable).
+    // `total_ms` is beside the traversal count: the time between the two steps.
     const out = { frequency: r.freq, total_ms: Math.round(r.ms), observed: r.observed,
       label: r.labels.length ? r.labels.join(" or ") : null };
     if (r.from === START) startEdges.push(Object.assign({ target: r.to }, out));
@@ -414,23 +414,10 @@ function flowEdges(dfg) {
   ];
 }
 
-/* The boxes a step of which is flagged as waste (lane FX2, validation pass
-   2, F21): the live map marks them. `runs`: one array of steps per run (a
-   hidden step marks nothing). */
-function wasteNodes(runs) {
-  const out = new Set();
-  for (const run of runs || []) {
-    for (const st of Array.isArray(run) ? run : []) {
-      if (st && st.state !== "hidden" && st.flags && st.flags.waste === true) out.add(mapNodeLabel(st));
-    }
-  }
-  return [...out];
-}
-
 module.exports = {
-  buildAnnotationDfg, flowEdges, stepLinks, mapNodeLabel, processLabel, cutPositions, wasteNodes,
+  buildAnnotationDfg, flowEdges, stepLinks, mapNodeLabel, processLabel, cutPositions,
   START, END, OTHERWISE,
-  // Used by the Steps level (steps-view.js): the value-free screen label and
+  // Used by the Process page (steps-view.js): the value-free screen label and
   // the view-time fallback for a step's screen / app keys.
   screenType, resolveStepGrainKeys, valueFree,
 };

@@ -64,7 +64,7 @@ Every time the Timeline shows is the time since the recording started
 notes, the pane's rows and transactions' headers, the screenshot stamps and the transcript rows, as m:ss, or
 h:mm:ss from an hour. The origin is `manifest.started_at`, else the first
 event (`dom.recordingStartMs`); `chooseTicks(start, end, count, origin)`
-counts its ticks from it. The step pane, the step panel and the PDD's
+counts its ticks from it. The step card, its *Seen in* chips and the PDD's
 pointers ("Transaction 1 at 0:19") use the same clock, and so do the Raw
 events rows below the Timeline (lane FX1). The time of day shows in one
 place only: the resting text of the row's message area, "Recorded <date>
@@ -99,7 +99,7 @@ why; a project opened read only does not show them. *Start transaction*
 asks for the name in its own words ("Start transaction") while the video
 is paused; while it plays the start is added at once with no name and no
 question, the right-click's *Start a transaction here* too
-(`queueSyntheticMarker`, the rule of `step-panel.js` `nameTakesFocus`), and
+(`queueSyntheticMarker`, the rule of `views/step-seen.js` `nameTakesFocus`), and
 *Rename* on the transaction's header names it afterwards; its message
 reads "Transaction started at 0:05." (D4: the steps follow a moment later
 by themselves, in a recording too). A click on a button of the
@@ -150,7 +150,7 @@ media), each drawn only when the project has such things:
 |---|---|---|
 | Time | The time since the recording started; the tick lines run down through every lane. No name. | |
 | Transactions | One band per transaction (a run in the code), labelled with its Start marker's label (else "Transaction N"; a label that only numbers it, such as an older recording's "Run 2", is not shown) when the band is wide enough; a transaction with no end runs to the end with a dashed edge. The transactions are paired the way the pipeline pairs them: a Start while one is open ends it (they never nest). The bands show the markers as they now are (2.0.3, `MarkerEdits.currentMarkerEvents`), drawn the same before and after the analysis that applies a change (D4: it runs a moment later by itself). The tooltip ends "Double-click: show only this transaction." | Click: go to the transaction's start (a moment later: `TX_CLICK_WAIT_MS`, so a double-click can take it back). Double-click: show only this transaction (see *Zoom and the bar of the whole length*). Right-click: Jump to start, Jump to end. Drag its start, or its end when a marker ends it: that marker moves (see *Dragging a side*). |
-| Steps | The tall lane, 44 px: one band per visible step with a time of the level the Steps list shows, its name inside it on up to two lines of 12 px text, cut with an ellipsis; a band too narrow for its name (`step-band-label.js` `bandLabel`: less than `NAME_MIN_PX` inside its padding, unless the whole name fits on one line) shows the step's number in its transaction, the number the pane's Steps tab shows (`stepNumbers` over `pane-lists.js` `stepGroups`; inside a sub-process its place among the visible steps of its level), and nothing when even that does not fit; the tooltip always starts with the name. No band covers another: a band is drawn as wide as its time, at least 2 px, and never past the start of the next band of its transaction (`step-band-width.js` `drawnBands`; under 12 px it is drawn without its padding, `.slim`), and the label rule reads that width. A step left with no label is named by its tooltip, listed in the pane's Steps tab and widened by the zoom. `layoutStepBands` decides after each render and when the lanes change width. A draft (`auto_suggested`) is dashed (`.draft`), the open step fades out, a placed step has its accent edge and dotted foot, the selected one a 2 px outline. A one-click step is drawn at the lane's smallest width (lane FX2). Its name tooltip: "Steps: each step in the order of the process; click one to open it beside the video." | Click: open the step beside the video, the clock at its start. Right-click: the moment's items, then Open in Steps, Select + seek here, Place after a step..., Hide or Delete. Drag the start or the end of a step whose time is the analyst's (see *Dragging a side*). |
+| Steps | The tall lane, 44 px: one band per visible step with a time of the level the Process page shows, its name inside it on up to two lines of 12 px text, cut with an ellipsis; a band too narrow for its name (`step-band-label.js` `bandLabel`: less than `NAME_MIN_PX` inside its padding, unless the whole name fits on one line) shows the step's number in its transaction, the number the pane's Steps tab shows (`stepNumbers` over `pane-lists.js` `stepGroups`; inside a sub-process its place among the visible steps of its level), and nothing when even that does not fit; the tooltip always starts with the name. No band covers another: a band is drawn as wide as its time, at least 2 px, and never past the start of the next band of its transaction (`step-band-width.js` `drawnBands`; under 12 px it is drawn without its padding, `.slim`), and the label rule reads that width. A step left with no label is named by its tooltip, listed in the pane's Steps tab and widened by the zoom. `layoutStepBands` decides after each render and when the lanes change width. A draft (`auto_suggested`) is dashed (`.draft`), the open step fades out, a placed step has its accent edge and dotted foot, the selected one a 2 px outline. A one-click step is drawn at the lane's smallest width (lane FX2). Its name tooltip: "Steps: each step in the order of the process; click one to open it beside the video." | Click: open the step beside the video, the clock at its start. Right-click: the moment's items, then Open in Process, Play, Place after a step..., Hide or Delete. Drag the start or the end of a step whose time is the analyst's (see *Dragging a side*). |
 | Systems | A recording only (a toggle of its own, *Systems*): one band per foreground window, coloured by application and named by its system (the one vocabulary, C14: a Chrome window on Salesforce reads "Salesforce"), with the window title and the duration when there is room; a monitor badge on multi-display recordings. A band of an app among the Apps outside the process is hatched too, its tooltip saying so (lane FX2, `.tl-app-left-out`). A video project has no Systems lane and no low row in its place: a right-click anywhere on the timeline marks there. | Click: go there. Right-click: the timeline menu at that moment. |
 | Transcript | Only while a transcript is attached: one row per transcript (C23: one per video, its row named "Transcript 2 · its video" when there are several), the sentences said while the recording ran, at their times, once the transcript is placed (its own video, else its own sync, else the first video's). Its label says "Not synced" until then and carries Sync, Replace and Remove. | Click a sentence: go there. |
 | Videos | Only while the project has a video the analyst added (C23, 2.0.6): one band per video where it is on the clock, named after its file; a trimmed side is drawn thicker, a video whose file is not found here hatched. | Click: go there (the player shows that video at that moment). Drag a side: trim it. Right-click: the moment's marking entries (the timeline's own menu), then under the video's name Trim the start here, Trim the end here, Give its start back, Give its end back, Sync video (in a recording), Replace video (Find the video for one not found), Remove video, Add a video. |
@@ -216,8 +216,7 @@ runs it again too. An undo or a redo that changes the markers runs it again
 as well (`markersReverted`). In a recording the run drafts the drafts again;
 the confirmed, edited, added and hidden steps are kept (a renamed or
 described draft is edited), a draft keeps its id where it covers the same
-actions, and the step selected, the step opened in the pane, the Steps
-level's open transaction, the pane's scroll and the clock's moment stay.
+actions, and the step selected, the step opened in the pane, the transaction shown on Process, the pane's scroll and the clock's moment stay.
 
 **The Lanes menu** (`#btn-lanes`, its tooltip "Choose which lanes the
 timeline shows, and see what its marks mean") lists, under *Show lanes*,
@@ -248,8 +247,7 @@ menu at the moment clicked:
 - *Add note here...*: a note pinned to that moment (the Notes lane turns on).
 - *Add a step here*: a step at that moment, as *Add step* adds one at the
   playhead.
-- *Open in Steps*: the Steps level, on the step at that moment (lane A-2,
-  one name per act; it read *Jump to step here*).
+- *Open in Process*: the Process page, on the step at that moment.
 
 A transaction's start or end, and a step, start at the moment clicked, or
 at a step's start or the playhead within 8 px of it (2.0.3, `snapMoment`;
@@ -301,9 +299,9 @@ not a click on the band. Ctrl+Z undoes a move (`wireEdgeDrag`).
   starts outside every transaction is left whole. The step being marked,
   running to the end of the timeline with no boundary after its start, is
   open (`isOpen`, main level): its band has `.open` (a mask fades it out
-  after its start, and it has no end to drag), its tooltip, the Steps line
-  (`#step-end` empty, placeholder "open") and the step panel's row say
-  "open", never a length, and the panel's average leaves it out.
+  after its start, and it has no end to drag), its tooltip, the step's line
+  (`#step-end` empty, placeholder "open") says
+  "open", never a length.
 - **Joined sides move together.** A marker moved takes the step sides that
   sit on it along (`followMarker`: a step's start on a Start, a step's end
   on a Start or an End; never over another step, never under 100 ms); one
@@ -311,11 +309,11 @@ not a click on the band. Ctrl+Z undoes a move (`wireEdgeDrag`).
   boundary (`followRemoval`). A step of the analyst's deleted gives its
   time to the step that ended where it started, up to that one's
   transaction's end (`handBack`, `steps-view.js` `deleteStep`); an end
-  emptied in Steps runs on the same way (`naturalEnd`).
+  emptied in Process runs on the same way (`naturalEnd`).
 - **Every right-click marks there.** A step's or a transaction's band opens
   the Timeline's menu (`flow-view.js` `showMarkerInsertMenu` with a `band`:
   the moment's items, then a rule, the band's name as `.tl-ctx-head` and its
-  own items: *Open in Steps*, *Play* (where a video shows the step's start:
+  own items: *Open in Process*, *Play* (where a video shows the step's start:
   the step selected and played from its start, `seekClock`; lane A-2, it
   read *Select + seek here*), *Place after a step...*
   (and *Back to its time* on a placed step), *Delete step* or *Hide step*;
@@ -445,7 +443,7 @@ still reaches them; `visibility: hidden` would take them out of the Tab
 order). A stretch marked as not part of the process stands in one row,
 "Not part of the process: 12:10 to 41:30" (or "Left out of the analysis:
 ..."), with *Include again*. Read only: no act and no Include again. The
-step panel's and the step editor's *Said* lists leave a marked stretch's
+step card's *Said* lists leave a marked stretch's
 sentences out too (`left-out.js` `saidOutside`).
 
 A Shift-drag on the timeline's background selects; the click that ends it
@@ -549,9 +547,8 @@ is known and nothing after: the video's own time no longer shows there.
   first step without a time), then selects the next one (`nextAfter`).
 - A click on a step band opens the step in place in the pane beside the
   video, the clock at its start (a paused video stays paused); a
-  screenshot or a note on the timeline opens its tab at it. The step panel
-  no longer opens on the Timeline (lane PANE); its own playback (*Play*)
-  is on Steps and the Map.
+  screenshot or a note on the timeline opens its tab at it. The step's own
+  playback (*Play*) is on Process.
 - The playback bar at the foot of the window is gone (lane SCREEN): it
   showed on every level and drove a video only the Timeline shows. Its keys
   stay: Space plays or pauses, Left and Right move 5 s (with Shift 10 s),

@@ -13,7 +13,7 @@
  * the number the pane's Steps tab shows for it; a band too narrow for that shows nothing. Its tooltip always carries the name.
  *
  * The numbers are the document's (sub-process-maps.js stepNumbers), as the
- * list in Steps and the pane show them.
+ * list in Process and the pane show them.
  */
 
 /* The band's padding on each side and its border, px (styles.css

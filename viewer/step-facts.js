@@ -1,15 +1,14 @@
 /*
- * step-facts.js: what the step pane and the step panel say about one step,
+ * step-facts.js: what the step card says about one step,
  * built from the step's structured fields and its recorded interactions,
  * never by reading the pipeline's reason sentence (companion critique,
  * section 3):
- *   recordedLine  the step pane's Recorded line, "6 actions on Account
+ *   recordedLine  the step card's Recorded line, "6 actions on Account
  *              lookup · took 6s · ends at Search" (2.0.1)
  *   draftedNarration / isDraftedDescription  the drafting's own description,
- *              which the step pane does not show as the description
- *   occurrenceLine / occurrencesLine  the step panel's rows and the line
- *              above them ("Transaction 2, again · 2:14 into the recording ·
- *              took 9s"; "This step happened 5 times: ...")
+ *              which the step card does not show as the description
+ *   occurrenceLine  one time the step happened ("Transaction 2, again ·
+ *              2:14 into the recording · took 9s")
  * Twins of normalization/step_suggest.py (_default_step_description,
  * _draft_screen, _commit_label).
  *
@@ -123,7 +122,7 @@ function draftedNarration(datas, legacy) {
 
 /* True when `description` is the drafting's own text for these interactions
    (its wording before lane LF-PIPE too, or its older wording for a step with
-   nothing to narrate): the step pane shows it as a hint and the PDD leaves
+   nothing to narrate): the step card shows it as a hint and the PDD leaves
    it out. */
 function isDraftedDescription(description, datas) {
   const desc = _text(description);
@@ -176,7 +175,7 @@ function formatMs(ms) {
   return formatDuration(ms);
 }
 
-/* The step pane's Recorded line (2.0.1, the owner's review: each fact once,
+/* The step card's Recorded line (2.0.1, the owner's review: each fact once,
    in words): how many actions and where a draft ends. The screen, the time
    and how long are the head's line. */
 function recordedLine(parts) {
@@ -185,23 +184,7 @@ function recordedLine(parts) {
   return [n ? (n === 1 ? "1 action" : n + " actions") : "", p.ends].filter(Boolean).join(" · ");
 }
 
-/* The step panel's rows and the line above them (the owner's review of the
-   panel). */
-
-function _times(n) { return n === 1 ? "once" : n === 2 ? "twice" : n + " times"; }
-
-/* "1, 3 and 4"; a stretch of three or more in a row reads "1 to 4". */
-function _numberList(ns) {
-  const parts = [];
-  for (let i = 0; i < ns.length; i++) {
-    let j = i;
-    while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++;
-    if (j - i >= 2) { parts.push(ns[i] + " to " + ns[j]); i = j; } else parts.push(String(ns[i]));
-  }
-  return parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : (parts[0] || "");
-}
-
-/* One row of the step panel, one time the step happened: "Transaction 1 ·
+/* One time the step happened, the tooltip of its Seen in chip: "Transaction 1 ·
    0:39 into the recording · took 8s". `again`: an earlier row is in the same
    transaction ("Transaction 2, again"). A step outside every transaction
    reads "Outside the transactions", one added by hand "no time in the
@@ -243,54 +226,12 @@ function videoMoment(step, videoStartMs, lengthMs) {
   return { kind: "covered", at, to: Number.isFinite(end) ? (end - videoStartMs) / 1000 : null };
 }
 
-/* The line a row of the step panel shows when the video does not cover its
+/* What the step card says when the video does not cover its
    moment (it then has no play button). */
 const NOT_COVERED = "The video does not cover this moment";
 
-/* The line above the step panel's rows, built from the rows: how many times
-   the step happened, in which transactions, and what a row's play does.
-     rows      [{ run }] in the panel's order (run with its ordinal, or null
-               for a step outside every transaction)
-     runCount  how many transactions the project has
-     playable  how many of the rows have a play button
-     uncovered how many rows have a time the video does not cover (lane FX2)
-   "This step happened 5 times: once in transactions 1, 3 and 4, twice in
-   transaction 2. Play any of them." */
-function occurrencesLine(rows, runCount, playable, uncovered) {
-  const list = rows || [];
-  const total = list.length;
-  if (!total) return "";
-  const perRun = new Map();
-  let outside = 0;
-  for (const r of list) {
-    const n = r && r.run ? r.run.ordinal : NaN;
-    if (Number.isFinite(n)) perRun.set(n, (perRun.get(n) || 0) + 1); else outside++;
-  }
-  const ordinals = [...perRun.keys()].sort((a, b) => a - b);
-  let where;
-  if (!ordinals.length) where = ", outside the transactions";
-  else if (!outside && ordinals.length === 1) where = " in transaction " + ordinals[0];
-  else {
-    const counts = [...new Set(ordinals.map((o) => perRun.get(o)))].sort((a, b) => a - b);
-    if (!outside && counts.length === 1 && ordinals.length === runCount) where = ": " + _times(counts[0]) + " in each transaction";
-    else {
-      const groups = counts.map((k) => {
-        const ns = ordinals.filter((o) => perRun.get(o) === k);
-        return _times(k) + " in transaction" + (ns.length === 1 ? " " : "s ") + _numberList(ns);
-      });
-      if (outside) groups.push(_times(outside) + " outside the transactions");
-      where = ": " + groups.join(", ");
-    }
-  }
-  const can = Math.max(0, Math.min(total, playable || 0));
-  const play = !can ? "" : can === total ? (total === 1 ? " Play it." : " Play any of them.")
-    : uncovered > 0 ? (can === 1 ? " Play the one the video covers." : " Play the ones the video covers.")
-      : can === 1 ? " Play the one with a time." : " Play the ones with a time.";
-  return "This step happened " + _times(total) + where + "." + play;
-}
-
 module.exports = {
   stepDatas, draftedNarration, isDraftedDescription, commitName, endsAt,
-  pointer, duration, formatMs, recordedLine, occurrenceLine, occurrencesLine, videoMoment, NOT_COVERED,
+  pointer, duration, formatMs, recordedLine, occurrenceLine, videoMoment, NOT_COVERED,
   SECRET_VALUE, isBlankValue,
 };

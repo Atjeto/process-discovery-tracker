@@ -122,15 +122,11 @@ test("runForRange: the run that holds the start (C9 as lane FX1 amended it); an 
   assert.equal(RM.runForRange(runs, NaN), null, "no start: no run");
 });
 
-test("groupSteps and nextInGroup: the next row stays in the run and skips hidden steps unless they show", () => {
+test("groupSteps: a run's steps, the hidden ones only when they show", () => {
   const m = RM.buildRuns(STATS, steps());
   assert.deepEqual(RM.groupSteps(m, "c1", false).map((s) => s.step_id), ["a1", "a3"]);
   assert.deepEqual(RM.groupSteps(m, "c1", true).map((s) => s.step_id), ["a1", "a2", "a3"]);
   assert.deepEqual(RM.groupSteps(m, RM.OUTSIDE, false).map((s) => s.step_id), ["x1", "x2"]);
-  assert.equal(RM.nextInGroup(m, "a1", false).step_id, "a3");
-  assert.equal(RM.nextInGroup(m, "a1", true).step_id, "a2");
-  assert.equal(RM.nextInGroup(m, "a3", false), null, "the last step of run 1 has no next (never run 2's first)");
-  assert.equal(RM.nextInGroup(m, "x1", false).step_id, "x2");
   assert.equal(RM.groupKeyOf({ case_id: "stale-case" }, m.runs), RM.OUTSIDE);
 });
 
@@ -427,4 +423,15 @@ test("propagateMergedName: a merged step's new name reaches the same merge elsew
   assert.strictEqual(b.name, "Find the customer");
   assert.strictEqual(c.name, "Named by hand");
   assert.strictEqual(d.name, "Search + Open");
+});
+
+test("timesOfAll: every time a transaction did all the steps, one after the other or with others between", () => {
+  assert.deepEqual(RM.timesOfAll(["a", "b", "x", "a", "b"], ["a", "b"], true), [[0, 1], [3, 4]]);
+  assert.deepEqual(RM.timesOfAll(["a", "x", "b"], ["a", "b"], true), []);
+  assert.deepEqual(RM.timesOfAll(["a", "a", "a"], ["a", "a"], true), [[0, 1]]);
+  assert.deepEqual(RM.timesOfAll(["b", "x", "a", "b", "a"], ["a", "b"], false), [[0, 2], [3, 4]]);
+  // Done again before the rest: the time starts over from there.
+  assert.deepEqual(RM.timesOfAll(["a", "a", "b"], ["a", "b"], false), [[1, 2]]);
+  assert.deepEqual(RM.timesOfAll(["a", "x"], ["a", "b"], false), []);
+  assert.deepEqual(RM.timesOfAll([], [], true), []);
 });

@@ -81,12 +81,12 @@ test("a project from a video: add the steps, then write the steps with the Check
   assert.equal(next(hand({ video: false })), "Next: add the steps");
 });
 
-test("write the document counts the Overview's own fields, and Check the As-Is map keeps its capitals", () => {
+test("write the document counts the Overview's own fields, and the map the PDD prints keeps its capitals", () => {
   const sess = hand({ steps: [handStep("s1", 1, "Check the customer", "Look up.")] });
   sess.annotations.document = { purpose: "Why", scope: "What", notes: "not counted" };
   assert.equal(next(sess), "Next: write the document (2 of 10)");
   // The stage's label, from the same list the Checklist draws.
-  assert.equal(nextActText({ next: "asis", done: { asis: false } }), "Next: check the As-Is map");
+  assert.equal(nextActText({ next: "asis", done: { asis: false } }), "Next: choose the map the PDD prints");
 });
 
 test("hand off is named while no version exists; once one is handed off and nothing is left, nothing shows", () => {
@@ -103,7 +103,7 @@ test("hand off is named while no version exists; once one is handed off and noth
 const SHOWN = { session: true, readOnly: false, unreadable: false, level: "flow", checklist: true, mapEditorOpen: false,
   nextText: "Next: add the steps", canUndo: true, canRedo: false };
 
-test("the next act shows on the Timeline, Steps and the Map, and not on the Overview", () => {
+test("the next act shows on the Timeline and Process, and not on the Overview", () => {
   for (const level of ["flow", "steps", "map"]) {
     const v = topBarActs(Object.assign({}, SHOWN, { level }));
     assert.deepEqual(v.next, { shown: true, text: "Next: add the steps" }, level);

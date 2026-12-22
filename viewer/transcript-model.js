@@ -274,7 +274,7 @@ function sentencesInWindow(sentences, win) {
 }
 
 /* The sentences said during a step (the step editor's "Said during this
-   step", the step panel's rows): those that start in its window, in time
+   step", the times it was done): those that start in its window, in time
    order. `list`, the steps of its transaction (or its visit), bounds the
    window by the step before it, so a sentence shows under one step only
    (2.0.1: adjacent steps showed the same sentences). */

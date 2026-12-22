@@ -183,12 +183,11 @@ inside double quotes.
 
 The step map (`process_map_step.bpmn`) is built from the steps of the
 marked runs: one run gives a plain sequence, two or more are drawn from the
-step flow edges (the edges the viewer's live map draws). When it fails, the
+step flow edges. When it fails, the
 analysis prints `[normalize] WARNING: step BPMN failed: <error>` and still
-completes: the viewer's Map still draws the runs, Edit as the As-Is map
+completes: Draw the To-Be map
 says the analysis drew no process map, and the PDD prints the map as a
-table. Putting noisy apps among the Apps outside the process (the Steps
-toolbar) makes the map smaller.
+table. Putting noisy apps among the Apps outside the process (on Process) makes the map smaller.
 
 ### A BPMN tool rejects the map
 
@@ -233,7 +232,7 @@ in the top bar.
 
 The Map says why: no transactions are marked (right-click the Timeline
 where each transaction starts, choose Start a transaction here, then
-Apply marker changes), the project has no steps yet (add them in Steps),
+Apply marker changes), the project has no steps yet (add them in Process),
 the analysis has not run yet, or the transaction check could not run.
 
 ### The transcript does not line up

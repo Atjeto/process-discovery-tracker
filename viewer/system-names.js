@@ -4,7 +4,7 @@
  * in shared/system-names.json turn an application and a window title into
  * the business system the work happened in: "Salesforce" for a Chrome window
  * on Salesforce, "SAP", "Excel". The timeline legend and bands, the step fact
- * line, the map boxes and the step panel name systems through here, the PDD
+ * line, the map boxes and the step card name systems through here, the PDD
  * through app_names.system_name: the same list.
  *
  * One difference from step_context: the viewer loads no app vocabularies, so
@@ -258,15 +258,7 @@ function namesSystem(name, system) {
   return new RegExp("(?<![\\w])" + sys.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\w])", "i").test(nm);
 }
 
-/* The line a map box shows under its step's name (AD-28): the system, or
-   "" when the name already names it (lane LF-PIPE, #24: "Account |
-   Salesforce: Save" over "Salesforce" said it twice). */
-function systemLine(name, system) {
-  const sys = typeof system === "string" ? system.trim() : "";
-  return sys && !namesSystem(name, sys) ? sys : "";
-}
-
 module.exports = {
   appKey, displayName, systemName, siteName, screenOf, whereData, whereOfStep, fallbackName, knownSystems, appSystems,
-  namesSystem, systemLine,
+  namesSystem,
 };

@@ -240,7 +240,7 @@ test("lane FX2: an app outside the process is left out of the analysis: its band
   assert.equal(appLeftOut("", ["notepad.exe"]), false);
   assert.equal(appLeftOut("chrome.exe", null), false);
   assert.equal(appLeftOutTitle("Notepad"),
-    "Left out of the analysis: Notepad is among the apps outside the process, set in Steps.");
+    "Left out of the analysis: Notepad is among the apps outside the process, set in Process.");
 });
 
 test("lane FX2: a one-click step (it starts and ends in the same moment) gets a band on the steps lane; only a step with no time or one ending before it starts gets none", () => {

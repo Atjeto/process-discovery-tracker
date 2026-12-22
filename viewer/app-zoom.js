@@ -8,7 +8,7 @@
  * ZOOM_KEY), read before the first paint (index.html's head) and again when
  * another window changes it (the storage event). The message area says
  * "Zoom 125%.". The Timeline's own keys (+, - and 0 without Ctrl) stay the
- * Timeline's; Ctrl with the wheel over a map (bpmn-js, cytoscape) stays the
+ * Timeline's; Ctrl with the wheel over a map (bpmn-js) stays the
  * map's own zoom, since the map takes the wheel first (defaultPrevented).
  *
  * The rules (the steps, the keys, the message) are pure and tested; wire()

@@ -115,16 +115,12 @@ test("2.0.1: a program named as Windows names it (the capture app's window in fr
   assert.equal(SN.systemName("Microsoft Outlook", "Inbox" + SEP + "Outlook", {}), "Outlook");
 });
 
-test("lane LF-PIPE (#24): a map box leaves its system line out when the step's name already names the system", () => {
+test("lane LF-PIPE (#24): a step's name that already names the system, whole words only", () => {
   assert.equal(SN.namesSystem("orders.xlsx" + SEP + "Excel: Save", "Excel"), true);
   assert.equal(SN.namesSystem("Account | Salesforce: Save", "salesforce"), true, "ignoring case");
   assert.equal(SN.namesSystem("Excelsior orders: Save", "Excel"), false, "whole words only");
   assert.equal(SN.namesSystem("Customer lookup" + SEP + "Order Desk: Search", "Google Chrome"), false);
   assert.equal(SN.namesSystem("Customer lookup" + SEP + "Order Desk: Search", "Order Desk"), true);
-  assert.equal(SN.systemLine("orders.xlsx" + SEP + "Excel: Save", "Excel"), "");
-  assert.equal(SN.systemLine("Customer lookup" + SEP + "Order Desk: Search", "Google Chrome"), "Google Chrome");
-  assert.equal(SN.systemLine("Check the stock", ""), "");
-  assert.equal(SN.systemLine("Log it in SAP (VA01)", "SAP"), "");
 });
 
 test("lane LF-PIPE: a step whose click lost its program in the recording takes the program the pipeline filled in (its grain keys)", () => {

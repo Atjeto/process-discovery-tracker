@@ -584,6 +584,7 @@ async function laneE() {
   await page.waitForSelector("#session-loaded", { state: "visible", timeout: T });
 
   /* ---- helpers ------------------------------------------------------------ */
+  const P = require("./process-page.js").on(page);
   const level = async (name) => {
     await page.locator('.view-mode-btn[data-level="' + name + '"]').click({ timeout: T });
     await page.waitForFunction((l) => {
@@ -645,8 +646,8 @@ async function laneE() {
   // P1.7: the Description (with "Said during this step" under it) is resident
   // in the step detail, not behind its More disclosure.
   const openStep = async (stepId) => {
-    await level("steps");
-    await page.locator('#step-list .step-row[data-step-id="' + stepId + '"]').click({ timeout: T });
+    await P.list(run1.case_id);
+    await P.select(stepId);
     await page.waitForSelector("#step-detail #step-desc", { state: "visible", timeout: T });
   };
   const openOverviewTranscript = async () => {
@@ -753,7 +754,7 @@ async function laneE() {
 
   // ---- (e) the step editor ------------------------------------------------
   {
-    let err = null, listed = null, desc = null, after = null, empty = null, hint = null, panelSaid = null, before = null;
+    let err = null, listed = null, desc = null, after = null, empty = null, hint = null, before = null;
     try {
       // 2.0.1: a sentence shows under one step only: every step of run 1
       // with the sentences said during it, as the step pane lists them.
@@ -766,15 +767,6 @@ async function laneE() {
       }, run1.case_id);
       await openStep(SAVE.step_id);
       listed = (await surfaces()).said;
-      // Plan D2: on Steps the step panel's row shows no sentence (the editor
-      // beside it lists them); on the Map (below) its row shows them under a
-      // Said: lead (the owner's review).
-      const panelRow = () => page.evaluate((id) => {
-        const r = document.querySelector('#step-panel:not([hidden]) #sp-body .sp-occ[data-step-id="' + id + '"]');
-        return r ? { leads: [...r.querySelectorAll(".sp-lead")].map((l) => (l.textContent || "").trim()),
-          lines: [...r.querySelectorAll(".sp-said .tr-text")].map((e) => e.textContent) } : null;
-      }, SAVE.step_id);
-      panelSaid = { steps: await panelRow() };
       // Item 1: the drafting's narration is not the description's text (2.0.1:
       // nor its hint; the actions are under Recorded).
       hint = await page.$eval("#step-desc", (el) => ({ value: el.value, placeholder: el.placeholder }));
@@ -789,15 +781,6 @@ async function laneE() {
       after = (await surfaces()).said;
       await openStep(EXCEL.step_id);
       empty = (await surfaces()).said;
-      // The Map: a box opens the panel, its row with what was said.
-      await level("map");
-      await page.waitForFunction(() => !require("./refmap-ui.js").mapBusy() && !require("./views/flow-view.js").analysisBusy(), null, { timeout: 180000 });
-      const runsLink = page.locator("#btn-map-show-runs");
-      if (await runsLink.isVisible()) await runsLink.click({ timeout: T });
-      await page.waitForFunction(() => { const h = document.getElementById("session-map-dfg-host"); return !!(h && h.__cy && h.getClientRects().length); }, null, { timeout: T });
-      await page.evaluate((n) => { document.getElementById("session-map-dfg-host").__cy.getElementById(n).emit("tap"); }, SAVE.name);
-      await page.waitForFunction((id) => !!document.querySelector('#step-panel:not([hidden]) #sp-body .sp-occ[data-step-id="' + id + '"]'), SAVE.step_id, { timeout: T });
-      panelSaid.map = await panelRow();
     } catch (e) { err = errText(e); }
     const saved = ((readJson(ANNO).steps || []).find((s) => s.step_id === SAVE.step_id) || {});
     // The draft's narration is not the description, so it holds the sentence alone.
@@ -818,11 +801,9 @@ async function laneE() {
       listed.buttons.every((b) => b.text === "Add" && !b.disabled) && appended && hintOk &&
       typeof saved.description === "string" && saved.description === S.t0005 && saved.state === "edited" &&
       button(after, "t0005").text === "Added" &&
-      !!empty && empty.note === "Nothing was said during this step." && empty.rows.length === 0 &&
-      !!panelSaid && (panelSaid.steps === null || (panelSaid.steps.leads.length === 0 && panelSaid.steps.lines.length === 0)) &&
-      !!panelSaid.map && JSON.stringify(panelSaid.map.leads) === '["Said:"]' && JSON.stringify(panelSaid.map.lines) === JSON.stringify([S.t0005]);
-    record("(e) the step editor lists the sentences that start in the step's window (10 s lead, not past the step before) under the resident Description (the draft's narration is not its text), Add fills it and saves it (no Save button), the button reads Added; a quiet step says so; the step panel's row on the Map shows them under a Said: lead (plan D2: on Steps its row shows none, the editor has them); each sentence of run 1 shows under one step only, t0004 not under Save order",
-      ok, JSON.stringify({ err, resident, before, listed, panelSaid, hint, desc: desc && desc.slice(-80), saved: saved.description && saved.description.slice(-80), after: after && after.buttons, empty }));
+      !!empty && empty.note === "Nothing was said during this step." && empty.rows.length === 0;
+    record("(e) the step editor lists the sentences that start in the step's window (10 s lead, not past the step before) under the resident Description (the draft's narration is not its text), Add fills it and saves it (no Save button), the button reads Added; a quiet step says so; each sentence of run 1 shows under one step only, t0004 not under Save order",
+      ok, JSON.stringify({ err, resident, before, listed, hint, desc: desc && desc.slice(-80), saved: saved.description && saved.description.slice(-80), after: after && after.buttons, empty }));
     if (!ok) await shot(page, "fail-transcript-step.png");
   }
 

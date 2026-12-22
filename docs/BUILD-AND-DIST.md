@@ -133,6 +133,6 @@ Everything under those paths is gitignored, so deleting them never affects histo
 
 ## .gitignore rationale
 
-The root `.gitignore` ignores `node_modules/`, `dist/` and `build/` at the repo root (with the leading slash) so they survive inside `node_modules/<pkg>/...`: electron-packager honors `.gitignore` rules and would otherwise strip bundled assets from `obs-websocket-js`, `bpmn-js`, and `cytoscape` from the asar.
+The root `.gitignore` ignores `node_modules/`, `dist/` and `build/` at the repo root (with the leading slash) so they survive inside `node_modules/<pkg>/...`: electron-packager honors `.gitignore` rules and would otherwise strip bundled assets from `obs-websocket-js` and `bpmn-js` from the asar.
 
 `capture/dist/` and `viewer/dist/` are explicitly ignored so build outputs never get accidentally committed. The C# recorder's `bin/`, `obj/`, and `publish/` folders are ignored via `capture/recorder/.gitignore`.

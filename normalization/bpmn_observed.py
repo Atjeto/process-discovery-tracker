@@ -49,7 +49,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from pm4py.objects.log.obj import Event, EventLog, Trace
+from bpmn_model import BPMN, Event, EventLog, Trace
 
 import step_flow
 from _dt import parse_ts as _parse_ts  # public re-export
@@ -227,7 +227,6 @@ def _linear_bpmn(labels: list[str]):
     exactly what the one case did; a label that recurs simply appears again
     in sequence.
     """
-    from pm4py.objects.bpmn.obj import BPMN
     bpmn = BPMN()
     start = BPMN.StartEvent(name="start")
     end = BPMN.EndEvent(name="end")
@@ -359,7 +358,6 @@ def _replay(start_nodes, out_arcs, trace: list[str]):
     in exactly the run's order (gateways and events pass through). None
     when the model does not fit the run."""
     from collections import deque
-    from pm4py.objects.bpmn.obj import BPMN
     parent: dict[tuple[int, int], Any] = {}
     queue: deque = deque()
     for st in start_nodes:
@@ -396,7 +394,6 @@ def branch_names(bpmn, traces: list[list[str]], groups: list | None = None) -> d
     transaction can have several (contract C19: a sub-process's map has a
     trace per visit, and its counts are over the transactions that ran it);
     by default each trace is a transaction of its own."""
-    from pm4py.objects.bpmn.obj import BPMN
     nodes = list(bpmn.get_nodes())
     out_arcs: dict[int, list] = {}
     for flow in bpmn.get_flows():
@@ -449,31 +446,6 @@ def _flow_name(label: str) -> str:
     return _cut(" ".join(label.split()), _FLOW_NAME_MAX)
 
 
-class _OrderedModel:
-    """The step flow map as mining.export_bpmn reads it: its nodes and flows
-    in the order they were added. pm4py's BPMN keeps them in sets, whose
-    order changes from run to run; this model is written the same way every
-    time."""
-
-    def __init__(self):
-        self._nodes: list = []
-        self._flows: list = []
-
-    def add_node(self, node):
-        self._nodes.append(node)
-        return node
-
-    def add_flow(self, flow):
-        self._flows.append(flow)
-        return flow
-
-    def get_nodes(self):
-        return list(self._nodes)
-
-    def get_flows(self):
-        return list(self._flows)
-
-
 def _arcs(edges: list[dict]) -> list[tuple[Any, Any, Any, dict]]:
     """The step flow edges as the map's arcs, (from, to, label, edge).
     Contract C18: an edge into the end that no transaction took and that a
@@ -498,7 +470,31 @@ def _arcs(edges: list[dict]) -> list[tuple[Any, Any, Any, dict]]:
     return arcs
 
 
-def _flow_bpmn(edges: list[dict], runs: int, count_runs: bool = True):
+def _weight(label: Any, edge: dict) -> tuple[int, int]:
+    """How usual a flow is (screen_map.usual_way): one with a condition happens
+    only sometimes, however many transactions took it."""
+    return (int(not label or label == step_flow.OTHERWISE),
+            edge["transactions"] if edge["observed"] else 0)
+
+
+def _screen_joins(keys: list, arcs: list[tuple[Any, Any, Any, dict]]) -> set:
+    """The nodes a merge gateway stands before on the screen's map: where a
+    branch comes back to the usual way. A loop back, and a flow into a step
+    off the usual way, go into the box itself."""
+    import mining
+    import screen_map
+    forward = set(mining._forward_edges(keys, [(a[0], a[1]) for a in arcs]))
+    outs: dict[Any, list] = {}
+    ins: dict[Any, int] = {}
+    for source, target, label, e in arcs:
+        if (source, target) in forward:
+            outs.setdefault(source, []).append((target, _weight(label, e)))
+            ins[target] = ins.get(target, 0) + 1
+    way = screen_map.usual_way(set(keys), step_flow.START, outs)
+    return {key for key in way if ins.get(key, 0) > 1}
+
+
+def _flow_bpmn(edges: list[dict], runs: int, count_runs: bool = True, screen: bool = False):
     """(model, {id(flow): name}, {id(flow or end event): documentation},
     {id(early end event)}) of the step flow edges (contract C17,
     step_flow.flow_edges): a start event, one task per node, the main
@@ -514,9 +510,13 @@ def _flow_bpmn(edges: list[dict], runs: int, count_runs: bool = True):
     one End). An observed branch leaving a split without a label says how
     many of the `runs` transactions took it, unless `count_runs` is off (the
     implicit run of a session without a recording is not a marked
-    transaction, C16)."""
-    from pm4py.objects.bpmn.obj import BPMN
-    model = _OrderedModel()
+    transaction, C16).
+
+    `screen` is the map of the Process page (ADR-0031): the flow of a split
+    that is the usual one is not named, a merge gateway stands only where a
+    branch comes back to the usual way (_screen_joins), and a flow no
+    transaction took is marked (mining.export_bpmn)."""
+    model = BPMN()
     arcs = _arcs(edges)
     outs: dict[Any, list] = {}
     ins: dict[Any, list] = {}
@@ -543,8 +543,9 @@ def _flow_bpmn(edges: list[dict], runs: int, count_runs: bool = True):
                 node = BPMN.Task(name=key)
             nodes[key] = model.add_node(node)
     entry, exit_ = dict(nodes), dict(nodes)
+    joins = _screen_joins(list(nodes), arcs) if screen else set()
     for key, node in nodes.items():
-        if len(ins.get(key, [])) > 1:
+        if len(ins.get(key, [])) > 1 and (key in joins or not screen):
             join = model.add_node(BPMN.ExclusiveGateway(
                 gateway_direction=BPMN.Gateway.Direction.CONVERGING))
             model.add_flow(BPMN.Flow(join, node))
@@ -556,10 +557,15 @@ def _flow_bpmn(edges: list[dict], runs: int, count_runs: bool = True):
             exit_[key] = split
     for source, target, label, e in arcs:
         flow = model.add_flow(BPMN.Flow(exit_[source], entry[target]))
+        flow.weight = _weight(label, e)
+        flow.untaken = screen and count_runs and not e["observed"]
         name = _flow_name(label) if label and not isinstance(target, tuple) else ""
+        usual = screen and flow.weight == max(_weight(a[2], a[3]) for a in outs[source])
+        if screen and label == step_flow.OTHERWISE:
+            name = ""
         if name and name != label:
             docs[id(flow)] = label
-        if not name and e["observed"] and count_runs and len(outs[source]) > 1:
+        if not name and e["observed"] and count_runs and len(outs[source]) > 1 and not usual:
             name = _taken(e["transactions"], runs)
         if name:
             names[id(flow)] = name
@@ -705,7 +711,7 @@ def _data_objects(anno: dict[str, Any], steps: list[dict[str, Any]],
 
 
 def _map_extras(anno: dict[str, Any], model: Any, context: Any, *,
-                used: set | None = None) -> dict[str, Any]:
+                used: set | None = None, screen: bool = False) -> dict[str, Any]:
     """What contract C18 puts beside the map's tasks, as mining.export_bpmn
     takes it (keyed by a task's id()): its kind (a manual task when every
     step it stands for was done outside every system, _outside_systems;
@@ -724,12 +730,11 @@ def _map_extras(anno: dict[str, Any], model: Any, context: Any, *,
     by_label = _node_steps(anno)
     node_system = {label: _system_of(steps[0], context) for label, steps in by_label.items()}
     return _extras_of(anno, model, by_label, node_system, context,
-                      set() if used is None else used)
+                      set() if used is None else used, screen)
 
 
 def _repeated_tasks(model: Any, repeats: dict[str, int]) -> set[int]:
     """The id() of each task of `model` whose step is repeated (_repeats)."""
-    from pm4py.objects.bpmn.obj import BPMN
     return {id(node) for node in model.get_nodes()
             if isinstance(node, BPMN.Activity) and node.get_name() in repeats}
 
@@ -743,7 +748,8 @@ def _wasted(steps: list[dict[str, Any]]) -> bool:
 
 
 def _extras_of(anno: dict[str, Any], model: Any, by_label: dict[str, list[dict[str, Any]]],
-               node_system: dict[str, str], context: Any, used: set) -> dict[str, Any]:
+               node_system: dict[str, str], context: Any, used: set,
+               screen: bool = False) -> dict[str, Any]:
     """_map_extras for one map: `by_label` its steps by task label (the
     reference transaction's first), `node_system` each label's system. Each
     task done in a system is labelled with it (`systems`, 2.0.1: a text
@@ -759,7 +765,6 @@ def _extras_of(anno: dict[str, Any], model: Any, by_label: dict[str, list[dict[s
     Contract C27: a task's steps' exceptions (_exceptions_of) are one text
     annotation under it (`exceptions`), on the first task of a label as its
     notes are."""
-    from pm4py.objects.bpmn.obj import BPMN
     task_tags: dict[int, str] = {}
     systems: dict[int, str] = {}
     done_by: dict[int, str] = {}
@@ -773,7 +778,7 @@ def _extras_of(anno: dict[str, Any], model: Any, by_label: dict[str, list[dict[s
         if label not in by_label:
             continue
         steps = by_label[label]
-        manual = all(_outside_systems(s, context) for s in steps)
+        manual = not screen and all(_outside_systems(s, context) for s in steps)
         task_tags[id(node)] = "manualTask" if manual else "task"
         if not manual and node_system.get(label):
             systems[id(node)] = node_system[label]
@@ -795,6 +800,10 @@ def _extras_of(anno: dict[str, Any], model: Any, by_label: dict[str, list[dict[s
         objects = _data_objects(anno, steps, used)
         if objects:
             data[id(node)] = objects
+    if screen:
+        # The Process page: the system over each box and who does it under it;
+        # the notes, the files and the exceptions are in the step below the map.
+        return {"task_tags": task_tags, "systems": systems, "done_by": done_by}
     systems, map_system = _said_once(systems)
     done_by, map_done_by = _said_once(done_by)
     return {"task_tags": task_tags, "systems": systems, "map_system": map_system,
@@ -821,7 +830,7 @@ def _per_transaction(edges: list[dict], traces: list[list[dict[str, Any]]],
     return [dict(e, transactions=len(taken.get((e["from"], e["to"]), ()))) for e in edges]
 
 
-def _plane_model(traces: list[list[dict[str, Any]]], tx: list[int], marked: bool):
+def _plane_model(traces: list[list[dict[str, Any]]], tx: list[int], marked: bool, screen: bool = False):
     """(model, {id(flow): name}, {id(flow or end event): documentation},
     {id(early end)}, label room) of a sub-process's map, chosen as the main
     map's is (contract C19): a chain for one trace without flow set on its
@@ -830,9 +839,8 @@ def _plane_model(traces: list[list[dict[str, Any]]], tx: list[int], marked: bool
     start joined to an end. Its counts are over the transactions `tx` of
     its traces, and none is said unless one of them is `marked` (not the
     implicit run of a session without a recording, C16)."""
-    from pm4py.objects.bpmn.obj import BPMN
     if not traces:
-        model = _OrderedModel()
+        model = BPMN()
         start = model.add_node(BPMN.StartEvent(name=""))
         end = model.add_node(BPMN.EndEvent(name=""))
         model.add_flow(BPMN.Flow(start, end))
@@ -841,7 +849,7 @@ def _plane_model(traces: list[list[dict[str, Any]]], tx: list[int], marked: bool
     declared = step_flow.changes_map(edges)
     if declared or len(traces) > 1:
         model, names, docs, early = _flow_bpmn(_per_transaction(edges, traces, tx),
-                                               len(set(tx)), count_runs=marked)
+                                               len(set(tx)), count_runs=marked, screen=screen)
         return model, names, docs, early, declared
     labels = [_collapse(_step_label(s) for s in trace) for trace in traces]
     model = _linear_bpmn(labels[0])
@@ -851,7 +859,8 @@ def _plane_model(traces: list[list[dict[str, Any]]], tx: list[int], marked: bool
 
 def _sub_process_planes(anno: dict[str, Any], task_tags: dict[int, str], model: Any,
                         transactions: list[list[dict[str, Any]]], *, context: Any = None,
-                        implicit_runs: Any = (), used: set | None = None) -> dict[int, dict]:
+                        implicit_runs: Any = (), used: set | None = None,
+                        screen: bool = False) -> dict[int, dict]:
     """Contract C19: every map of sub_process_maps.map_tree below the main
     one, as mining.export_bpmn takes it (its `sub_planes`): {id(task): the
     sub-process's map}. Each task of a sub-process node is tagged
@@ -870,7 +879,6 @@ def _sub_process_planes(anno: dict[str, Any], task_tags: dict[int, str], model: 
     "Sub<n>_", n its place in map_tree's list, unique in the file. {} when
     no step is a sub-process."""
     import sub_process_maps
-    from pm4py.objects.bpmn.obj import BPMN
     pattern = _pattern_case(anno)
     case_of = [steps[0].get("case_id") if steps else None for steps in transactions]
     reference = next((i for i, c in enumerate(case_of) if c == pattern), 0)
@@ -897,7 +905,7 @@ def _sub_process_planes(anno: dict[str, Any], task_tags: dict[int, str], model: 
         traces, tx = m["traces"], m["transactions"]
         cases = [case_of[t] for t in tx]
         model, flow_names, documentation, early, label_room = _plane_model(
-            traces, tx, not set(cases) <= implicit)
+            traces, tx, not set(cases) <= implicit, screen)
         groups: dict[str, list[tuple[Any, dict[str, Any]]]] = {}
         for c, trace in zip(cases, traces):
             for s in trace:
@@ -917,7 +925,7 @@ def _sub_process_planes(anno: dict[str, Any], task_tags: dict[int, str], model: 
                             + [s for c, s in pairs if c != pattern])
                     for label, pairs in groups.items()}
         node_system = {label: _system_of(steps[0], context) for label, steps in by_label.items()}
-        extras = _extras_of(anno, model, by_label, node_system, context, used)
+        extras = _extras_of(anno, model, by_label, node_system, context, used, screen)
         extras["repeats"] = _repeated_tasks(model, repeats)
         spec = {"model": model, "prefix": f"Sub{index}_", "documentation": documentation,
                 "flow_names": flow_names, "label_room": label_room, **extras}
@@ -929,18 +937,47 @@ def _sub_process_planes(anno: dict[str, Any], task_tags: dict[int, str], model: 
     return attach(model, task_tags, ())
 
 
+def map_inputs(manifest: Any, summary: Any, interactions: Any) -> dict[str, Any]:
+    """What write_observed_bpmn reads besides the steps, from a project's
+    manifest, its statistics (stats.json: `case_stats`, `meta`) and its
+    interactions ({event_id: data}). One reading for the analysis
+    (pipeline_stages) and for the map drawn after an edit (draw_map.py)."""
+    from session_io import has_recording
+    from step_context import StepContext, recording_role
+    # The system and screen each task's documentation names, and (C25) who
+    # does a step without a Done by of its own.
+    context = StepContext(interactions, ((summary or {}).get("meta") or {}).get("app_names"),
+                          role=recording_role(manifest))
+    rows = [r for r in (summary or {}).get("case_stats") or [] if isinstance(r, dict)]
+    # C17: the transactions in the viewer's order (start, then case id), the
+    # order the labels of one flow are joined in.
+    run_order = [r.get("case_id") for r in sorted(
+        (r for r in rows if r.get("case_id") and not r.get("parent_case_id")),
+        key=lambda r: (str(r.get("start_ts") or ""), str(r.get("case_id"))))]
+    # Each transaction's span, where the stretches left out of the analysis
+    # cut its trace (step_flow.left_out_stretches). Lane E (E4): in a session
+    # without a recording (C16) a stretch put aside is not part of the process
+    # and cuts nothing: no span places one.
+    run_spans = {r.get("case_id"): (r.get("start_ts"), r.get("end_ts"))
+                 for r in rows if r.get("case_id")} if has_recording(manifest) else {}
+    # The implicit run of a session without a recording (C16).
+    return {"context": context, "run_order": run_order, "run_spans": run_spans,
+            "implicit_runs": [r.get("case_id") for r in rows if r.get("implicit")]}
+
+
 def write_observed_bpmn(
     anno: dict[str, Any],
-    out_path: str,
+    out_path: Any,
     *,
     context: Any = None,
     implicit_runs: Any = (),
     run_order: Any = None,
     run_spans: Any = None,
-    screen_path: str | None = None,
+    screen: bool = False,
 ) -> bool:
-    """Draw the observed step flow as BPMN and write it (with layout), and
-    at `screen_path` the same map in one row for the screen.
+    """Draw the observed step flow as BPMN and write it (with layout) to
+    `out_path`, a path or an open binary file. With `screen` it is the map of
+    the Process page (draw_map.py, screen_map.py) instead of the printed one.
 
     Returns True if a model was written, False when there is nothing to mine
     (no visible step in a run).
@@ -996,8 +1033,7 @@ def write_observed_bpmn(
     (sub_process_maps.map_tree), drawn in a plane of its own, at any depth
     (_sub_process_planes). Without a sub-process the file is what it was.
     """
-    import mining  # local import: PM4Py is only needed when --mine is on
-    from pm4py.objects.bpmn.obj import BPMN
+    import mining  # local import: only needed when a map is written
 
     log = build_annotation_log(anno)
     if len(log) == 0:
@@ -1014,7 +1050,7 @@ def write_observed_bpmn(
         implicit = set(implicit_runs or ())
         marked = not {s.get("case_id") for t in transactions for s in t} <= implicit
         bpmn, flow_names, documentation, early_ends = _flow_bpmn(
-            edges, len(transactions), count_runs=marked)
+            edges, len(transactions), count_runs=marked, screen=screen)
     else:
         # One run: one observed path, its steps in time order.
         bpmn = _linear_bpmn(session_sequence(anno))
@@ -1036,11 +1072,12 @@ def write_observed_bpmn(
         flow_names = branch_names(bpmn, traces)
     # One set of data object keys for every map of the file.
     used: set = set()
-    extras = _map_extras(anno, bpmn, context, used=used)
+    extras = _map_extras(anno, bpmn, context, used=used, screen=screen)
     extras["repeats"] = _repeated_tasks(bpmn, repeats)
     planes = _sub_process_planes(anno, extras["task_tags"], bpmn, transactions,
-                                 context=context, implicit_runs=implicit_runs, used=used)
+                                 context=context, implicit_runs=implicit_runs, used=used,
+                                 screen=screen)
     mining.export_bpmn(bpmn, out_path, documentation=documentation,
                        flow_names=flow_names, label_room=declared,
-                       sub_planes=planes or None, screen_path=screen_path, **extras)
+                       sub_planes=planes or None, screen=screen, **extras)
     return True

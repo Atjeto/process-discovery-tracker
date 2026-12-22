@@ -33,9 +33,9 @@
  * The node of a step is the map's node rule (process-map-levels.mapNodeLabel),
  * at every level: a drafted sub-step (action_key) is its name.
  *
- * With it, the helpers the Steps level, the step panel, the Timeline and the
- * Map use to work at one level: the tree finder, the places of each
- * transaction at a level (its visits, as the Steps level lists them), the
+ * With it, the helpers the Process page and the Timeline
+ * use to work at one level: the tree finder, the places of each
+ * transaction at a level (its visits, as the Process page lists them), the
  * visits of a node, the names the maps go by and the path that is still there
  * after an edit.
  *
@@ -227,7 +227,7 @@ function printedSteps(transactions, reference) {
   return out;
 }
 
-/* The number of every visible step at level `path`, as the PDD and the Map
+/* The number of every visible step at level `path`, as the PDD and the map
    number them: Map of step_id to its place among the steps of the process
    (processSteps), as text: "3", inside a numbered sub-process "3.4". A step
    done again has the number of the time listed, its own where the reference
@@ -331,7 +331,7 @@ function removeSteps(steps, ids) {
 
 /* ---- One level ------------------------------------------------------------- */
 
-/* The places of every transaction at level `path`, as the Steps level lists
+/* The places of every transaction at level `path`, as the Process page lists
    them: [{ t, index, parents, members, visible }] in transaction order; t is
    the transaction's index and index counts that transaction's places at this
    level (0 the first, 1 "again", ...); members are the level's steps there
@@ -397,7 +397,7 @@ function nodeName(transactions, path, reference) {
   return nm || node;
 }
 
-/* The name the main map goes by (the first crumb, the Map's picker): the
+/* The name the main map goes by (the first crumb): the
    process name the document gives (its title, C6: the first line), else
    "Main process". */
 function mainMapName(annotations) {

@@ -58,8 +58,7 @@ const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf-8"));
 
 /* The task names met walking the step BPMN from its start event (a map with
    one transaction is one chain). */
-function bpmnChain(file) {
-  const xml = fs.readFileSync(file, "utf-8");
+function bpmnChain(xml) {
   const names = new Map();
   for (const m of xml.matchAll(/<bpmn:(task|manualTask|userTask|subProcess|startEvent|endEvent|exclusiveGateway)\b([^>]*)>/g)) {
     const id = /\bid="([^"]+)"/.exec(m[2]), name = /\bname="([^"]*)"/.exec(m[2]);
@@ -139,18 +138,8 @@ function bpmnChain(file) {
     await wait(500);
   };
   const toastText = () => page.evaluate(() => ((document.getElementById("toast") || {}).textContent || "").trim());
-  const openTransaction = async () => {
-    await level("steps");
-    await page.evaluate(() => { const r = document.querySelector("#step-list .run-group:not(.run-group-outside) .run-row");
-      if (r && !r.closest(".run-group").classList.contains("open")) r.click(); });
-    await wait(400);
-  };
-  const openOutside = async () => {
-    await level("steps");
-    await page.evaluate(() => { const r = document.querySelector("#step-list .run-group-outside .run-row");
-      if (r && !r.closest(".run-group").classList.contains("open")) r.click(); });
-    await wait(400);
-  };
+  const P = require("./process-page.js").on(page);
+  const openTransaction = async () => { await P.list("first"); await wait(400); };
   const rows = () => page.evaluate(() => [...document.querySelectorAll("#step-list .run-group.open .step-row")].map((r) => ({
     id: r.dataset.stepId, name: (r.querySelector(".step-name") || {}).textContent, placed: !!r.querySelector(".step-placed"),
     placedTitle: (r.querySelector(".step-placed") || {}).title || "", time: ((r.querySelector(".step-time") || {}).textContent || "").trim() })));
@@ -169,8 +158,6 @@ function bpmnChain(file) {
     const x = host.left + ((Date.parse(s.time_range.start) - sp.startMs) / (sp.endMs - sp.startMs)) * host.width;
     return { atItsTime: Math.abs(r.left - x) <= 2, start: s.time_range.start, placed: el.classList.contains("placed"), title: el.title };
   }, id);
-  const settled = () => page.waitForFunction(() => !require("./refmap-ui.js").mapBusy() && !require("./views/flow-view.js").analysisBusy(),
-    null, { timeout: 180000 });
 
   // The synthetic video (32 s), made once (the timeline smoke's recipe).
   if (!fs.existsSync(VIDEO)) {
@@ -305,7 +292,7 @@ function bpmnChain(file) {
     // The step's own pane: its Flow line says where it was placed.
     await selectRow(correction);
     c.flow = await page.evaluate(() => ({ line: ((document.getElementById("step-placed-line") || {}).textContent || "").replace(/\s+/g, " ").trim(),
-      back: !!document.getElementById("btn-flow-back-to-time"), place: !!document.getElementById("btn-flow-place") }));
+      back: !!document.getElementById("btn-flow-back-to-time") }));
   } catch (e) { c.err = errText(e); }
   record("(c) the correction's band, right-clicked: Place after a step..., the second step chosen in the list of the transaction's steps: it joins the transaction right after it, reads Placed with its own time (0:24), its band stays where it was, marked, and the legend says what the mark is",
     !c.err && c.menu.includes("Place after a step…") && c.dialog.title === "Place after a step" &&
@@ -315,19 +302,16 @@ function bpmnChain(file) {
       /In the process: after "Step 2"/.test(c.bandAfter.title) && c.legend &&
       JSON.stringify(c.rows) === '["Step 1@0:03","Step 2@0:08","Step 4@0:24*","Step 3@0:13"]' && /after "Step 2"/.test(c.title || "") &&
       /^Placed You placed this step in the process after "Step 2"\. On the timeline it stays at 0:24, where it was shown\. Back to its time$/.test(c.flow.line) &&
-      c.flow.back && c.flow.place,
+      c.flow.back,
     JSON.stringify(c));
 
   // (d) The map the PDD prints runs through it where it was placed.
   let d = {};
   try {
-    await level("map");
-    await settled();
-    await wait(800);
-    await settled();
-    d.chain = bpmnChain(path.join(PROJ, "process_map_step.bpmn"));
+    await P.map("first");
+    d.chain = bpmnChain(await page.evaluate(async () => (await document.getElementById("map-asis-canvas").__bpmnViewer.saveXML({})).xml));
   } catch (e) { d.err = errText(e); }
-  record("(d) the map the PDD prints (the step BPMN, analyzed as the Map opens) runs Step 1, Step 2, then the correction, then Step 3",
+  record("(d) the map on the page runs Step 1, Step 2, then the correction, then Step 3",
     !d.err && JSON.stringify(d.chain) === '["Step 1","Step 2","Step 4","Step 3"]', JSON.stringify(d));
 
   // (e) Alt+Down and Alt+Up on it: still placed (its time is outside the
@@ -355,7 +339,7 @@ function bpmnChain(file) {
   try {
     const before = JSON.stringify((await anno()).steps);
     await selectRow(ids[1]);
-    await page.locator("#btn-step-merge").click({ timeout: T });
+    await P.change("Merge with next");
     await wait(500);
     f.toast = await toastText();
     f.same = JSON.stringify((await anno()).steps) === before;
@@ -367,7 +351,7 @@ function bpmnChain(file) {
   let gT = {};
   try {
     await selectRow(ids[1]);
-    await page.locator("#btn-step-hide").click({ timeout: T });
+    await P.change("Hide step");
     await page.waitForFunction((sid) => require("./state.js").getSession().annotations.steps.find((x) => x.step_id === sid).state === "hidden", ids[1], { timeout: T });
     gT.rows = (await rows()).map((r) => r.name + (r.placed ? "*" : ""));
     gT.after = (await stepById(correction)).placed_after === ids[0];

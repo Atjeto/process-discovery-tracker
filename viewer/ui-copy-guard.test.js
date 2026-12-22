@@ -58,7 +58,7 @@ const BANNED_CAPTURE_ONLY = [
    positive (an internal value that never renders), not user-facing copy. */
 const ALLOW = {
   // Machine values, never rendered: overview-view.js compares
-  // analysis.case_quality.mode === "unsegmented" (the Overview and the Map
+  // analysis.case_quality.mode === "unsegmented" (the Overview and Process
   // lock message). The rendered copy says "no runs marked".
   "viewer/views/overview-view.js": ["unsegmented"],
 };
@@ -296,7 +296,7 @@ test("UI copy guard: no em dash or en dash in viewer or capture user-facing stri
 
 /* ---- Lane A-2: one name per act, and words a PM never reads -------------
    One act has one name everywhere (audit A20): Play plays a step, Show on
-   timeline goes from Steps or the step panel to the Timeline, Open in Steps
+   timeline goes from Process to the Timeline, Open in Process
    goes to Steps. The names they had before are retired. And three words of
    the code never reach a process manager: "playhead" (say the clock's
    moment, or the moment the video shows), "pending" (say what waits), and
@@ -311,7 +311,7 @@ test("UI copy guard: no em dash or en dash in viewer or capture user-facing stri
 const RETIRED_NAMES = [
   { re: /^\s*Watch\s*$/, term: "Watch", instead: "Play" },
   { re: /select \+ seek/i, term: "Select + seek here", instead: "Play" },
-  { re: /\bjump to\b/i, term: "Jump to ...", instead: "Show on timeline, Open in Steps, or Go to its start" },
+  { re: /\bjump to\b/i, term: "Jump to ...", instead: "Show on timeline, Open in Process, or Go to its start" },
   { re: /^\s*\+ step\s*$/i, term: "+ step", instead: "Add step here" },
   { re: /\bseek\b/i, term: "seek", instead: "go to (a moment)" },
 ];
@@ -434,7 +434,7 @@ const RETIRED_NARRATION = [
   "(edited; the PDD prints this map)",
   "hover a line for how often it was taken",
   "it shows here when the update is done",
-  "and the Map says why",
+  "and Process says why",
   "the As-Is map the PDD prints stays as it is",
   "so the copy carries your latest step names",
   ", the map the PDD prints",
@@ -501,7 +501,7 @@ const RETIRED_NARRATION = [
   "each is read where it is, not unzipped",
   "the app's own library file is offered first",
   // The top bar and the page shown while no project is open
-  "you add its steps by hand in Steps",
+  "you add its steps by hand in Process",
   "confirm transaction 1, then review the others",
   "each export opens its folder with the file selected",
   "It says which version it is.",

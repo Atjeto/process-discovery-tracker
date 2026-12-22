@@ -76,6 +76,7 @@ const zlib = require("zlib");
 const { execFileSync } = require("child_process");
 const { _electron: electron } = require("playwright-core");
 const { launchViewer, logActionError } = require("./throwaway-profile.js");
+const PP = require("./process-page.js");
 
 const REPO = path.resolve(__dirname, "..");
 const VIEWER = path.join(REPO, "viewer");
@@ -313,7 +314,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   record("(b) AD-29: the home leads with the Checklist (Mark the transactions, Check the steps, Review the other transactions, Write the document, Hand off, each with its tooltip; the first ticked, next the steps, one button), then the project line and the document",
     !!(home && !home.err && same(home.kids, ["ov-next", "ov-summary", "ov-doc"]) &&
       home.lineLabel === "Checklist" &&
-      home.next === "pattern" && home.buttons === 1 && home.button === "Check the steps in Steps" &&
+      home.next === "pattern" && home.buttons === 1 && home.button === "Check the steps in Process" &&
       home.stages.join(",") === "runs:done,pattern:next,review:-,document:-,handoff:-" &&
       same(home.labels, ["Mark the transactions", "Check the steps", "Review the other transactions",
         "Write the document", "Hand off"]) && home.tips.length === 5 && home.tips.every((n) => n > 20)),
@@ -376,7 +377,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       attachTranscript: at("btn-attach-transcript", "#ov-summary #ov-sources tr[data-source=\"transcript\"]"),
       linkRecording: at("btn-link-recording", "#video-pane #no-video"),
       syncVideo: at("btn-sync-video", "#video-pane .video-controls"),
-      ignoredApps: at("btn-ignored-apps", "#session-layout-steps .editor-toolbar"),
+      ignoredApps: at("btn-ignored-apps", "#session-layout-steps .proc-bar"),
       // C21: the Remembered step names dialog is gone (the activity library names steps).
       savedNames: !!document.getElementById("btn-remembered-names"),
       // Lane LANES: the Transaction select is gone (a double-click on a
@@ -385,7 +386,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       lanes: !!(document.getElementById("btn-lanes") || { closest: () => null }).closest("#session-layout-flow .timeline-header"),
     };
   }).catch((e) => ({ err: e.message }));
-  record("(c2) the moved controls keep their ids where they are used: Attach a video... and Attach a transcript... in their rows under the project line (plan D5), Attach video... on the video band, Sync video... in the video header, Apps outside the process... in the Steps toolbar (no Remembered step names..., contract C21), Lanes in the Timeline's row (lane LANES: no Transaction select)",
+  record("(c2) the moved controls keep their ids where they are used: Attach a video... and Attach a transcript... in their rows under the project line (plan D5), Attach video... on the video band, Sync video... in the video header, Apps outside the process... in the Process page's bar (no Remembered step names..., contract C21), Lanes in the Timeline's row (lane LANES: no Transaction select)",
     !!(moved && !moved.err && same(moved.attachVideo, { text: "Attach a video...", where: true }) &&
       same(moved.attachTranscript, { text: "Attach a transcript...", where: true }) &&
       same(moved.linkRecording, { text: "Attach video...", where: true }) &&
@@ -484,27 +485,31 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   };
   const stepsLanding = () => page.evaluate(() => {
     const layout = document.getElementById("session-layout-steps");
-    const open = [...document.querySelectorAll("#step-list .run-group.open")];
-    const g = open[0];
-    const sel = require("./state.js").getSelectedStepId();
-    const row = g && sel ? [...g.querySelectorAll(".step-row")].find((r) => r.dataset.stepId === sel) : null;
+    // The transaction on the page (its chip) and the selected step, whose card shows.
+    const chips = [...document.querySelectorAll("#tx-chips .tx-chip[data-case-id]")];
+    const on = chips.filter((c) => c.getAttribute("aria-pressed") === "true");
+    const S = require("./state.js"), sel = S.getSelectedStepId();
+    const all = document.querySelector('#tx-chips .tx-chip[data-block="all:"][aria-pressed="true"]');
+    const step = sel && (S.getSession().annotations.steps || []).find((s) => s.step_id === sel);
     return {
       onSteps: !!(layout && getComputedStyle(layout).display !== "none") &&
         !!(document.querySelector('.view-mode-btn[data-level="steps"].active')),
-      openRuns: open.length,
-      openTitle: g ? ((g.querySelector(".run-title") || {}).textContent || "").trim() : null,
-      openIsPattern: !!(g && g.classList.contains("pattern")),
-      selectedInOpenRun: !!(row && row.classList.contains("selected")),
+      whole: !!all,
+      cardOf: step ? step.name : null, firstStep: !!step && document.getElementById("step-name").value === step.name,
+      openRuns: on.length,
+      openTitle: on[0] ? on[0].title.replace(/( \(|:).*$/, "") : null,
+      openIsPattern: on[0] === chips[0] && !!on[0],
+      selectedInOpenRun: !!(step && on[0] && step.case_id === on[0].dataset.caseId && document.getElementById("step-name")),
     };
   });
   const walk = { landings: {} };
   try {
     // 1. The steps: the button opens Steps on transaction 1.
     await page.locator("#btn-ov-next").click({ timeout: T });
-    await page.waitForSelector("#step-list .run-group.open", { state: "visible", timeout: T });
+    await page.waitForSelector("#step-name", { state: "visible", timeout: T });
     walk.landings.pattern = await stepsLanding();
     await page.locator('#steps-check [data-act="check-all"]').click({ timeout: T });
-    await page.waitForSelector("#steps-check", { state: "detached", timeout: T });
+    await page.waitForSelector("#steps-check", { state: "hidden", timeout: T });
     await goOverview();
     walk.afterPattern = await lineState();
     // 2. The other runs (AD-28): each click opens the first run that
@@ -515,9 +520,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       const before = await lineState();
       if (!before || before.next !== "review") break;
       await page.locator("#btn-ov-next").click({ timeout: T });
-      await page.waitForSelector("#step-list .run-group.open", { state: "visible", timeout: T });
+      await page.waitForSelector("#step-name", { state: "visible", timeout: T });
       const landed = Object.assign(await stepsLanding(), { button: before.button, say: before.say,
-        confirm: await page.$$eval('#step-list .run-group.open .run-actions > button', (b) => b.length) });
+        confirm: await page.locator("#steps-check:visible").count() });
       walk.landings.review.push(landed);
       await goOverview();
     }
@@ -542,19 +547,18 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     walk.err = String(e.message).split("\n")[0];
   }
   const L = walk.landings;
-  record("(d1) 'Check the steps in Steps' lands on Steps with transaction 1 open and its first step selected",
-    !!(L.pattern && L.pattern.onSteps && L.pattern.openRuns === 1 && L.pattern.openTitle === "Transaction 1" &&
-      L.pattern.openIsPattern && L.pattern.selectedInOpenRun),
+  record("(d1) 'Check the steps in Process' lands on Process with the whole process on the page and its first step selected",
+    !!(L.pattern && L.pattern.onSteps && L.pattern.whole && L.pattern.openRuns === 0 && L.pattern.firstStep),
     JSON.stringify({ landing: L.pattern, err: walk.err }));
   record("(d2) once every step is checked the act is ticked; the next act is the first transaction that differs",
     !!(walk.afterPattern && walk.afterPattern.next === "review" && walk.afterPattern.done.includes("pattern") &&
-      walk.afterPattern.button === "Review transaction 2 in Steps"),
+      walk.afterPattern.button === "Review transaction 2 in Process"),
     JSON.stringify(walk.afterPattern));
   const reviewOk = Array.isArray(L.review) && L.review.length === 2 && L.review.every((l, i) =>
     l.onSteps && l.openRuns === 1 && l.openTitle === "Transaction " + (i + 2) && !l.openIsPattern &&
-    l.selectedInOpenRun && l.button === "Review transaction " + (i + 2) + " in Steps" && l.confirm === 0 &&
+    l.selectedInOpenRun && l.button === "Review transaction " + (i + 2) + " in Process" && l.confirm === 0 &&
     l.say === "2 transactions differ from transaction 1.");
-  record("(d3) AD-28: 'Review transaction N in Steps' lands on Steps with that transaction open (nothing to confirm there), for the two transactions that differ (2 and 3); the line says how many differ; once both were opened the review is ticked (annotations.opened_runs), transaction 4, which does not differ, never asked for",
+  record("(d3) AD-28: 'Review transaction N in Process' lands on Process with that transaction chosen (nothing to confirm there), for the two transactions that differ (2 and 3); the line says how many differ; once both were opened the review is ticked (annotations.opened_runs), transaction 4, which does not differ, never asked for",
     !!(reviewOk && walk.afterReview && walk.afterReview.next === "document" && walk.afterReview.done.includes("review") &&
       walk.opened.length === 2),
     JSON.stringify({ review: L.review, after: walk.afterReview, opened: walk.opened }));
@@ -793,7 +797,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   // 5. The last act with no As-Is copy: the PDD's map is the map from the runs.
   const levelProbe = () => {
-    const shown = ["overview", "flow", "steps", "map"].filter((l) => {
+    const shown = ["overview", "flow", "steps"].filter((l) => {
       const el = document.getElementById("session-layout-" + l);
       return el && getComputedStyle(el).display !== "none";
     });
@@ -808,7 +812,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     first.bytes > 1000 && backInSync && first.status && first.status.text === "" && first.status.log === "none",
     "bytes=" + first.bytes + " after=" + JSON.stringify(after) + " status=" + JSON.stringify(first.status));
   if (!(first.bytes > 1000 && backInSync)) await shot(page, "fail-overview-pdd.png");
-  record("AD-28: with no As-Is copy the export hands the PDD the map from the runs: process_map_step.bpmn drawn off screen by bpmn-js (not the live map; the Map level was never opened), no To-Be",
+  record("AD-28: with no As-Is copy the export hands the PDD the map from the runs: process_map_step.bpmn drawn off screen by bpmn-js (not the one-row map of the Process page, which was never opened), no To-Be",
     !!(first.handed && first.handed.opts && first.handed.opts.map > 1000 && first.handed.opts.tobe === 0 &&
       first.handed.opts.level === "overview" && first.handed.maps && first.handed.maps.asis === false &&
       Array.isArray(first.handed.renders) && first.handed.renders.length === 1 && first.handed.renders[0].stepBpmn &&
@@ -848,12 +852,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     JSON.stringify({ systems: systemsTable, oldTables: pdd.oldTables, effort: pdd.effort, rekeyed: pdd.rekeyed,
       after: pdd.rekeyedAfterImprovement, times: pdd.times }));
 
-  // 6. The As-Is map is the Map's own act (no stage): an edited As-Is copy
-  // and a To-Be copy, then the export hands both.
+  // 6. An edited map is no stage: the To-Be map drawn from the Process page,
+  // and an As-Is copy an earlier version made, then the export hands both.
   const mapProbe = {};
   try {
-    await page.locator('.view-mode-btn[data-level="map"]').click({ timeout: T });
-    await page.waitForSelector("#session-layout-map", { state: "visible", timeout: T });
+    await PP.on(page).map();
     await page.locator("#btn-fork-refmap").click({ timeout: T });
     await page.waitForSelector("#refmap-editor-overlay", { state: "visible", timeout: 120000 });
     await page.waitForSelector("#refmap-editor-host .djs-container", { timeout: T });
@@ -866,19 +869,26 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     });
     await wait(1400);
     await page.locator("#btn-refmap-editor-close").click({ timeout: T });
-    await page.locator('#refmap-list [data-rm-act="dup"]').first().click({ timeout: T });
-    await page.waitForFunction(() => document.querySelectorAll("#refmap-list .refmap-row").length === 2, null, { timeout: T });
-    await page.locator("#refmap-list .refmap-row").nth(1).locator("[data-rm-pdd]").selectOption("to_be", { timeout: T });
+    await wait(500);
+    mapProbe.drawn = (readAnno().reference_maps || []).map((m) => m && m.pdd_role);
+    await page.evaluate(async () => {
+      const fs = require("fs"), p = require("path"), s = require("./state.js").getSession(), a = s.annotations;
+      const to = a.reference_maps[0], file = "derived_maps/rm_earlier.bpmn";
+      fs.copyFileSync(p.join(s.sessionFolder, to.file), p.join(s.sessionFolder, file));
+      a.reference_maps.unshift(Object.assign({}, to, { map_id: "rm_earlier", name: "As-Is map", kind: "as_is", pdd_role: "as_is", file }));
+      await require("./session.js").persistAnnotations(a, "an earlier version's As-Is map");
+      return true;
+    });
     await wait(500);
     mapProbe.roles = (readAnno().reference_maps || []).map((m) => m && m.pdd_role);
     await goOverview();
     mapProbe.line = await lineState();
   } catch (e) {
-    logActionError("(d7) As-Is map", e);
+    logActionError("(d7) edited maps", e);
     mapProbe.err = String(e.message).split("\n")[0];
   }
-  record("(d7) Edit as the As-Is map, with a change, makes the PDD's As-Is copy (the Map's act; lane MV: kept at its first change); the What is left line does not change (no As-Is stage)",
-    !!(!mapProbe.err && mapProbe.role === "as_is" && JSON.stringify(mapProbe.roles) === '["as_is","to_be"]' &&
+  record("(d7) Draw the To-Be map, with a change, makes the PDD's To-Be copy (lane MV: kept at its first change); neither it nor an As-Is copy from an earlier version changes the What is left line (no map stage)",
+    !!(!mapProbe.err && mapProbe.role === "to_be" && JSON.stringify(mapProbe.drawn) === '["to_be"]' && JSON.stringify(mapProbe.roles) === '["as_is","to_be"]' &&
       mapProbe.line && mapProbe.line.ready && mapProbe.line.next === "handoff" && mapProbe.line.button === "Hand off..."),
     JSON.stringify(mapProbe));
   const second = await exportPdd("as-is");
@@ -1118,11 +1128,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const NAME1 = "E2E renamed: Look up the customer account";
   const idle = () => page.waitForFunction(() => !require("./views/flow-view.js").analysisBusy(), null, { timeout: 120000 });
   const renameFirst = async (name) => {
-    await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: T });
-    await page.waitForSelector("#step-list .run-group.pattern", { state: "visible", timeout: T });
-    const open = await page.evaluate(() => document.querySelector("#step-list .run-group.pattern").classList.contains("open"));
-    if (!open) await page.locator("#step-list .run-group.pattern > .run-row").click({ timeout: T });
-    await page.locator("#step-list .run-group.pattern .step-row").first().click({ timeout: T });
+    await PP.on(page).list("first");
+    await page.locator("#step-list .step-row .step-name").first().click({ timeout: T });
     await page.locator("#step-name").fill(name, { timeout: T });
     await page.locator("#step-name").press("Enter");   // no Save button: Enter saves the name
     await page.waitForFunction((n) => [...document.querySelectorAll("#step-list .step-row .step-name")]
@@ -1298,7 +1305,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     });
     work.before = fs.statSync(RAW_STATS).mtimeMs;
     await page3.locator('.view-mode-btn[data-level="steps"]').click({ timeout: T });
-    await page3.locator("#session-layout-steps .editor-toolbar #btn-ignored-apps").click({ timeout: T });
+    await page3.locator("#session-layout-steps .proc-bar #btn-ignored-apps").click({ timeout: T });
     await page3.waitForSelector("#ia-save", { state: "visible", timeout: T });
     work.dialog = await page3.evaluate(() => ({
       title: ((document.getElementById("ia-save").closest(".modal").querySelector(".modal-header h2") || {}).textContent || "").trim(),
@@ -1321,7 +1328,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     };
   } catch (e) { logActionError("(g2) analyst work survives", e); work.err = String(e.message).split("\n")[0]; }
   const wa = work.after || {};
-  record("(g2) Apps outside the process (Steps toolbar) saves and the analysis runs by itself with the status line; confirmed, edited, added and hidden steps all survive it",
+  record("(g2) Apps outside the process (the Process page's bar) saves and the analysis runs by itself with the status line; confirmed, edited, added and hidden steps all survive it",
     !!(!work.err && work.dialog && work.dialog.title === "Apps outside the process" && work.dialog.save === "Save" && work.statusSeen && work.ran &&
       wa.confirmed && wa.confirmed.length > 0 && wa.confirmed.every((st) => st === "confirmed") && wa.patternConfirmed &&
       same(wa.edited, ["edited", "E2E edited step"]) && same(wa.added, ["manually_authored", "E2E added step"]) &&
@@ -1449,12 +1456,12 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     await page4.waitForFunction(() => !require("./views/flow-view.js").analysisBusy(), null, { timeout: 120000 });
     w0.overview = await topBar(page4);
     w0.levels = {};
-    for (const l of ["flow", "steps", "map"]) { await toLevel(page4, l); w0.levels[l] = await topBar(page4); }
+    for (const l of ["flow", "steps"]) { await toLevel(page4, l); w0.levels[l] = await topBar(page4); }
     for (const theme of ["light", "dark"]) {
       await page4.evaluate((t) => require("./theme.js").setTheme(t), theme);
       await wait(300);
       w0["fit_" + theme] = await topBar(page4);
-      await page4.screenshot({ path: path.join(OUT, "overview-w0-topbar-" + theme + "-" + SIZE + ".png"), clip: { x: 0, y: 0, width: w0.levels.map.width, height: 64 } });
+      await page4.screenshot({ path: path.join(OUT, "overview-w0-topbar-" + theme + "-" + SIZE + ".png"), clip: { x: 0, y: 0, width: w0.levels.steps.width, height: 64 } });
     }
     await page4.evaluate(() => require("./theme.js").setTheme("light"));
     // The click opens the Overview with the keyboard on the Checklist's button.
@@ -1465,12 +1472,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     w0.afterClick = await topBar(page4);
     w0.nextAct = await page4.evaluate(() => (document.getElementById("btn-ov-next") || { dataset: {} }).dataset.nextAct || null);
     // A step renamed: Undo takes it back and Redo brings it again, by mouse.
-    await toLevel(page4, "steps");
-    await page4.waitForSelector("#step-list .run-group.pattern", { state: "visible", timeout: T });
-    if (!(await page4.evaluate(() => document.querySelector("#step-list .run-group.pattern").classList.contains("open")))) {
-      await page4.locator("#step-list .run-group.pattern > .run-row").click({ timeout: T });
-    }
-    const row = page4.locator("#step-list .run-group.pattern .step-row").first();
+    await PP.on(page4).list("first");
+    const row = page4.locator("#step-list .step-row").first();
     const sid = await row.getAttribute("data-step-id");
     w0.before = nameOnDisk(sid);
     w0.stacksBefore = await topBar(page4);
@@ -1514,8 +1517,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     await page4.waitForFunction(() => /review/.test(document.getElementById("btn-next-act").textContent), null, { timeout: T }).catch(() => {});
     w0.confirmed = await topBar(page4);
     // The map editor: the keys are the map's, so Undo and Redo are not shown.
-    await toLevel(page4, "map");
-    await page4.waitForFunction(() => !require("./refmap-ui.js").mapBusy() && !require("./views/flow-view.js").analysisBusy(), null, { timeout: 180000 });
+    await PP.on(page4).map();
     await page4.locator("#btn-fork-refmap").click({ timeout: T });
     await page4.waitForSelector("#refmap-editor-overlay", { state: "visible", timeout: T });
     await wait(500);
@@ -1526,17 +1528,17 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     w0.editorClosed = await topBar(page4);
   } catch (e) { logActionError("W0 recording", e); w0.err = String(e.message).split("\n")[0]; await shot(page4, "fail-overview-w0.png"); }
   const WL = w0.levels || {};
-  record("(w0) a recording: the next act is not on the Overview; on the Timeline, Steps and the Map it reads the Checklist's next act, " +
+  record("(w0) a recording: the next act is not on the Overview; on the Timeline and Process it reads the Checklist's next act, " +
     "the same as the Checklist's rule, with Undo and Redo shown and aria-disabled while nothing was changed",
     !w0.err && w0.overview && !w0.overview.next.shown && w0.overview.undo.shown && w0.overview.redo.shown &&
-      ["flow", "steps", "map"].every((l) => WL[l] && WL[l].next.shown && WL[l].next.text === "Next: check the steps" &&
+      ["flow", "steps"].every((l) => WL[l] && WL[l].next.shown && WL[l].next.text === "Next: check the steps" &&
         WL[l].next.text === WL[l].rule && WL[l].undo.text === "Undo" && WL[l].redo.text === "Redo" &&
         WL[l].undo.title === "Undoes the last change. Key: Ctrl+Z" && WL[l].redo.title === "Does the undone change again. Key: Ctrl+Y" &&
         WL[l].undo.dis === "true" && WL[l].redo.dis === "true"),
     JSON.stringify({ overview: w0.overview && w0.overview.next, levels: Object.keys(WL).map((l) => [l, WL[l].next, WL[l].undo.dis, WL[l].redo.dis]), err: w0.err }));
   record("(w0) the top bar keeps one line at " + SIZE + " in both themes: the levels, the save state and Export readable, the next act before Undo, " +
     "its tooltip 'Opens the Checklist.' (with the whole text after it when the text is cut)",
-    !w0.err && fits(w0.fit_light) && fits(w0.fit_dark) && ["flow", "steps", "map"].every((l) => fits(WL[l])),
+    !w0.err && fits(w0.fit_light) && fits(w0.fit_dark) && ["flow", "steps"].every((l) => fits(WL[l])),
     JSON.stringify({ light: w0.fit_light && [w0.fit_light.oneLine, w0.fit_light.barRight, w0.fit_light.next], dark: w0.fit_dark && [w0.fit_dark.oneLine, w0.fit_dark.next] }));
   record("(w0) a click on the next act opens the Overview with the keyboard on the Checklist's button for that act",
     !w0.err && w0.focused && w0.afterClick && w0.afterClick.level === "overview" && !w0.afterClick.next.shown &&

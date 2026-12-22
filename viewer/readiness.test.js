@@ -85,7 +85,7 @@ test("the names: the first three, then and N more", () => {
   assert.equal(miss(steps.slice(0, 3))[0].text, "3 steps have no description: Do a, Do b, Do c.");
 });
 
-test("pictures: a step that shows no screenshot (the step pane's count)", () => {
+test("pictures: a step that shows no screenshot (the step card's count)", () => {
   const list = miss([step("a", "c1", 1), step("b", "c1", 3), step("c", "c1", 5)], { shotCount: (s) => (s.step_id === "b" ? 2 : 0) });
   assert.deepEqual(list, [{ key: "pictures", count: 2, text: "2 steps have no picture: Do a, Do c.",
     lead: { kind: "step", stepId: "a" } }]);
@@ -119,9 +119,9 @@ test("document: every empty field by name, no and N more, leading to the first e
     "1 document field is empty: Result.");
 });
 
-test("asis: one entry while the As-Is map is older than the steps, leading to the Map", () => {
+test("asis: one entry while the As-Is map is older than the steps, leading to Process", () => {
   assert.deepEqual(miss([step("a", "c1", 1)], { asIsStale: true }),
-    [{ key: "asis", count: 1, text: "The As-Is map was made before the steps changed.", lead: { kind: "map" } }]);
+    [{ key: "asis", count: 1, text: "The PDD prints an edited map made before the steps changed.", lead: { kind: "map" } }]);
 });
 
 test("the entries come in their order, and a draft is counted under every lack it has", () => {

@@ -6,7 +6,7 @@
  * Launches the REAL viewer on a throwaway profile (launchViewer) against a
  * TEMP copy of the committed demo session sess-2026-0514-0900, re-analyzed
  * with the current pipeline (4 transactions of drafted steps), and pins:
- *   - Open as a sub-process (the step pane) on the reference transaction's
+ *   - Open as a sub-process (Change this step) on the reference transaction's
  *     "Save order": every transaction's occurrence gets one drafted sub-step
  *     per recorded action, named without the values typed (Enter Product
  *     code, ..., Click Save order), and the parent is edited, on disk; the
@@ -26,20 +26,13 @@
  *     the description written on a sub-step); Ctrl+Z restores each;
  *   - Mark all as checked checks the steps at every level; a new sub-process
  *     brings the line that counts the ones left back;
- *   - the step panel and the Timeline's steps lane follow the level (the
- *     occurrences of a sub-step in every visit, the panel opened by the
- *     editor's "in 4 of 4 transactions", lane D6, the project having no
- *     video and so no Play: below 1440 px in the place of the step list,
- *     Escape giving the list back with the focus on it, from 1440 px beside
- *     the editor after its close; "Steps in Save order");
- *   - the Map at a level (lane SUB-V2): the picker lists every map (Main
- *     process, then each sub-process indented with its number) and the live
- *     map marks the sub-processes' boxes; choosing Save order draws its live
- *     map (its boxes are its sub-steps) and Steps shows the same level; a
- *     double-click on a marked box opens its map; Export, Process map (image)
- *     saves the plane of the map shown; an As-Is copy made after the
- *     sub-process shows its plane, a task there opens the panel at that
- *     level, and bpmn-js's own drill down keeps the picker in step; the PDD
+ *   - the step card and the Timeline's steps lane follow the level: a
+ *     sub-step's Seen in chips, one per visit of its sub-process; "Steps in
+ *     Save order";
+ *   - the map at a level: the main map has a box with the + mark for each
+ *     sub-process; a double-click on it opens its own map, whose boxes
+ *     are its sub-steps, with the breadcrumb and the list at the same level;
+ *     Export, Process map (image) saves the map of the level shown; the PDD
  *     carries a picture per sub-process chapter.
  *
  * Writes only into its temp copy and its throwaway profile. Exits 0 when
@@ -54,6 +47,7 @@ const zlib = require("zlib");
 const { execFileSync } = require("child_process");
 const { _electron: electron } = require("playwright-core");
 const { launchViewer, logActionError } = require("./throwaway-profile.js");
+const { on } = require("./process-page.js");
 
 const REPO = path.resolve(__dirname, "..");
 const VIEWER = path.join(REPO, "viewer");
@@ -73,14 +67,6 @@ async function shot(page, name) {
     .catch((e) => console.log("shot fail", name, e.message));
 }
 const errText = (e) => { logActionError("subprocess-smoke", e); return String((e && e.message) || e).split("\n")[0]; };
-
-/* Lane MV: the Map opens on the map the PDD prints and analyzes first when
-   the steps are newer than it; mapSettled waits until that analysis (and any
-   other queued or running) has ended. */
-async function mapSettled(page) {
-  await page.waitForFunction(() => !require("./refmap-ui.js").mapBusy() && !require("./views/flow-view.js").analysisBusy(),
-    null, { timeout: 180000 });
-}
 
 /* The demo, copied to temp and analyzed with the current pipeline. */
 function freshSession() {
@@ -192,12 +178,12 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
   page.on("console", (m) => { if (m.type() === "error") pageErrors.push(m.text()); });
   page.on("pageerror", (e) => pageErrors.push(String(e && e.message ? e.message : e)));
   await page.waitForSelector("#session-loaded", { state: "visible", timeout: T });
-  await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: T });
-  await page.waitForSelector("#step-list .run-group", { timeout: T });
+  const P = on(page);
+  await P.list("first");
 
   /* ---- page probes ------------------------------------------------------- */
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const openRow = (name) => page.locator("#step-list .run-group.open .step-row").filter({
+  const openRow = (name) => page.locator("#step-list .step-row").filter({
     has: page.locator(".step-name", { hasText: new RegExp("^" + esc(name) + "$") }),
   }).first();
   const level = () => page.evaluate(() => {
@@ -205,32 +191,21 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
     return {
       crumbs: nav && !nav.hidden ? [...nav.querySelectorAll(".crumb")].map((c) => c.textContent.trim()) : [],
       dissolve: !!(nav && !nav.hidden && nav.querySelector("#btn-dissolve-level")),
-      note: (document.getElementById("runs-pane-note") || {}).textContent || "",
-      blocks: [...document.querySelectorAll("#step-list .run-group")].map((g) => ({
-        caseId: g.dataset.caseId || null, visit: g.dataset.visit || null, open: g.classList.contains("open"),
-        title: ((g.querySelector(".run-title") || {}).textContent || "").trim(),
-        badge: ((g.querySelector(".run-pattern-badge") || {}).textContent || "").trim(),
-        status: ((g.querySelector(".run-status") || {}).textContent || "").trim(),
-        meta: ((g.querySelector(".run-meta") || {}).textContent || "").trim(),
-        rows: [...g.querySelectorAll(".step-row .step-name")].map((n) => n.textContent.trim()),
-      })),
+      chips: [...document.querySelectorAll("#tx-chips .tx-chip")].map((c) => ({ title: c.textContent.trim(), facts: c.title, on: c.getAttribute("aria-pressed") === "true" })),
+      line: ((document.getElementById("process-line") || {}).textContent || "").replace(/\s+/g, " ").trim(),
+      rows: [...document.querySelectorAll("#step-list .step-row .step-name")].map((n) => n.textContent.trim()),
       selected: ((document.querySelector("#step-list .step-row.selected .step-name") || {}).textContent || "").trim(),
     };
   });
   const blur = () => page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
-  const openBlock = async (caseId) => {
-    const sel = '#step-list .run-group[data-case-id="' + caseId + '"]';
-    if (await page.locator(sel + ".open").count()) return;
-    await page.locator(sel + " > .run-row").first().click({ timeout: T });
-    await page.waitForSelector(sel + ".open", { timeout: T });
-  };
+  const openBlock = (caseId) => P.chip(caseId);
+  const change = async (name, label) => { await openRow(name).locator(".step-name").click({ timeout: T }); await wait(200); await P.change(label); };
 
   // ---- 1. Open as a sub-process ------------------------------------------
   {
     let err = null, lv = null;
     try {
-      await openRow(SAVE).click({ timeout: T });
-      await page.locator("#btn-step-make-sub").click({ timeout: T });
+      await change(SAVE, "Open as a sub-process");
       await page.waitForSelector("#steps-crumbs:not([hidden])", { timeout: T });
       lv = await level();
       await shot(page, "subproc-steps-level.png");
@@ -252,12 +227,10 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
     record("Open as a sub-process: every transaction's Save order gets one drafted sub-step per recorded action, named without the values typed, and is edited, on disk",
       !err && okDisk, JSON.stringify({ err, occurrences: occ.map((s) => [s.state, s.sub_steps.map((x) => x.name).join(" / ")]), valueFree }));
     const okLevel = !err && lv && JSON.stringify(lv.crumbs) === JSON.stringify(["Main process", SAVE]) && lv.dissolve &&
-      lv.note === "" && lv.blocks.length === 4 &&
-      lv.blocks.map((b) => b.title).join() === "Transaction 1,Transaction 2,Transaction 3,Transaction 4" &&
-      lv.blocks[0].open && lv.blocks.every((b) => !b.badge && !b.status) &&
-      JSON.stringify(lv.blocks[0].rows) === JSON.stringify(ACTIONS) &&
-      lv.blocks.slice(1).every((b) => !b.open && !b.badge && / · no differences$/.test(b.meta));
-    record("the list shows the new level: the breadcrumb (Main process, Save order) with Dissolve sub-process, one block per visit, transaction 1's open, the others with no differences",
+      lv.chips.map((c) => c.title).join() === "The sub-process,Transaction 1,Transaction 2,Transaction 3,Transaction 4" &&
+      lv.chips.filter((c) => c.on).map((c) => c.title).join() === "Transaction 1" && JSON.stringify(lv.rows) === JSON.stringify(ACTIONS) &&
+      lv.chips.slice(2).every((c) => / · no differences$/.test(c.facts));
+    record("the page shows the new level: the breadcrumb (Main process, Save order) with Dissolve sub-process, one chip per visit, transaction 1's on, the others with no differences",
       okLevel, JSON.stringify(lv));
     if (!okLevel) await shot(page, "fail-subproc-level.png");
   }
@@ -297,8 +270,8 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
       await page.locator("#steps-crumbs button.crumb").first().click({ timeout: T });
       await page.waitForSelector("#steps-crumbs", { state: "hidden", timeout: T });
     } catch (e) { err = errText(e); }
-    const ok = !err && up && up.crumbs.length === 0 && up.selected === SAVE && up.blocks.length === 4 &&
-      rowBtn === "▸ 6 sub-steps" && again && again.crumbs.length === 2 && again.blocks[0].open;
+    const ok = !err && up && up.crumbs.length === 0 && up.selected === SAVE && up.chips.length === 5 &&
+      rowBtn === "▸ 6 sub-steps" && again && again.crumbs.length === 2 && again.rows.length === ACTIONS.length;
     record("the first crumb goes up (the step it was inside selected); the row's \"▸ 6 sub-steps\" opens the sub-process again",
       ok, JSON.stringify({ err, up: up && { crumbs: up.crumbs, selected: up.selected }, rowBtn, again: again && again.crumbs }));
   }
@@ -317,7 +290,7 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
     let err = null;
     try {
       await openBlock(R2);
-      await page.locator('#step-list .run-group.open .step-row[data-step-id="' + CHECK_T2 + '"]').click({ timeout: T });
+      await P.select(CHECK_T2);
       await page.click("#btn-flow-go-to");
       await page.selectOption("#flow-link-to-new", SAVE_T2);
       await page.waitForSelector("#flow-link-when-0", { timeout: T });
@@ -340,7 +313,7 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
       prompt = ((await page.locator(".modal-backdrop.modal-prompt .modal-detail").textContent()) || "").trim();
       await page.locator(".modal-backdrop.modal-prompt .modal-input").fill(GROUP);
       await page.locator(".modal-backdrop.modal-prompt .modal-ok").click({ timeout: T });
-      await page.waitForFunction((n) => [...document.querySelectorAll("#step-list .run-group.open .step-name")].some((e) => e.textContent.trim() === n), GROUP, { timeout: T });
+      await page.waitForFunction((n) => [...document.querySelectorAll("#step-list .step-name")].some((e) => e.textContent.trim() === n), GROUP, { timeout: T });
       rowBtn = ((await openRow(GROUP).locator(".step-sub-open").textContent({ timeout: T })) || "").trim();
     } catch (e) { err = errText(e); }
     const disk = await waitDisk(ANNO, (a) => groups(a).length === 5);
@@ -366,8 +339,7 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
   {
     let err = null, confirms = null;
     try {
-      await openRow(GROUP).click({ timeout: T });
-      await page.locator("#btn-step-dissolve").click({ timeout: T });
+      await change(GROUP, "Dissolve sub-process");
       await waitDisk(ANNO, (a) => groups(a).length === 0);
       confirms = await page.locator(".modal-backdrop.modal-confirm").count();
     } catch (e) { err = errText(e); }
@@ -385,7 +357,7 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
       undone = await waitDisk(ANNO, (a) => groups(a).length === 5);
     } catch (e) { err = err || errText(e); }
     const ok = !err && confirms === 0 && groups(gone).length === 0 && back.join() === "1,2,1,1" && undone && groups(undone).length === 5;
-    record("Dissolve the group (its step pane): no confirm, its steps back in their places in every transaction; Ctrl+Z brings the groups back",
+    record("Dissolve the group (Change this step): no confirm, its steps back in their places in every transaction; Ctrl+Z brings the groups back",
       ok, JSON.stringify({ err, confirms, back, undone: undone && groups(undone).length }));
     const linkOk = JSON.stringify(checkBack) === JSON.stringify([{ to: SAVE_T2, when: LOOP_WHEN }]) &&
       createAfter.length === 2 && createAfter.every((l) => l === null) &&
@@ -430,7 +402,7 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
       await openBlock(R1);
       await page.locator('#steps-check [data-act="check-all"]').click({ timeout: T });
       await waitDisk(ANNO, (a) => a.pattern_run && a.pattern_run.confirmed_at);
-      await page.waitForSelector("#steps-check", { state: "detached", timeout: T });
+      await page.waitForSelector("#steps-check", { state: "hidden", timeout: T });
     } catch (e) { err = errText(e); }
     const disk = readJson(ANNO);
     const t1 = opened(disk).find((s) => s.case_id === R1);
@@ -447,8 +419,7 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
       okCascade, JSON.stringify({ err, t1: t1 && t1.sub_steps.map((x) => x.state), group: t1Group && t1Group.sub_steps.map((x) => x.state) }));
     // A new sub-process drafts steps nobody checked: the line is back.
     try {
-      await openRow("Excel - Order Tracking.xlsx: Save workbook").click({ timeout: T });
-      await page.locator("#btn-step-make-sub").click({ timeout: T });
+      await change("Excel - Order Tracking.xlsx: Save workbook", "Open as a sub-process");
       await waitDisk(ANNO, (a) => (a.steps || []).some((s) => s.draft_key === K_EXCEL && Array.isArray(s.sub_steps)));
       await page.waitForSelector("#steps-crumbs:not([hidden])", { timeout: T });
       again = { inside: await line() };
@@ -460,57 +431,15 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
       !!again && /^\d+ steps? not checked$/.test(again.inside) && again.outside === again.inside, JSON.stringify({ err, again }));
   }
 
-  // ---- 7. The panel and the Timeline's steps lane follow the level ---------
+  // ---- 7. The step card and the Timeline's steps lane follow the level ---------
   {
     let err = null, panel = null, lane = null, main = null;
     try {
       await openRow(SAVE).locator(".step-sub-open").click({ timeout: T });
       await page.waitForSelector("#steps-crumbs:not([hidden])", { timeout: T });
       await openRow("Enter Unit price").click({ timeout: T });
-      // Plan D2: from 1440 px the row opens the panel beside the editor;
-      // below, the row opens nothing. This project has no video, so the
-      // editor offers no Play: lane D6 gives it the door, the line of facts'
-      // "in N of M transactions", a link from two transactions up that opens
-      // the panel at the step (below 1440 px in the place of the step list,
-      // Escape giving the list back with the focus on the link; from 1440 px
-      // beside the editor, after its close too).
-      await page.waitForFunction(() => !!require("./state.js").getSelectedStepId(), null, { timeout: T });
-      const beside = await page.evaluate(() => window.innerWidth >= 1440);
-      const pre = await page.evaluate(() => ({ panelHidden: document.getElementById("step-panel").hidden,
-        play: !!document.querySelector("#step-detail #btn-step-watch") }));
-      if (beside) {
-        // Opened by the row: its close, then the link opens it again.
-        await page.waitForFunction(() => !document.getElementById("step-panel").hidden, null, { timeout: T });
-        await page.locator("#btn-sp-close").click({ timeout: T });
-        await page.waitForFunction(() => document.getElementById("step-panel").hidden, null, { timeout: T });
-      } else if (!pre.panelHidden) throw new Error("below 1440 px the row opened the panel: " + JSON.stringify(pre));
-      const link = page.locator("#step-detail #btn-step-occurrences");
-      const linkSeen = { text: ((await link.textContent({ timeout: T })) || "").trim(), title: await link.getAttribute("title") };
-      await link.click({ timeout: T });
-      await page.waitForFunction(() => !document.getElementById("step-panel").hidden &&
-        (document.getElementById("sp-name") || {}).textContent === "Enter Unit price", null, { timeout: T });
-      panel = await page.evaluate(() => ({
-        name: document.getElementById("sp-name").textContent,
-        occ: document.querySelectorAll("#sp-body .sp-occ").length,
-        explain: (document.getElementById("sp-explain") || {}).textContent || "",
-        inList: !!document.querySelector(".editor-split.sp-in-list"),
-        focusInPanel: document.getElementById("step-panel").contains(document.activeElement),
-      }));
-      panel.opened = "link";
-      panel.link = linkSeen;
-      panel.play = pre.play;
-      panel.beside = beside;
-      // Escape (below 1440 px) or the close gives the step list back, the
-      // focus on the link, for the crumbs below.
-      if (!beside) {
-        await page.keyboard.press("Escape");
-        await page.waitForFunction(() => document.getElementById("step-panel").hidden, null, { timeout: T });
-        panel.back = await page.evaluate(() => ({ focus: (document.activeElement || {}).id || "",
-          list: !document.querySelector(".editor-split.sp-in-list") }));
-      } else {
-        await page.locator("#btn-sp-close").click({ timeout: T });
-        await page.waitForFunction(() => document.getElementById("step-panel").hidden, null, { timeout: T });
-      }
+      panel = await page.evaluate(() => ({ name: document.getElementById("step-name").value,
+        seen: [...document.querySelectorAll("#step-seen-in .sp-occ")].map((c) => c.textContent.trim()) }));
       await page.locator('.view-mode-btn[data-level="flow"]').click({ timeout: T });
       await page.waitForSelector('.tl-lane-name[data-lane="steps"]', { timeout: T });
       const subIds = new Set(opened(readJson(ANNO)).flatMap((s) => s.sub_steps.map((x) => x.step_id)));
@@ -521,26 +450,16 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
       lane.allSub = lane.ids.length > 0 && lane.ids.every((id) => subIds.has(id));
       lane.count = lane.ids.length;
       delete lane.ids;
-      await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: T });
+      await P.open();
       await page.locator("#steps-crumbs button.crumb").first().click({ timeout: T });
       await page.waitForSelector("#steps-crumbs", { state: "hidden", timeout: T });
       await page.locator('.view-mode-btn[data-level="flow"]').click({ timeout: T });
       await page.waitForSelector('.tl-lane-name[data-lane="steps"]', { timeout: T });
       main = await page.evaluate(() => document.querySelector('.tl-lane-name[data-lane="steps"]').textContent);
       await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: T });
-    } catch (e) {
-      err = errText(e) + " " + JSON.stringify(await page.evaluate(() => ({
-        selected: require("./state.js").getSelectedStepId(), play: !!document.querySelector("#step-detail #btn-step-watch"),
-        panelHidden: document.getElementById("step-panel").hidden,
-        spName: ((document.getElementById("sp-name") || {}).textContent || null),
-      })).catch(() => null));
-    }
-    const okPanel = !err && panel && panel.name === "Enter Unit price" && panel.occ === 4 && /once in each transaction/.test(panel.explain) &&
-      !panel.play && panel.link.text === "in 4 of 4 transactions" &&
-      panel.link.title === "Shows every time this step happened, one row per transaction." &&
-      (panel.beside ? !panel.inList : panel.inList && panel.focusInPanel && !!panel.back && panel.back.focus === "btn-step-occurrences" && panel.back.list);
-    record("the step panel at a level: a sub-step's occurrences in every visit of its sub-process; lane D6: with no video (no Play) the facts' \"in 4 of 4 transactions\" opens it (below 1440 px in the list's place, Escape giving the list back with the focus on the link; from 1440 px beside the editor)",
-      okPanel, JSON.stringify({ err, panel }));
+    } catch (e) { err = errText(e); }
+    record("the step card at a level: a sub-step's Seen in has one chip per visit of its sub-process",
+      !err && panel && panel.name === "Enter Unit price" && panel.seen.length === 4 && panel.seen.every((t, k) => t.startsWith((k + 1) + " at ")), JSON.stringify({ err, panel }));
     const okLane = !err && lane && lane.name === "Steps in " + SAVE && lane.allSub && lane.count >= 16 && main === "Steps";
     record("the Timeline's steps lane shows the level's steps and says so (\"Steps in <name>\"); back at the main level it reads Steps",
       okLane, JSON.stringify({ err, lane, main }));
@@ -550,49 +469,27 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
   // ---- 8. Help says how ------------------------------------------------------
   {
     const help = await page.evaluate(() => {
-      const sec = document.querySelector('.help-section[data-section="stepsphases"]');
+      const sec = document.querySelector('.help-section[data-section="process"]');
       const heads = sec ? [...sec.querySelectorAll("h3")].map((h) => h.textContent.trim()) : [];
       return { heads, text: sec ? sec.textContent : "" };
     });
     const ok = help.heads.includes("Sub-processes") && help.heads.includes("The flow of the steps") &&
-      /Open as a sub-process/.test(help.text) && /Dissolve sub-process/.test(help.text) && /Only when/.test(help.text) && /Decision/.test(help.text);
-    record("Help: one paragraph on sub-processes (make, open, dissolve) and one on the flow verbs (Only when, Decision)", ok, JSON.stringify(help.heads));
+      /Open as a sub-process/.test(help.text) && /Dissolve sub-process/.test(help.text) && /Condition/.test(help.text) && /Decision/.test(help.text);
+    record("Help: one paragraph on sub-processes (make, open, dissolve) and one on the flow verbs (Condition, Decision)", ok, JSON.stringify(help.heads));
   }
 
-  // ---- 9. The Map at a level (lane SUB-V2) -----------------------------------
+  // ---- 9. The map at a level -------------------------------------------------
   // The project now holds Save order (opened, "Enter Quantity" renamed), the
   // group and Excel's Save workbook (opened in step 6): four maps.
   const SUBS = ["Enter Product code", RENAMED, "Enter Unit price", "Enter Shipping address", "Enter Delivery method", "Click Save order"];
-  const mapState = () => page.evaluate(() => {
-    const cy = (document.getElementById("session-map-dfg-host") || {}).__cy;
-    const bv = (document.getElementById("map-asis-canvas") || {}).__bpmnViewer;
-    const root = bv ? bv.get("canvas").getRootElement() : null;
-    const picker = document.getElementById("map-picker");
-    return {
-      path: require("./state.js").getMapPath(),
-      picker: !!picker && !picker.hidden,
-      name: ((document.getElementById("map-picker-name") || {}).textContent || "").trim(),
-      items: [...document.querySelectorAll("#map-picker-popup .map-pick")].map((b) => ({
-        num: ((b.querySelector(".map-pick-num") || {}).textContent || "").trim(),
-        name: ((b.querySelector(".map-pick-name") || {}).textContent || "").trim(),
-        depth: b.style.getPropertyValue("--map-depth").trim(), current: b.classList.contains("current") })),
-      nodes: cy ? cy.nodes().filter((n) => n.data("kind") !== "event").map((n) => n.id()).sort() : null,
-      marked: cy ? cy.nodes().filter((n) => n.data("sub")).map((n) => n.id()).sort() : null,
-      asis: !document.getElementById("session-map-asis").hidden,
-      root: root ? { id: root.id, name: (root.businessObject && root.businessObject.name) || "" } : null,
-      // Lane MV: the header line names the picture shown.
-      title: ((document.getElementById("map-view-title") || {}).textContent || "").trim(),
-      why: document.getElementById("map-view-why").hidden ? null : document.getElementById("map-view-why").textContent,
-    };
-  });
-  const pickMap = async (name) => {
-    await page.locator("#btn-map-picker").click({ timeout: T });
-    await page.locator("#map-picker-popup .map-pick").filter({
-      has: page.locator(".map-pick-name", { hasText: new RegExp("^" + esc(name) + "$") }),
-    }).first().click({ timeout: T });
-    await page.waitForFunction((n) => (document.getElementById("map-picker-name") || {}).textContent === n, name, { timeout: T });
-    await wait(600);
+  const EXCEL = "Excel" + " " + String.fromCharCode(45) + " " + "Order Tracking.xlsx: Save workbook";
+  const mapAt = async () => {
+    await P.drawn();
+    const bs = await P.boxes();
+    return { path: await page.evaluate(() => require("./state.js").getMapPath()), crumbs: (await level()).crumbs,
+      names: bs.map((x) => x.name).sort(), subs: bs.filter((x) => x.type === "SubProcess").map((x) => x.name).sort() };
   };
+  const toMain = async () => { await page.locator("#steps-crumbs button.crumb").first().click({ timeout: T }); await page.waitForSelector("#steps-crumbs", { state: "hidden", timeout: T }); };
   const saveVia = async (item, out) => {
     await app.evaluate(({ dialog, shell }, f) => {
       global.__pdtSaveDefault = null; global.__pdtRevealed = null;
@@ -615,78 +512,42 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
     };
   };
   const TMP_OUT = fs.mkdtempSync(path.join(os.tmpdir(), "pdt-subproc-out-"));
-  const EXCEL = "Excel" + " " + String.fromCharCode(45) + " " + "Order Tracking.xlsx: Save workbook";
   {
-    let err = null, main = null, sub = null, dbl = null, steps = null, first = null, plane = null;
+    let err = null, main = null, sub = null, list = null, dbl = null;
     try {
-      await page.locator('.view-mode-btn[data-level="map"]').click({ timeout: T });
-      await page.waitForFunction(() => !document.getElementById("map-picker").hidden, null, { timeout: T });
-      // Lane MV: the Map opens on the process map (analyzed first: the steps
-      // changed since), on its main plane.
-      await mapSettled(page);
-      await page.waitForSelector("#map-asis-canvas .djs-container > svg", { timeout: T });
-      await wait(400);
-      first = await mapState();
-      // The checks below read the live map's boxes: how the transactions ran.
-      await page.locator("#btn-map-show-runs").click({ timeout: T });
-      await page.waitForFunction(() => { const h = document.getElementById("session-map-dfg-host"); return !!(h && h.__cy && h.getClientRects().length); }, null, { timeout: T });
-      await page.locator("#btn-map-picker").click({ timeout: T });
-      main = await mapState();
-      await page.locator("#btn-map-picker").click({ timeout: T });
-      await pickMap(SAVE);
-      sub = await mapState();
-      await shot(page, "subproc-map-level.png");
-      await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: T });
+      await P.map("all");
+      main = await mapAt();
+      await shot(page, "subproc-map-main.png");
+      await P.clickBox(SAVE, { double: true });
       await page.waitForSelector("#steps-crumbs:not([hidden])", { timeout: T });
-      steps = await level();
-      await page.locator('.view-mode-btn[data-level="map"]').click({ timeout: T });
-      await pickMap("Main process");
-      // A double-click on a marked box opens its map.
-      await page.evaluate((n) => { document.getElementById("session-map-dfg-host").__cy.getElementById(n).emit("dbltap"); }, GROUP);   // a block body: returning the collection hangs CI (BH13)
-      await page.waitForFunction((n) => (document.getElementById("map-picker-name") || {}).textContent === n, GROUP, { timeout: T });
-      await wait(600);
-      dbl = await mapState();
-      // Lane MV: the process map again, with Save order chosen: the step
-      // BPMN's plane of it.
-      await pickMap(SAVE);
-      await page.locator("#btn-map-show-map").click({ timeout: T });
-      await mapSettled(page);
-      await page.waitForFunction((n) => {
-        const bv = (document.getElementById("map-asis-canvas") || {}).__bpmnViewer;
-        const r = bv && bv.get("canvas").getRootElement();
-        return !!(r && /_plane$/.test(r.id) && r.businessObject && r.businessObject.name === n);
-      }, SAVE, { timeout: T });
-      plane = await mapState();
-      await shot(page, "subproc-map-step-plane.png");
+      sub = await mapAt();
+      await shot(page, "subproc-map-level.png");
+      await P.view("list");
+      list = (await level()).rows;
+      await P.view("map");
+      await toMain();
+      await P.drawn();
+      await P.clickBox(GROUP, { double: true });
+      await page.waitForSelector("#steps-crumbs:not([hidden])", { timeout: T });
+      dbl = await mapAt();
+      await toMain();
     } catch (e) { err = errText(e); }
-    const okFirst = !err && !!first && first.asis && first.title === "Process map" && !!first.root && !/_plane$/.test(first.root.id);
-    const okPlane0 = !err && !!plane && plane.asis && plane.title === "Process map" && JSON.stringify(plane.path) === JSON.stringify([SAVE]) &&
-      !plane.why && !!plane.root && plane.root.name === SAVE && /_plane$/.test(plane.root.id);
-    record("lane MV: the Map opens on the process map (the step BPMN drawn by bpmn-js, its main plane), and with Save order chosen shows the step BPMN's plane of it",
-      okFirst && okPlane0,
-      JSON.stringify({ err, first: first && { asis: first.asis, title: first.title, root: first.root }, plane: plane && { asis: plane.asis, title: plane.title, path: plane.path, root: plane.root, why: plane.why } }));
-    const okPicker = !err && main && main.picker && main.name === "Main process" &&
-      JSON.stringify(main.items.map((i) => [i.num, i.name, i.depth, i.current])) ===
-        // The Excel step is 6: transaction 2 has a Notepad step of its own before it (5).
-        JSON.stringify([["", "Main process", "0", true], ["3", SAVE, "1", false], ["4", GROUP, "1", false], ["6", EXCEL, "1", false]]) &&
-      JSON.stringify(main.marked) === JSON.stringify([SAVE, GROUP, EXCEL].sort());
-    record("the Map's picker lists every map after Open as a sub-process: Main process, then each sub-process indented with its number; the live map marks the sub-processes' boxes",
-      okPicker, JSON.stringify({ err, main: main && { name: main.name, items: main.items, marked: main.marked } }));
-    const okLive = !err && sub && JSON.stringify(sub.path) === JSON.stringify([SAVE]) && sub.name === SAVE &&
-      JSON.stringify(sub.nodes) === JSON.stringify(SUBS.slice().sort()) && sub.marked.length === 0 &&
-      steps && JSON.stringify(steps.crumbs) === JSON.stringify(["Main process", SAVE]) &&
-      dbl && JSON.stringify(dbl.path) === JSON.stringify([GROUP]) && JSON.stringify(dbl.nodes) === JSON.stringify(["va01: Check document", "va01: Create sales order"]);
-    record("choosing Save order draws its live map (its boxes are its sub-steps) and Steps shows the same level; a double-click on a marked box opens its map",
-      okLive, JSON.stringify({ err, sub: sub && { path: sub.path, nodes: sub.nodes }, crumbs: steps && steps.crumbs, dbl: dbl && { path: dbl.path, nodes: dbl.nodes } }));
-    if (!okLive) await shot(page, "fail-subproc-map-live.png");
+    record("the main map has one box per step, the three sub-processes with the + mark",
+      !err && JSON.stringify(main.path) === "[]" && JSON.stringify(main.subs) === JSON.stringify([SAVE, GROUP, EXCEL].sort()) && main.names.length > 3, JSON.stringify({ err, main }));
+    record("a double-click on Save order opens its own map: its boxes are its sub-steps, the breadcrumb says where, and the list has the same steps; the group's box the same",
+      !err && JSON.stringify(sub.path) === JSON.stringify([SAVE]) && JSON.stringify(sub.names) === JSON.stringify(SUBS.slice().sort()) &&
+        JSON.stringify(sub.crumbs) === JSON.stringify(["Main process", SAVE]) && JSON.stringify(list) === JSON.stringify(SUBS) &&
+        JSON.stringify(dbl.path) === JSON.stringify([GROUP]) && JSON.stringify(dbl.names) === JSON.stringify(["va01: Check document", "va01: Create sales order"]),
+      JSON.stringify({ err, sub, list, dbl }));
   }
   {
-    // Export, Process map (image) with a sub-process chosen: that map, drawn
-    // from the step BPMN (no As-Is copy yet), named after its number.
+    // Export, Process map (image) inside a sub-process: that map, from the
+    // step BPMN, named after its number.
     let err = null, r = null, svg = "";
     const out = path.join(TMP_OUT, "sub.svg");
     try {
-      await pickMap(SAVE);
+      await P.clickBox(SAVE, { double: true });
+      await page.waitForSelector("#steps-crumbs:not([hidden])", { timeout: T });
       r = await saveVia("#btn-session-map-svg", out);
       svg = fs.existsSync(out) ? fs.readFileSync(out, "utf-8") : "";
     } catch (e) { err = errText(e); }
@@ -694,77 +555,8 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
     const sub = ids.filter((i) => /^Sub\d+_/.test(i));
     const ok = !err && /created with bpmn-js/.test(svg) && sub.length > 0 && ids.every((i) => /^Sub\d+_/.test(i)) &&
       !!r.base && r.suggested === r.base + " map of sub-process 3.svg" && r.revealed;
-    record("Export, Process map (image), with Save order chosen, saves its plane of the step BPMN (only that plane's elements), offered as \"<project> map of sub-process 3.svg\", and opens its folder at the file",
+    record("Export, Process map (image), inside Save order, saves that map (only its elements), offered as \"<project> map of sub-process 3.svg\", and opens its folder at the file",
       ok, JSON.stringify({ err, r, ids: ids.length, sub: sub.length, sample: ids.slice(0, 3) }));
-  }
-  {
-    // An As-Is copy made after the sub-process has its plane: the picker
-    // shows it, a task there opens the panel at that level, and bpmn-js's own
-    // drill down keeps the picker in step.
-    let err = null, shown = null, panel = null, up = null, down = null, r = null, svg = "";
-    try {
-      await page.locator("#btn-fork-refmap").click({ timeout: T });
-      await page.waitForSelector("#refmap-editor-overlay", { state: "visible", timeout: 120000 });
-      await page.waitForSelector("#refmap-editor-host .djs-container", { timeout: T });
-      await wait(800);
-      // Lane MV: a new copy is kept at its first change (here the main map's
-      // legend moved a little).
-      await page.evaluate(() => {
-        const ed = document.getElementById("refmap-editor-host").__bpmnViewer;
-        ed.get("modeling").moveElements([ed.get("elementRegistry").filter((e) => /^(?:Sub\d+_)?TextAnnotation_system/.test(e.id))[0]], { x: 0, y: 8 });
-      });
-      await wait(1400);
-      await page.locator("#btn-refmap-editor-close").click({ timeout: T });
-      // The canvas's own svg (the drill down arrows' icons come first in the page).
-      await page.waitForSelector("#map-asis-canvas .djs-container > svg", { timeout: T });
-      await pickMap("Main process");
-      await pickMap(SAVE);
-      await page.waitForFunction(() => {
-        const bv = document.getElementById("map-asis-canvas").__bpmnViewer;
-        return !!bv && /_plane$/.test(bv.get("canvas").getRootElement().id);
-      }, null, { timeout: T });
-      shown = await mapState();
-      await shot(page, "subproc-map-asis-plane.png");
-      const task = await page.evaluate(() => {
-        const bv = document.getElementById("map-asis-canvas").__bpmnViewer;
-        const root = bv.get("canvas").getRootElement();
-        const el = bv.get("elementRegistry").filter((e) => e.parent === root && e.businessObject &&
-          e.businessObject.$instanceOf("bpmn:Task") && e.businessObject.name === "Enter Unit price")[0];
-        return el ? el.id : null;
-      });
-      await page.click('#map-asis-canvas .djs-element[data-element-id="' + task + '"]', { timeout: T });
-      await page.waitForFunction(() => (document.getElementById("sp-name") || {}).textContent === "Enter Unit price", null, { timeout: T });
-      panel = await page.evaluate(() => ({ occ: document.querySelectorAll("#sp-body .sp-occ").length,
-        explain: (document.getElementById("sp-explain") || {}).textContent || "" }));
-      await page.locator("#btn-sp-close").click({ timeout: T });
-      await page.locator("#map-asis-canvas .bjs-breadcrumbs .bjs-crumb a").first().click({ timeout: T });
-      await page.waitForFunction(() => (document.getElementById("map-picker-name") || {}).textContent === "Main process", null, { timeout: T });
-      up = await mapState();
-      const arrow = await page.evaluate((n) => {
-        const bv = document.getElementById("map-asis-canvas").__bpmnViewer;
-        const sp = bv.get("elementRegistry").filter((e) => e.type === "bpmn:SubProcess" && e.businessObject.name === n)
-          .find((e) => bv.get("canvas").findRoot(e.id + "_plane"));
-        return sp ? sp.id : null;
-      }, GROUP);
-      await page.locator('#map-asis-canvas .djs-overlays[data-container-id="' + arrow + '"] .bjs-drilldown').click({ timeout: T });
-      await page.waitForFunction((n) => (document.getElementById("map-picker-name") || {}).textContent === n, GROUP, { timeout: T });
-      down = await mapState();
-      // Export, Process map (image) now saves the As-Is copy's plane.
-      await pickMap(SAVE);
-      r = await saveVia("#btn-session-map-svg", path.join(TMP_OUT, "asis-sub.svg"));
-      svg = fs.existsSync(path.join(TMP_OUT, "asis-sub.svg")) ? fs.readFileSync(path.join(TMP_OUT, "asis-sub.svg"), "utf-8") : "";
-    } catch (e) { err = errText(e); }
-    const okPlane = !err && shown && shown.asis && shown.title === "As-Is map" && shown.root && shown.root.name === SAVE && /_plane$/.test(shown.root.id) &&
-      panel && panel.occ === 4 && /once in each transaction/.test(panel.explain);
-    record("an As-Is copy made after the sub-process shows Save order's plane when the picker chooses it, and a task there opens the panel on its sub-step (4 occurrences)",
-      okPlane, JSON.stringify({ err, root: shown && shown.root, asis: shown && shown.asis, title: shown && shown.title, panel }));
-    if (!okPlane) await shot(page, "fail-subproc-map-asis.png");
-    const okDrill = !err && up && JSON.stringify(up.path) === "[]" && up.root && !/_plane$/.test(up.root.id) &&
-      down && JSON.stringify(down.path) === JSON.stringify([GROUP]) && down.root && down.root.name === GROUP &&
-      r && !!r.base && r.suggested === r.base + " As-Is map of sub-process 3.svg" && r.revealed && /created with bpmn-js/.test(svg) &&
-      [...svg.matchAll(/data-element-id="([^"]+)"/g)].every((m) => /^Sub\d+_/.test(m[1]));
-    record("bpmn-js's own drill down (a crumb up, the arrow on the group) keeps the picker and the level in step; the image export then saves the As-Is copy's plane (<project> As-Is map of sub-process 3.svg)",
-      okDrill, JSON.stringify({ err, up: up && { path: up.path, root: up.root }, down: down && { path: down.path, root: down.root }, r }));
   }
   {
     // The PDD: a picture of each sub-process's map with its chapter.

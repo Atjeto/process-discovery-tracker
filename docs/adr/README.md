@@ -36,7 +36,7 @@ distinct branch — see [CONTRIBUTING](../../CONTRIBUTING.md)).
 | 0016 | Segment-level automation candidacy | Superseded (narrowed by ADR-0029, then cut with the analysis layer on 2026-09-25, lane FX1) |
 | 0017 | Suggested markers: change-point detection | Superseded by ADR-0029 (cut) |
 | 0018 | Anchor candidates: transaction-ID auto-extraction | Superseded by ADR-0029 (cut) |
-| 0019 | Reference Maps: decoupled, editable BPMN copies | Accepted |
+| 0019 | Reference Maps: decoupled, editable BPMN copies | Accepted; narrowed by ADR-0031 (only the To-Be map is an editable copy; the As-Is map is the steps) |
 | 0020 | (none) | **Gap (never reuse)** |
 | 0021 | (none) | **Gap (never reuse)** |
 | 0022 | (none) | **Gap (never reuse)** |
@@ -48,6 +48,7 @@ distinct branch — see [CONTRIBUTING](../../CONTRIBUTING.md)).
 | 0028 | Case-scoped screen visit: the analyst-facing unit of work | Superseded by ADR-0029 (cut; the runs-and-steps view replaces it) |
 | 0029 | BA-helper refocus | Accepted |
 | 0030 | A step of the process is stored once, with its occurrences | Accepted |
+| 0031 | The map is the steps: one Process page, drawn at once | Accepted |
 
 ## Why 0020–0022 are dead gaps
 

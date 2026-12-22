@@ -8,6 +8,31 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Steps and Map are one page, Process** (contract C29, ADR-0031): the map
+  on top, the selected step under it.
+  - A box is the step. Click it to see and write it, double-click it to
+    rename it, right-click it for the rest. The map is drawn again at once
+    after every change, with no analysis to wait for.
+  - The map reads along one row: the usual way straight, what happens only
+    sometimes above it, a way back under it. The system stands above each box
+    and who does it below. *Show the whole map* makes a long one fit.
+  - With two transactions or more, a chip for each lights its way through
+    the map and says when it ran and what it did differently. *The process*
+    shows every step once, and a change made there reaches every transaction.
+  - Beside the step is where it was seen: the video at its moment, its
+    screenshots, a chip for every time it was done, and what was said.
+  - *Show as a list* shows the same steps as rows, with the ticks for
+    *Merge selected*, *Hide selected* and *Group into a sub-process...*.
+  - The step's own acts are under *Change this step*.
+- **The As-Is map is the steps.** *Edit as the As-Is map* and *Copy again* are
+  gone: change a step and the map follows. An As-Is map edited in an earlier
+  version is kept, opens to read, and is what the PDD prints until you click
+  *Print the process map instead*. *Draw the To-Be map* still opens an
+  editable copy.
+- **Gone with the two pages:** *Show how the transactions ran* (its
+  frequencies and times on the lines), *Reset layout*, and the panel beside
+  the Map.
+
 - **A step is written once** (contract C28, ADR-0030). Its name, description,
   system, who does it, condition, *Go to*, information, exceptions and *No
   longer needed* are the same in every transaction: change them on any of its
@@ -19,7 +44,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     once, and *Mark as not checked* takes it back.
   - Renaming a step to another step's name makes them one step, and the app
     says so. *This is a different step...* gives one time a name of its own.
-  - Steps, the Timeline and the step panel show the step's number in the PDD.
+  - Process and the Timeline show the step's number in the PDD.
   - A project made before this is brought along when it opens. Where two
     transactions described a step differently, the second text is kept as a
     note on the step.

@@ -245,8 +245,9 @@ STAGED_SUFFIX = ".pdt-staged"
 # the project's copy of the app's library (contract C21), staged by the
 # project's first analysis only.
 _COMMIT_ORDER = ("library.json", "stats.json", "process_map_step.bpmn",
-                 "process_map_screen.bpmn", "annotations.json",
-                 "analysis.json")
+                 "annotations.json", "analysis.json")
+# Outputs of earlier versions no reader is left for: a run removes them.
+_RETIRED = ("process_map_screen.bpmn",)
 
 
 class Staging:
@@ -258,8 +259,7 @@ class Staging:
     analysis.json last). The pipeline commits as its very last act, so a run
     that fails, or that the viewer stops (it kills the process: on Windows
     nothing runs after that), leaves every output as it was: annotations.json,
-    stats.json, analysis.json, process_map_step.bpmn, process_map_screen.bpmn
-    and the project's first
+    stats.json, analysis.json, process_map_step.bpmn and the project's first
     copy of the library, library.json (contract C21). discard() removes
     the staged files of a run that failed; clear_staged() removes the ones a
     stopped run left, before the next run stages its own."""
@@ -304,6 +304,11 @@ class Staging:
         """Move every staged output onto its name."""
         for name in self.names():
             os.replace(self._staged[name], self.folder / name)
+        for name in _RETIRED:
+            try:
+                (self.folder / name).unlink(missing_ok=True)
+            except OSError as exc:
+                logger.warning("%s could not be removed: %s", name, exc)
         self._staged.clear()
 
     def discard(self) -> None:

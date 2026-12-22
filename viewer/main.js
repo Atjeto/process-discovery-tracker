@@ -31,7 +31,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Menu, screen } = _underElect
   ? _electron
   : { app: _noopApp, BrowserWindow: { getAllWindows: () => [] }, ipcMain: _noopIpc, dialog: {}, shell: {}, Menu: { setApplicationMenu() {} }, screen: {} };
 const { runNormalize } = _underElectron ? require("./python-runner.js") : { runNormalize: async () => ({}) };
-const { runTranscriptImport, transcriptImportResult } = require("./python-runner.js");
+const { runTranscriptImport, transcriptImportResult, runDrawMap } = require("./python-runner.js");
 const AnnoStore = require("./annotations-store.js");
 const TranscriptStore = require("./transcript-store.js");
 const Library = require("./library.js");
@@ -210,7 +210,7 @@ function createWindow(sessionFolder) {
     backgroundColor: "#08080A",
     webPreferences: {
       /* The renderer loads only first-party HTML/CSS/JS from disk and
-         uses require() for bpmn-js + cytoscape. nodeIntegration is
+         uses require() for bpmn-js. nodeIntegration is
          required for that pattern; CSP and the deny-all window-open
          handler below mitigate the residual risk. */
       nodeIntegration: true,
@@ -872,6 +872,15 @@ function _sessionRoot(sessionFolder) {
   const root = path.resolve(String(sessionFolder || ""));
   return sessionFolder && fs.existsSync(path.join(root, "manifest.json")) ? root : null;
 }
+
+/* The process map of the project on screen, drawn now from the steps the
+   window holds (map-draw.js, contract C29). It reads the folder and writes
+   nothing, so a project opened read only is drawn the same way. */
+ipcMain.handle("viewer:drawMap", (_e, { sessionFolder, project } = {}) => {
+  const root = _sessionRoot(sessionFolder);
+  if (!root) return { ok: false, error: "this is not a project folder." };
+  return runDrawMap({ sessionFolder: root, project });
+});
 
 /* Attach or replace the transcript: an open dialog, then transcript_import.py
    on the chosen file (the Python normalize.py uses). Result null (cancelled),

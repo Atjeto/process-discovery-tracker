@@ -1,5 +1,5 @@
 "use strict";
-/* pane-splitter.js: the pure parts of the divider between the Steps level's
+/* pane-splitter.js: the pure parts of the divider between the Process page's
  * transactions and selected step (the clamp, a stored share, the separator's
  * values, the keys). The drag, the double-click, the storage and the stacked
  * layout run in the real viewer (e2e/runs-smoke.js). */
@@ -19,7 +19,7 @@ test("clampList keeps the transactions between their minimum and the width that 
 });
 
 test("clampList: a share kept from a wider window is squeezed, never below either minimum", () => {
-  // 0.8 of 1460 fits; the same share with the step panel open (1080) leaves the step pane its 280.
+  // 0.8 of 1460 fits; the same share with the step panel open (1080) leaves the step card its 280.
   assert.strictEqual(S.clampList(0.8 * 1460, 1460, LIM), 1168);
   assert.strictEqual(S.clampList(0.8 * 1080, 1080, LIM), 790);
   assert.strictEqual(1080 - LIM.handle - S.clampList(0.8 * 1080, 1080, LIM), 280);

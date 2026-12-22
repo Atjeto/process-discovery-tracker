@@ -17,13 +17,13 @@
 
 "use strict";
 
-/** @typedef {"overview"|"flow"|"steps"|"map"} Level */
+/** @typedef {"overview"|"flow"|"steps"} Level */
 
 /**
  * Renderable concerns a view can subscribe to. An edit emits the
  * topics it touched; every function subscribed to that topic re-runs.
  * "analysis": the project's analysis.json was read again (the Overview
- * shows its rows). "mapPath": the level the Map shows changed (contract
+ * shows its rows). "mapPath": the level Process shows changed (contract
  * C19). Lane W0: "undo": the undo or the redo stack changed (every push,
  * pop, trim or reset); "session": a project was opened or closed
  * (setSession); "level": a level was shown (setLevel). The top bar's next
@@ -68,19 +68,19 @@ const _s = {
   redoStack: [],
   pendingStepJumpTs: null,
   // One-shot: reveal the already-selected step row on the NEXT Steps render.
-  // Set on arrival at the Steps level (e.g. returning from a Flow jump) so the
+  // Set on arrival at the Process page (e.g. returning from a Flow jump) so the
   // surviving selection is scrolled back into view -- an arrival, not an
   // incidental re-render (select/rename/flag never set this, so they never
   // scroll). Mirrors pendingStepJumpTs's consume-once discipline.
   pendingStepReveal: false,
-  // Contract C19: the level the Steps level (and later the Map) shows, a
-  // path of map nodes from the main map down; [] is the main map. The step
-  // panel and the Timeline's steps lane follow it.
+  // Contract C19: the level the Process page shows, a
+  // path of map nodes from the main map down; [] is the main map. The
+  // Timeline's steps lane follow it.
   mapPath: [],
   // The analysis of the recording on screen: { folder, status } while it runs
   // ("running") or after it did not finish ("failed", "cancelled"); null when
   // none ran or the last one succeeded. The pages that wait for an analysis
-  // (the Overview's note, the Map's lock) say which it is.
+  // (the Overview's note, the Process page's line) say which it is.
   analysisRun: null,
 };
 

@@ -500,41 +500,16 @@ def _run_mining_exports(
         # Built from annotations -- no Process Template needed.
         try:
             import bpmn_observed
-            from step_context import StepContext, recording_role
             if any(s.get("state") != "hidden"
                    for s in (existing_anno.get("steps") or [])):
-                # The system and screen each task's documentation names, and
-                # (C25) who does a step without a Done by of its own.
-                context = StepContext(
+                inputs = bpmn_observed.map_inputs(
+                    manifest, summary,
                     {e["event_id"]: e["data"] for e in events or []
                      if e.get("type") == "interaction" and e.get("event_id")
-                     and isinstance(e.get("data"), dict)},
-                    ((summary or {}).get("meta") or {}).get("app_names"),
-                    role=recording_role(manifest))
-                # The implicit run of a session without a recording (C16).
-                rows = [r for r in (summary or {}).get("case_stats") or [] if isinstance(r, dict)]
-                implicit = [r.get("case_id") for r in rows if r.get("implicit")]
-                # C17: the transactions in the viewer's order (start, then
-                # case id), the order the labels of one flow are joined in.
-                run_order = [r.get("case_id") for r in sorted(
-                    (r for r in rows if r.get("case_id") and not r.get("parent_case_id")),
-                    key=lambda r: (str(r.get("start_ts") or ""), str(r.get("case_id"))))]
-                # Each transaction's span, where the stretches left out of
-                # the analysis cut its trace (step_flow.left_out_stretches).
-                # Lane E (E4): in a session without a recording (C16) a
-                # stretch put aside is not part of the process and cuts
-                # nothing: no span places one.
-                run_spans = {r.get("case_id"): (r.get("start_ts"), r.get("end_ts"))
-                             for r in rows if r.get("case_id")} if has_recording(manifest) else {}
+                     and isinstance(e.get("data"), dict)})
                 final = session_folder / "process_map_step.bpmn"
                 out = staging.path(final.name) if staging is not None else final
-                # The same map in one row, for the Map on the screen.
-                screen = session_folder / "process_map_screen.bpmn"
-                screen = staging.path(screen.name) if staging is not None else screen
-                if bpmn_observed.write_observed_bpmn(
-                        existing_anno, str(out),
-                        context=context, implicit_runs=implicit, run_order=run_order,
-                        run_spans=run_spans, screen_path=str(screen)):
+                if bpmn_observed.write_observed_bpmn(existing_anno, str(out), **inputs):
                     map_written = True
                     print(f"[normalize] {'staged' if staging is not None else 'wrote'} {final}")
         except Exception as e:

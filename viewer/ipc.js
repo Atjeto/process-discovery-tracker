@@ -72,6 +72,13 @@ function runNormalizeExtended(opts) {
   return ipcRenderer.invoke("viewer:runNormalizeExtended", opts);
 }
 
+/** The process map drawn now (C29).
+ *  @param {{sessionFolder: string, project: string}} payload
+ *  @returns {Promise<{ok: boolean, xml?: string, error?: string}>} */
+function drawMap(payload) {
+  return ipcRenderer.invoke("viewer:drawMap", payload);
+}
+
 /** @returns {Promise<any>} */
 function cancelNormalize() {
   return ipcRenderer.invoke("viewer:cancelNormalize");
@@ -304,7 +311,7 @@ module.exports = {
   readAppLibrary, libraryAddProjects, libraryAddZips, saveLibrary,
   exportFile, saveSvgFile, revealFile, openExternal, exportProjectZip, exportPddZip, exportHandoffZip, openHandoffFile,
   attachExternalVideo, copyVideoIn,
-  importTranscript, removeTranscript, restoreTranscript, saveTranscriptSync,
+  drawMap, importTranscript, removeTranscript, restoreTranscript, saveTranscriptSync,
   chooseNewProject, createProject, addScreenshot, addAttachment, openAttachment,
   onNormalizeLog, onOpenInitialSession, onProjectWrite,
 };

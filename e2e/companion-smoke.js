@@ -185,16 +185,11 @@ function xlsxRows(files, sheetName) {
     const s = require("./state.js").getSession();
     return !!s && String(s.sessionFolder).toLowerCase() === f.toLowerCase();
   }, path.resolve(folder), { timeout: 60000 });
-  const level = async (l) => { await page.locator('.view-mode-btn[data-level="' + l + '"]').click({ timeout: T }); await wait(300); };
-  // Lane MV: the Map opens on the map the PDD prints and analyzes first when
-  // the steps are newer than it; showRuns waits for that analysis (and any
-  // other), then shows how the transactions ran: the live map the flow checks
-  // read (and on which a change analyzes nothing).
-  const showRuns = async () => {
-    await page.waitForFunction(() => !require("./refmap-ui.js").mapBusy() && !require("./views/flow-view.js").analysisBusy(),
-      null, { timeout: 180000 });
-    const link = page.locator("#btn-map-show-runs");
-    if (await link.isVisible()) await link.click({ timeout: T });
+  // Process (ADR-0031): "steps" is its rows (Show as a list), "map" its map.
+  const P = require("./process-page.js").on(page);
+  const level = async (l) => {
+    if (l === "steps" || l === "map") { await P.open(); await P.view(l === "map" ? "map" : "list"); await wait(200); return; }
+    await page.locator('.view-mode-btn[data-level="' + l + '"]').click({ timeout: T }); await wait(300);
   };
   const prompt = async (text) => {
     await page.waitForSelector(".modal-prompt .modal-input", { timeout: T });
@@ -213,9 +208,23 @@ function xlsxRows(files, sheetName) {
     await page.click(item);
   };
   const selectStep = async (id) => {
+    // A row of another transaction shows once its chip is chosen.
+    if (!(await page.locator(P.rowOf(id)).count())) {
+      await P.chip(await page.evaluate((sid) => (require("./state.js").getSession().annotations.steps.find((s) => s.step_id === sid) || {}).case_id, id));
+    }
     await page.locator('#step-list .step-row[data-step-id="' + id + '"] .step-name').click({ timeout: T });
     await page.waitForFunction((sid) => require("./state.js").getSelectedStepId() === sid, id, { timeout: T });
     await wait(200);
+  };
+  // Add step on Process, as rows: the first one brings the map, so the rows
+  // are asked for again.
+  const addSteps = async (names) => {
+    for (const n of names) {
+      await page.click("#btn-add-manual-step");
+      await prompt(n);
+      await P.view("list");
+      await page.waitForFunction((name) => [...document.querySelectorAll("#step-list .step-row .step-name")].some((x) => x.textContent === name), n, { timeout: T });
+    }
   };
   const shotMenu = async (src) => {
     await page.locator("#btn-step-add-shot").click({ timeout: T });
@@ -300,43 +309,31 @@ function xlsxRows(files, sheetName) {
     a.timeline = await page.evaluate(() => ({ text: ((document.getElementById("tl-empty") || {}).textContent || "").trim(),
       attach: !!document.getElementById("btn-tl-attach-video") }));
     await level("steps");
-    a.steps = await page.evaluate(() => ({
-      title: ((document.querySelector("#session-layout-steps .editor-list-pane .editor-pane-title") || {}).textContent || "").replace(/\s+/g, " ").trim(),
-      note: ((document.getElementById("runs-pane-note") || {}).textContent || "").trim() }));
+    a.steps = await page.evaluate(() => ({ chips: !document.getElementById("tx-chips").hidden, line: !document.getElementById("process-line").hidden }));
   } catch (e) { a.err = errText(e); }
-  record("(a) New empty project: manifest (session_id, source blank, started_at, label), an empty events.jsonl and annotations.json; one implicit run after the analysis; the Timeline says in one line there is no recording or video, with Attach video; the Steps list holds no line explaining what a transaction is (lane no-narration)",
+  record("(a) New empty project: manifest (session_id, source blank, started_at, label), an empty events.jsonl and annotations.json; one implicit run after the analysis; the Timeline says in one line there is no recording or video, with Attach video; Process, with its one transaction, shows no transaction chips and no line about it",
     !a.err && JSON.stringify(Object.keys(a.manifest)) === '["session_id","source","started_at","label"]' &&
       a.manifest.source === "blank" && a.manifest.label === "Order intake" && a.events === "" && a.annoExists &&
       a.runs.length === 1 && a.runs[0].implicit === true && /^No recording and no video in this project\. /.test(a.timeline.text) && a.timeline.attach &&
-      a.steps.title === "Transactions · 1" &&
-      a.steps.note === "",
+      a.steps.chips === false && a.steps.line === false,
     JSON.stringify(a));
   const implicitId = a.runs && a.runs[0] && a.runs[0].id;
 
-  // (a2) Before the first step: the Steps pane and the Map give the reason
-  // that holds (no steps yet), never the one meant for other transactions
-  // or for a recording without markers.
+  // (a2) Before the first step: Process gives the reason that holds (no steps
+  // yet) once, never the one meant for other transactions or for a recording
+  // without markers.
   let a2 = {};
   try {
     await level("steps");
-    a2.guide = await page.evaluate(() => ((document.getElementById("step-detail") || {}).textContent || "").replace(/\s+/g, " ").trim());
-    await level("map");
-    a2.map = await page.evaluate(() => ((document.getElementById("session-map-dfg-host") || {}).textContent || "").replace(/\s+/g, " ").trim());
+    a2.map = await page.evaluate(() => (document.getElementById("map-message").textContent || "").replace(/\s+/g, " ").trim());
+    a2.others = await page.evaluate(() => ["step-detail", "step-list", "map-asis-canvas"].filter((id) => document.getElementById(id).getClientRects().length > 0));
   } catch (e) { a2.err = errText(e); }
-  record("(a2) Before the first step: the Steps pane says Add the first step with + Add step, and the Map says there are no steps yet (not that the transactions are not marked)",
-    !a2.err && a2.guide === "Add the first step with + Add step." &&
-      a2.map === "No steps yet: add steps in Steps to build the map." && !/marked|reference/i.test(a2.guide + " " + a2.map),
+  record("(a2) Before the first step: Process says there are no steps yet and how to add them, once (not that the transactions are not marked), over no empty list, card or map",
+    !a2.err && a2.map === "No steps yet. Add step adds one, and Paste notes... one for each line of your notes." && a2.others.length === 0,
     JSON.stringify(a2));
 
-  // (a3) Lane FX3 (validation pass 3, F16, F22): a project with no recording
-  // and no video, before its first step. The Timeline offers no control that
-  // needs a drawn timeline (Lanes, the zoom, the bar of the whole length, the
-  // video band with a second Attach video, the gallery, Raw events), and (lane
-  // PANE) the pane beside it has no Markers tab: its Steps tab says, word for
-  // word, how the first step comes in; the Overview has the document and no
-  // Observations (2.0.1); Apps outside the process is not offered; Edit as the As-Is map is
-  // disabled with its reason, and Export's map image says why at once, with
-  // no analysis and no file.
+  // (a3) Lane FX3: a project with nothing recorded offers nothing that has
+  // nothing to act on.
   let a3 = {};
   try {
     await level("flow");
@@ -383,12 +380,12 @@ function xlsxRows(files, sheetName) {
     });
     a3.svgFile = fs.existsSync(svgOut);
   } catch (e) { a3.err = errText(e); }
-  record("(a3) lane FX3: no recording and no video: the Timeline offers none of the controls a drawn timeline needs (one Attach video, no Raw events); lane PANE: no Markers tab, the pane's Steps tab says how the first step comes in and offers Paste notes... and Add step; the Overview has the document and no Observations (2.0.1); no Apps outside the process; Edit as the As-Is map disabled with its reason, and the map image export says why at once, with no analysis and no file",
+  record("(a3) lane FX3: no recording and no video: the Timeline offers none of the controls a drawn timeline needs (one Attach video, no Raw events); lane PANE: no Markers tab, the pane's Steps tab says how the first step comes in and offers Paste notes... and Add step; the Overview has the document and no Observations (2.0.1); no Apps outside the process; Draw the To-Be map disabled with its reason, and the map image export says why at once, with no analysis and no file",
     !a3.err && a3.tl.controls.length === 0 && !a3.tl.raw && a3.tl.attach === 1 &&
       !a3.tl.markersTab && a3.tl.hint === "No steps yet. Add step adds one, and Paste notes... adds one for each line of your notes." &&
       JSON.stringify(a3.tl.add) === JSON.stringify(["Paste notes...", "Add step"]) &&
       !a3.obs.host && a3.obs.doc && !a3.apps &&
-      a3.fork.disabled && a3.fork.title === "No map to edit yet: add steps in Steps to build the map." &&
+      a3.fork.disabled && a3.fork.title === "There is no process map to copy yet: add steps first." &&
       a3.svg.toast === "No process map to export: the transactions have no steps yet." && !/Updating/.test(a3.svg.pills) && !a3.svgFile,
     JSON.stringify(a3));
 
@@ -397,11 +394,7 @@ function xlsxRows(files, sheetName) {
   let b = {};
   try {
     await level("steps");
-    for (const n of NAMES) {
-      await page.click("#btn-add-manual-step");
-      await prompt(n);
-      await page.waitForFunction((name) => [...document.querySelectorAll("#step-list .step-row .step-name")].some((x) => x.textContent === name), n, { timeout: T });
-    }
+    await addSteps(NAMES);
     let s = await session();
     const byName = (nm) => s.anno.steps.find((x) => x.name === nm);
     b.added = NAMES.map((n) => { const st = byName(n); return st && { order: st.order, time: st.time_range, case: st.case_id === implicitId, state: st.state }; });
@@ -419,11 +412,11 @@ function xlsxRows(files, sheetName) {
     s = await session();
     b.systems = NAMES.map((n) => byName(n).system || null);
     b.orders = NAMES.map((n) => byName(n).order);
-    b.list = await page.evaluate(() => [...document.querySelectorAll("#step-list .run-group.open .step-row .step-name")].map((x) => x.textContent));
+    b.list = await page.evaluate(() => [...document.querySelectorAll("#step-list .step-row .step-name")].map((x) => x.textContent));
     b.onDisk = readJson(path.join(BLANK, "annotations.json")).steps.map((x) => [x.name, x.order, x.system || null]);
   } catch (e) { b.err = errText(e); }
   const ORDERED = [NAMES[0], NAMES[2], NAMES[1], NAMES[3]];
-  record("(b) + Add step makes steps without a time, ordered 1 to 4 in the implicit run; the System field sets two systems; Alt+Down moves a step and rewrites the order",
+  record("(b) Add step makes steps without a time, ordered 1 to 4 in the implicit run; the System field sets two systems; Alt+Down moves a step and rewrites the order",
     !b.err && b.added.every((x, i) => x && x.order === i + 1 && x.time === null && x.case && x.state === "manually_authored") &&
       JSON.stringify(b.systems) === '["Outlook",null,"SAP",null]' && JSON.stringify(b.orders) === "[1,3,2,4]" &&
       JSON.stringify(b.list) === JSON.stringify(ORDERED),
@@ -432,7 +425,7 @@ function xlsxRows(files, sheetName) {
   // (b2) Lane FX3 (validation pass 3, F16): Split on a step added by hand
   // (no recorded action to split between) says why, in the analyst's words:
   // disabled in the step pane with the reason, left out of the step menu,
-  // and its key S says the same; never "interactions". Edit as the As-Is map
+  // and its key S says the same; never "interactions". Draw the To-Be map
   // acts again once there are steps.
   let b2 = {};
   try {
@@ -441,9 +434,7 @@ function xlsxRows(files, sheetName) {
     await selectStep(id);
     // 2.0.1: the recorded actions show in the pane; no action, no scissors.
     b2.btn = await page.evaluate(() => {
-      const rec = document.getElementById("step-recorded");
-      return rec ? { scissors: rec.querySelectorAll(".si-split-btn").length,
-        text: ((rec.querySelector(".evidence") || {}).textContent || "").trim() } : null;
+      return { scissors: document.querySelectorAll("#step-detail .si-split-btn").length, recorded: !!document.getElementById("step-recorded") };
     });
     await page.locator('#step-list .step-row[data-step-id="' + id + '"] .step-name').click({ button: "right", timeout: T });
     await page.waitForSelector("#step-ctx-menu", { timeout: T });
@@ -456,12 +447,11 @@ function xlsxRows(files, sheetName) {
     b2.toast = await page.evaluate(() => (document.getElementById("toast").textContent || "").trim());
     await level("map");
     b2.fork = await page.evaluate(() => !document.getElementById("btn-fork-refmap").disabled);
-    await page.waitForFunction(() => !require("./refmap-ui.js").mapBusy() && !require("./views/flow-view.js").analysisBusy(),
-      null, { timeout: 180000 });
+    await P.drawn();
     await level("steps");
   } catch (e) { b2.err = errText(e); }
-  record("(b2) lane FX3 + 2.0.1: a step added by hand shows no recorded action and no scissors, is not split from the step menu, and S says why; Edit as the As-Is map acts once there are steps",
-    !b2.err && !!b2.btn && b2.btn.scissors === 0 && b2.btn.text === "No action was recorded in this step." &&
+  record("(b2) lane FX3 + 2.0.1: a step added by hand has no Recorded part and no scissors, is not split from the step menu, and S says why; Draw the To-Be map acts once there are steps",
+    !b2.err && !!b2.btn && b2.btn.scissors === 0 && !b2.btn.recorded &&
       b2.menu.length > 0 && !b2.menu.some((t) => /Split/.test(t)) && b2.toast.startsWith("No action was recorded in this step") &&
       !/interaction|\u2265/.test(b2.toast) && b2.fork,
     JSON.stringify(b2));
@@ -476,45 +466,29 @@ function xlsxRows(files, sheetName) {
     await shotMenu("file");
     await page.waitForFunction(() => ((require("./state.js").getSession().annotations.analyst_screenshots) || []).length === 1, null, { timeout: T });
     await app.evaluate(({ clipboard, nativeImage }, p) => clipboard.writeImage(nativeImage.createFromPath(p)), PNG_B);
-    await page.locator("#step-detail .step-lead").first().click({ timeout: T });
+    await page.locator("#step-detail").focus();
     await page.keyboard.press("Control+V");
     await page.waitForFunction(() => ((require("./state.js").getSession().annotations.analyst_screenshots) || []).length === 2, null, { timeout: T });
     const shots = (await session()).anno.analyst_screenshots;
     c.shots = shots.map((x) => ({ source: x.source, file: x.file, onStep: x.step_id === stepId(NAMES[0]),
       exists: fs.existsSync(path.join(BLANK, "screenshots", "analyst", x.file)) }));
     const pasted = shots.find((x) => x.source === "paste");
-    await page.locator('#step-detail .step-shot-card[data-ref="' + pasted.id + '"] [data-shot-act="pdd"]').click({ timeout: T });
+    await page.locator('#step-seen-shots .step-shot-card[data-ref="' + pasted.id + '"] [data-shot-act="pdd"]').click({ timeout: T });
     await page.waitForFunction((id) => ((require("./state.js").getSession().annotations.steps || []).find((x) => x.pdd_screenshot) || {}).pdd_screenshot === id,
       pasted.id, { timeout: T });
-    c.cards = await page.evaluate(() => [...document.querySelectorAll("#step-detail .step-shot-card")].map((x) =>
+    c.cards = await page.evaluate(() => [...document.querySelectorAll("#step-seen-shots .step-shot-card")].map((x) =>
       ({ ref: x.dataset.ref, loaded: (x.querySelector("img") || {}).naturalWidth > 0, pdd: (x.querySelector('[data-shot-act="pdd"]') || {}).textContent })));
     c.pastedId = pasted.id;
-    // The step panel beside the list (the owner's review): a step added by
-    // hand, in a project with no video, reads what it is, with no play.
-    // Plan D2: below 1440 px the selection opens no panel (and this project
-    // has no video, so no Play): its row is read from the panel opened in
-    // code on the same step, as the Steps level draws it.
-    c.narrow = await page.evaluate(() => !require("./views/step-panel.js").standsBeside(window.innerWidth));
-    if (c.narrow) {
-      c.closedOnRow = await page.evaluate(() => document.getElementById("step-panel").hidden);
-      await page.evaluate((id) => { const SP = require("./views/step-panel.js");
-        SP.openForStep(require("./state.js").getSession().annotations.steps.find((s) => s.step_id === id)); }, stepId(NAMES[0]));
-    }
-    c.panel = await page.evaluate((id) => {
-      const r = document.querySelector('#step-panel:not([hidden]) #sp-body .sp-occ[data-step-id="' + id + '"]');
-      return r ? { explain: ((document.getElementById("sp-explain") || {}).textContent || "").trim(), at: ((r.querySelector(".sp-at") || {}).textContent || "").trim(),
-        play: !!r.querySelector(".sp-play"), leads: [...r.querySelectorAll(".sp-lead")].map((x) => (x.textContent || "").trim()),
-        shots: r.querySelectorAll(".sp-shot").length } : null;
-    }, stepId(NAMES[0]));
-    if (c.narrow) await page.evaluate(() => require("./views/step-panel.js").close());
+    // A step added by hand, in a project with no video: where it was seen has
+    // no video, no Play and no moment, only its screenshots.
+    c.seen = await page.evaluate(() => { const on = (id) => document.getElementById(id).getClientRects().length > 0;
+      return { video: on("sp-video"), note: on("sp-video-note"), play: on("btn-step-watch"), chips: on("step-seen-in"), jump: on("btn-step-jump"), shots: on("step-seen-shots") }; });
   } catch (e) { c.err = errText(e); }
-  record("(c) Add screenshot from a file and by Ctrl+V in the step pane: two analyst screenshots on the step (files in screenshots/analyst/), shown in the editor; Use in PDD marks the pasted one; the step panel's row reads \"Transaction 1 · no time\" (lane FX3: nothing recorded) under \"This step happened once in transaction 1.\", no play, and (plan D2) no screenshot: the editor beside it shows them" +
-    (c.narrow ? "; below 1440 px the selection opened no panel" : ""),
+  record("(c) Add screenshot from a file and by Ctrl+V in the step pane: two analyst screenshots on the step (files in screenshots/analyst/), shown in the editor; Use in PDD marks the pasted one; beside them no video, no Play and no moment (nothing recorded)",
     !c.err && c.shots.length === 2 && c.shots.every((x) => x.exists && x.onStep) &&
       JSON.stringify(c.shots.map((x) => x.source)) === '["file","paste"]' && c.cards.length === 2 && c.cards.every((x) => x.loaded) &&
       c.cards.find((x) => x.ref === c.pastedId).pdd === "In the PDD" &&
-      !!c.panel && c.panel.explain === "This step happened once in transaction 1." && c.panel.at === "Transaction 1 · no time" &&
-      !c.panel.play && JSON.stringify(c.panel.leads) === "[]" && c.panel.shots === 0 && (!c.narrow || c.closedOnRow === true),
+      JSON.stringify(c.seen) === JSON.stringify({ video: false, note: false, play: false, chips: false, jump: false, shots: true }),
     JSON.stringify(c));
   await page.screenshot({ path: path.join(__dirname, "companion-smoke-steps.png") }).catch(() => {});
 
@@ -532,8 +506,8 @@ function xlsxRows(files, sheetName) {
       await S.persistAnnotations(anno, "fixture: a recorder screenshot");
     }, second);
     await selectStep(second);
-    await page.locator('#step-detail .step-shot-card[data-ref="screenshots/rec-1.png"] [data-shot-act="remove"]').click({ timeout: T });
-    await page.waitForSelector("#step-detail .step-unhide-shots", { timeout: T });
+    await page.locator('#step-seen-shots .step-shot-card[data-ref="screenshots/rec-1.png"] [data-shot-act="remove"]').click({ timeout: T });
+    await page.waitForSelector("#step-seen-shots .step-unhide-shots", { timeout: T });
     d.hidden = ((await session()).anno.steps.find((x) => x.step_id === second) || {}).hidden_screenshots;
     d.recFile = fs.existsSync(path.join(BLANK, "screenshots", "rec-1.png"));
     // An added screenshot on the third step, removed, then Undo and Redo.
@@ -544,10 +518,10 @@ function xlsxRows(files, sheetName) {
     const third = (await session()).anno.analyst_screenshots[2];
     const file = path.join(BLANK, "screenshots", "analyst", third.file);
     d.added = fs.existsSync(file);
-    await page.locator('#step-detail .step-shot-card[data-ref="' + third.id + '"] [data-shot-act="remove"]').click({ timeout: T });
+    await page.locator('#step-seen-shots .step-shot-card[data-ref="' + third.id + '"] [data-shot-act="remove"]').click({ timeout: T });
     await page.waitForFunction(() => ((require("./state.js").getSession().annotations.analyst_screenshots) || []).length === 2, null, { timeout: T });
     d.removed = { entry: (await session()).anno.analyst_screenshots.some((x) => x.id === third.id), file: fs.existsSync(file) };
-    await page.locator("#step-detail-title").click({ timeout: T });
+    await page.locator("#step-detail").focus();
     await page.keyboard.press("Control+Z");
     await page.waitForFunction(() => ((require("./state.js").getSession().annotations.analyst_screenshots) || []).length === 3, null, { timeout: T });
     d.undone = { entry: true, file: fs.existsSync(file) };
@@ -638,29 +612,22 @@ function xlsxRows(files, sheetName) {
     n.video = firstVideo(readJson(path.join(BLANK, "annotations.json")));
     n.copied = fs.existsSync(path.join(BLANK, "video", path.basename(VIDEO)));
     n.tl = await page.evaluate(() => ({ empty: !!document.getElementById("tl-empty"), sync: document.getElementById("btn-sync-video").hidden }));
-    // Lane FX4: with the video the Timeline can mark the transactions; the
-    // Steps list holds no line explaining it (lane no-narration).
-    await level("steps");
-    n.note = await page.evaluate(() => ((document.getElementById("runs-pane-note") || {}).textContent || "").trim());
   } catch (x) { n.err = errText(x); }
-  record("(n) Attach video on a blank project's Timeline: the video is copied in, starts with the session (offset 0, no sync to do) and the Timeline follows it; the Steps list holds no line explaining the transactions (lane no-narration)",
-    !n.err && n.video.path === "video/" + path.basename(VIDEO) && n.video.offset_ms === 0 && n.copied && !n.tl.empty && n.tl.sync &&
-      n.note === "",
+  record("(n) Attach video on a blank project's Timeline: the video is copied in, starts with the session (offset 0, no sync to do) and the Timeline follows it",
+    !n.err && n.video.path === "video/" + path.basename(VIDEO) && n.video.offset_ms === 0 && n.copied && !n.tl.empty && n.tl.sync,
     JSON.stringify(n));
 
   // (w) Lane FX2 (validation pass 3, F14): a step without a time, in a
-  // project with a video. The step panel shows the video's start with one
-  // line saying the step has no time, never the moment the previous step's
-  // video was left at; A frame of the video waits, with the reason, until the
+  // project with a video. Its card shows the video's start with one line
+  // saying the step has no time, never the moment the previous step's video
+  // was left at; A frame of the video waits, with the reason, until the
   // analyst plays the video to the step's moment, then takes that frame.
-  // Lane FX3 (F22): the project has no recording, so the time the step has
-  // not is the video's.
   let w = {};
-  const UNTIMED = "This step has no time in the video: play the video to its moment, then Add screenshot takes that frame.";
+  const UNTIMED = "This step has no time in the video: play the video to its moment, then Add, Screenshot takes that frame.";
   const spVideo = () => page.evaluate(() => {
     const vd = document.getElementById("sp-video"), note = document.getElementById("sp-video-note");
     return { t: vd.currentTime, hidden: vd.hidden, note: note && !note.hidden ? (note.textContent || "").trim() : "",
-      play: !!document.querySelector("#sp-body .sp-play") };
+      play: !document.getElementById("btn-step-watch").hidden };
   });
   const seekPanel = (secs) => page.evaluate((t) => new Promise((res) => {
     const vd = document.getElementById("sp-video");
@@ -668,45 +635,20 @@ function xlsxRows(files, sheetName) {
     vd.currentTime = t;
   }), secs);
   const shotCount = () => page.evaluate(() => ((require("./state.js").getSession().annotations.analyst_screenshots) || []).length);
-  const refusal = () => page.waitForFunction(() => /no time in the video: play the step panel's video/.test((document.getElementById("toast") || {}).textContent || ""),
+  const refusal = () => page.waitForFunction(() => /no time in the video: play the video to its moment first/.test((document.getElementById("toast") || {}).textContent || ""),
     null, { timeout: T });
   try {
     await level("steps");
-    // Plan D2: below 1440 px the selection opens no panel, and a step without
-    // a time has no Play: A frame of the video, refused with its reason,
-    // opens the panel on the step (in the place of the step list) at the
-    // video's start, where it can be played to the step's moment.
-    w.narrow = await page.evaluate(() => !require("./views/step-panel.js").standsBeside(window.innerWidth));
     await selectStep(stepId(NAMES[0]));
-    if (w.narrow) {
-      w.closedOnRow = await page.evaluate(() => document.getElementById("step-panel").hidden);
-      await shotMenu("video_frame");
-      await refusal();
-    }
-    await page.waitForFunction(() => {
-      const vd = document.querySelector("#step-panel:not([hidden]) #sp-video[src]");
-      return !!(vd && vd.readyState >= 1 && !vd.seeking);
-    }, null, { timeout: T });
+    await page.waitForFunction(() => { const vd = document.querySelector("#sp-video[src]"); return !!(vd && vd.readyState >= 1 && !vd.seeking); }, null, { timeout: T });
     w.movedTo = await seekPanel(12);
-    if (w.narrow) {
-      await page.locator("#btn-sp-close").click({ timeout: T });
-      await page.evaluate(() => document.getElementById("toast").classList.remove("show"));
-    }
     await selectStep(stepId(NAMES[3]));
     w.before = await shotCount();
-    if (w.narrow) {
-      await shotMenu("video_frame");
-      await refusal();
-      w.refused = { toast: await page.evaluate(() => document.getElementById("toast").textContent), count: await shotCount() };
-      w.inList = await page.evaluate(() => require("./views/step-panel.js").inList());
-    }
     await page.waitForFunction(() => { const vd = document.getElementById("sp-video"); return !vd.seeking && vd.currentTime === 0; }, null, { timeout: T });
     w.next = await spVideo();
-    if (!w.narrow) {
-      await shotMenu("video_frame");
-      await refusal();
-      w.refused = { toast: await page.evaluate(() => document.getElementById("toast").textContent), count: await shotCount() };
-    }
+    await shotMenu("video_frame");
+    await refusal();
+    w.refused = { toast: await page.evaluate(() => document.getElementById("toast").textContent), count: await shotCount() };
     w.playedTo = await seekPanel(6);
     await shotMenu("video_frame");
     await page.waitForFunction((k) => ((require("./state.js").getSession().annotations.analyst_screenshots) || []).length === k + 1, w.before, { timeout: T });
@@ -714,14 +656,10 @@ function xlsxRows(files, sheetName) {
     w.shot = { source: shot.source, onStep: shot.step_id === stepId(NAMES[3]),
       atSec: (Date.parse(shot.at) - Date.parse(readJson(path.join(BLANK, "manifest.json")).started_at)) / 1000,
       file: fs.existsSync(path.join(BLANK, "screenshots", "analyst", shot.file)) };
-    // The step list back for what follows.
-    if (w.narrow) await page.locator("#btn-sp-close").click({ timeout: T });
   } catch (x) { w.err = errText(x); }
-  record("(w) lane FX2: a step without a time, in a project with a video: the step panel shows the video's start (not 0:12, where the previous step's video was left) with one line saying the step has no time in the video (lane FX3: never in the recording, which this project has not), and no play; A frame of the video is refused, with the reason, until the video is played to the step's moment, then saves that frame" +
-    (w.narrow ? "; plan D2: below 1440 px the selection opens no panel, and the refused frame opens it on the step in the place of the step list" : ""),
+  record("(w) lane FX2: a step without a time, in a project with a video: the step's card shows the video's start (not 0:12, where the previous step's video was left) with one line saying the step has no time in the video (lane FX3: never in the recording, which this project has not), and no play; A frame of the video is refused, with the reason, until the video is played to the step's moment, then saves that frame",
     !w.err && Math.abs(w.movedTo - 12) < 0.3 && w.next.t === 0 && !w.next.hidden && w.next.note === UNTIMED && !w.next.play &&
-      (!w.narrow || (w.closedOnRow === true && w.inList === true)) &&
-      /^This step has no time in the video: play the step panel's video to its moment first, then add the frame\./.test(w.refused.toast) &&
+      /^This step has no time in the video: play the video to its moment first, then add the frame\./.test(w.refused.toast) &&
       w.refused.count === w.before && Math.abs(w.playedTo - 6) < 0.3 &&
       w.shot.source === "video_frame" && w.shot.onStep && w.shot.file && Math.abs(w.shot.atSec - 6) < 0.5,
     JSON.stringify(w));
@@ -769,23 +707,18 @@ function xlsxRows(files, sheetName) {
   try {
     await stubOpen(VIDEO);
     await stubSave(VPROJ);
-    // Lane FX2 (validation pass 3, F3): the step panel open on the empty
-    // project's step closes as another project opens. Plan D2: below 1440 px
-    // the selection opened none: it is opened in code on the selected step
-    // (what is checked here is that it closes).
-    await page.evaluate(() => {
-      const SP = require("./views/step-panel.js"), S = require("./state.js");
-      if (!document.getElementById("step-panel").hidden || SP.standsBeside(window.innerWidth)) return;
-      SP.openForStep(S.getSession().annotations.steps.find((s) => s.step_id === S.getSelectedStepId()));
-    });
-    h.panelBefore = await page.evaluate(() => !document.getElementById("step-panel").hidden);
+    // Lane FX2 (validation pass 3, F3): the step on the page goes as another
+    // project opens.
+    h.stepBefore = await page.evaluate(() => !!document.getElementById("step-seen").dataset.stepId);
     await newProject("#btn-new-from-video");
     await opened(VPROJ);
-    h.panelAfter = await page.evaluate(() => ({ hidden: document.getElementById("step-panel").hidden }));
     await settled();
     // A project made from a video opens on the Timeline, where its work starts.
     h.levelOpened = await page.evaluate(() => ({ level: require("./state.js").getLevel(),
       lit: (document.querySelector(".view-mode-btn.active") || { dataset: {} }).dataset.level }));
+    await level("steps");
+    h.after = await page.evaluate(() => ({ step: document.getElementById("step-seen").dataset.stepId || null, seen: document.getElementById("step-seen").getClientRects().length > 0,
+      selected: require("./state.js").getSelectedStepId() || null }));
     await level("flow");
     await page.waitForFunction(() => /^Video · /.test((document.getElementById("timeline-summary") || {}).textContent || ""), null, { timeout: 30000 });
     h.manifest = readJson(path.join(VPROJ, "manifest.json"));
@@ -802,10 +735,10 @@ function xlsxRows(files, sheetName) {
     !h.err && h.manifest.source === "video" && h.video.path === "video/" + path.basename(VIDEO) && h.video.offset_ms === 0 && h.copied &&
       h.span && Math.abs((h.span.endMs - h.span.startMs) - 31900) < 2500 && h.tl.bands === 0 && h.tl.ticks > 2 && h.tl.sync && h.tl.step,
     JSON.stringify(h));
-  record("(h2) lane FX2: the step panel, open on a step of the empty project, closes as the video project opens, and the video project opens on the Timeline",
-    !h.err && h.panelBefore === true && !!h.panelAfter && h.panelAfter.hidden === true &&
+  record("(h2) lane FX2: the step on the page goes as the video project opens (no step chosen, nothing of it left), and the video project opens on the Timeline",
+    !h.err && h.stepBefore === true && !!h.after && h.after.step === null && !h.after.seen && h.after.selected === null &&
       !!h.levelOpened && h.levelOpened.level === "flow" && h.levelOpened.lit === "flow",
-    JSON.stringify({ before: h.panelBefore, after: h.panelAfter, opened: h.levelOpened }));
+    JSON.stringify({ before: h.stepBefore, after: h.after, opened: h.levelOpened }));
   await page.screenshot({ path: path.join(__dirname, "companion-smoke-video.png") }).catch(() => {});
 
   // (h3) Lane FX3: a project made from a video draws its Timeline with its
@@ -866,13 +799,11 @@ function xlsxRows(files, sheetName) {
       return ((s.stats && s.stats.case_stats) || []).length === 2 && !document.getElementById("run-status"); }, null, { timeout: 120000 });
     i.runs = ((await session()).stats.case_stats || []).map((r) => ({ label: r.label, implicit: !!r.implicit }));
     await level("steps");
-    i.note = await page.evaluate(() => ((document.getElementById("runs-pane-note") || {}).textContent || "").trim());
-    i.titles = await page.$$eval("#step-list .run-group .run-title", (els) => els.map((e) => (e.textContent || "").trim()));
+    i.titles = await page.$$eval("#tx-chips .tx-chip[data-case-id]", (els) => els.map((e) => e.title.replace(/( \(|:).*$/, "")));
   } catch (x) { i.err = errText(x); }
-  record("(i) two transactions marked by right-click on the video's Timeline (Start a transaction here), applied by themselves (2.0.3): the implicit run gives way to two, listed as Transaction 1 and 2, and the Steps list says each starts where it was marked",
+  record("(i) two transactions marked by right-click on the video's Timeline (Start a transaction here), applied by themselves (2.0.3): the implicit run gives way to two, each a chip on Process, Transaction 1 and 2",
     !i.err && JSON.stringify(i.runs) === '[{"label":"Order A","implicit":false},{"label":"Order B","implicit":false}]' &&
-      JSON.stringify(i.titles) === '["Transaction 1","Transaction 2"]' &&
-      i.note === "", JSON.stringify(i));
+      JSON.stringify(i.titles) === '["Transaction 1","Transaction 2"]', JSON.stringify(i));
 
   // (j) Two steps added at the playhead.
   let j = {};
@@ -929,9 +860,9 @@ function xlsxRows(files, sheetName) {
       return !!row && row.getBoundingClientRect().height > 0;
     }, target.step_id);
   } catch (x) { j2.err = errText(x); }
-  record("(j2) 2.0.1: right-click the Timeline, Add a step here adds a step; a step band's right-click marks there first (Add a step here: steps are added one after another, on the band of the one before), then, under the step's name, Open in Steps and Delete step, which deletes it (asked first); a band click then Steps shows that step selected",
+  record("(j2) 2.0.1: right-click the Timeline, Add a step here adds a step; a step band's right-click marks there first (Add a step here: steps are added one after another, on the band of the one before), then, under the step's name, Open in Process and Delete step, which deletes it (asked first); a band click then Process shows that step selected",
     !j2.err && j2.added && j2.items.includes("Add a step here") && j2.head === newestName &&
-      JSON.stringify(j2.items.slice(-4)) === JSON.stringify(["Open in Steps", "Play", "Place after a step…", "Delete step"]) &&
+      JSON.stringify(j2.items.slice(-4)) === JSON.stringify(["Open in Process", "Play", "Place after a step…", "Delete step"]) &&
       j2.deleted && j2.shown, JSON.stringify(j2));
 
   // (k) A frame of the video as a screenshot of the first step.
@@ -939,18 +870,8 @@ function xlsxRows(files, sheetName) {
   try {
     await level("steps");
     const first = (await session()).anno.steps.slice().sort((x, y) => Date.parse(x.time_range.start) - Date.parse(y.time_range.start))[0];
-    await page.evaluate(() => { const b = document.querySelector("#step-list .run-group:not(.open) .run-row"); if (b && !document.querySelector("#step-list .run-group.open .step-row")) b.click(); });
     await selectStep(first.step_id);
-    // Plan D2: below 1440 px the panel opens on Play only (then paused here,
-    // so the frame is the one moved to).
-    k.narrow = await page.evaluate(() => !require("./views/step-panel.js").standsBeside(window.innerWidth));
-    if (k.narrow) {
-      await page.locator("#step-detail #btn-step-watch").click({ timeout: T });
-      await page.waitForSelector("#step-panel:not([hidden]) #sp-video[src]", { timeout: T });
-      await page.waitForFunction(() => !document.getElementById("sp-video").paused, null, { timeout: T });
-      await page.evaluate(() => document.getElementById("sp-video").pause());
-    }
-    await page.waitForSelector("#step-panel:not([hidden]) #sp-video[src]", { timeout: T });
+    await page.waitForFunction(() => { const vd = document.querySelector("#sp-video[src]"); return !!(vd && vd.readyState >= 1 && !vd.seeking); }, null, { timeout: T });
     await page.evaluate(() => new Promise((res) => {
       const sp = document.getElementById("sp-video");
       sp.addEventListener("seeked", res, { once: true });
@@ -967,7 +888,7 @@ function xlsxRows(files, sheetName) {
       atSec: (Date.parse(shot.at) - Date.parse(readJson(path.join(VPROJ, "manifest.json")).started_at)) / 1000 };
     k.frameHash = sha1(buf);
   } catch (x) { k.err = errText(x); }
-  record("(k) Add screenshot, A frame of the video: the panel's video frame is saved as a PNG under screenshots/analyst/ with its moment",
+  record("(k) Add screenshot, A frame of the video: the frame the step's video shows is saved as a PNG under screenshots/analyst/ with its moment",
     !k.err && k.shot.source === "video_frame" && k.shot.onStep && k.shot.png && k.shot.bytes > 500 && Math.abs(k.shot.atSec - 10) < 0.5,
     JSON.stringify(k.shot || k.err));
 
@@ -1087,23 +1008,21 @@ function xlsxRows(files, sheetName) {
     y.deletable = [];
     for (const half of halves) {
       await selectStep(half.step_id);
-      y.deletable.push(await page.evaluate(() => { const b = document.getElementById("btn-step-delete"); return !!b && !b.hidden; }));
+      y.deletable.push((await P.changes()).includes("Delete step"));
+      await page.keyboard.press("Escape");
     }
     await selectStep(halves[0].step_id);
-    await page.evaluate(() => { const d = document.querySelector("#step-detail details.step-detail-more"); if (d) d.open = true; });
-    await page.locator("#btn-step-merge").click({ timeout: T });
+    await P.change("Merge with next");
     await page.waitForFunction((k) => (require("./state.js").getSession().annotations.steps || []).length === k, n, { timeout: T });
     const merged = (await session()).anno.steps.find((x) => x.step_id === halves[0].step_id) || {};
     y.merged = { state: merged.state, from: secs(merged.time_range.start), to: secs(merged.time_range.end), name: merged.name };
     await selectStep(merged.step_id);
-    y.mergedDeletable = await page.evaluate(() => { const b = document.getElementById("btn-step-delete"); return !!b && !b.hidden; });
-    // The step map, once the Map has analyzed the changed steps.
+    y.mergedDeletable = (await P.changes()).includes("Delete step");
+    await page.keyboard.press("Escape");
+    // The PDD's step map, once the project was analyzed with the changed steps.
     const BPMN = path.join(VPROJ, "process_map_step.bpmn");
-    const annoAt = fs.statSync(path.join(VPROJ, "annotations.json")).mtimeMs;
-    await level("map");
-    const by = Date.now() + 180000;
-    while (Date.now() < by && !(fs.existsSync(BPMN) && fs.statSync(BPMN).mtimeMs > annoAt)) await wait(500);
-    await page.waitForFunction(() => !require("./refmap-ui.js").mapBusy() && !require("./views/flow-view.js").analysisBusy(), null, { timeout: 180000 });
+    await page.evaluate(() => require("./views/flow-view.js").analyzeSession());
+    await settled();
     const xml = fs.readFileSync(BPMN, "utf8");
     const named = (tag) => [...xml.matchAll(new RegExp("<(?:bpmn:)?" + tag + "\\b[^>]*\\bname=\"([^\"]*)\"", "g"))].map((mm) => mm[1]);
     y.manual = named("manualTask");
@@ -1143,38 +1062,32 @@ function xlsxRows(files, sheetName) {
   const flowPane = () => page.evaluate(() => {
     const sect = document.getElementById("step-flow");
     return sect ? {
-      line: ((document.getElementById("step-flow-line") || {}).textContent || "").trim(),
+      line: [...sect.querySelectorAll("#step-flow-line li")].map((x) => [...x.children].map((y) => y.textContent.trim()).join(": ")).join("; "),
       cond: !!document.getElementById("step-only-when"),
       // 2.0.1: a row is one sentence of fields; the whole sentence is its title.
       rows: [...sect.querySelectorAll(".flow-link")].map((x) => (x.getAttribute("title") || "").trim()),
-      acts: [...sect.querySelectorAll(".step-sect-head .link-btn")].map((x) => x.textContent.trim()),
+      acts: ["btn-flow-go-to", "btn-flow-only-when"].filter((id) => document.getElementById(id)).map((id) => document.getElementById(id).textContent.trim()),
     } : null;
   });
-  // The drawn map: its events, and every edge with its label as drawn.
-  const flowMap = () => page.evaluate(() => {
-    const L = require("./process-map-levels.js");
-    const cy = document.getElementById("session-map-dfg-host").__cy;
-    if (!cy) return null;
-    const nm = (id) => (id === L.START ? "start" : id === L.END ? "end" : id);
-    const box = (e) => e.boundingBox({ includeLabels: true, includeMainLabels: true, includeNodes: false, includeEdges: false,
-      includeSourceLabels: false, includeTargetLabels: false });
-    const hit = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
-    const labelled = cy.edges().filter((e) => !!e.data("label"));
-    const overlaps = [];
-    labelled.forEach((e) => {
-      cy.nodes().forEach((n) => { if (hit(box(e), n.boundingBox({ includeLabels: true }))) overlaps.push(e.data("label") + " / " + nm(n.id())); });
-      labelled.forEach((f) => { if (f !== e && hit(box(e), box(f))) overlaps.push(e.data("label") + " / " + f.data("label")); });
-    });
-    return {
-      events: cy.nodes().filter((n) => n.data("kind") === "event").map((n) => nm(n.id())).sort(),
-      edges: cy.edges().map((e) => ({ from: nm(e.data("source")), to: nm(e.data("target")), label: e.data("label") || null,
-        full: e.data("fullLabel") || null, observed: !!e.data("observed"), drawn: String(e.style("label") || ""),
-        dashed: e.style("line-style") === "dashed", font: parseFloat(e.style("font-size")) })),
-      // The label boxes the overlap test uses (an empty box would pass it vacuously).
-      boxes: labelled.map((e) => { const b = box(e); return [Math.round(b.w), Math.round(b.h)]; }),
-      overlaps,
-    };
-  });
+  // The drawn map: each way from a box (or Start) to the next one through the
+  // gateways between them, with the conditions said on it, and whether any
+  // transaction went it (a way none went is dashed).
+  const flowMap = async () => {
+    await P.map();
+    const d = await P.drawing();
+    const untaken = new Set(await page.evaluate(() => { const v = document.getElementById("map-asis-canvas").__bpmnViewer, c = v.get("canvas");
+      return v.get("elementRegistry").filter((e) => e.waypoints && c.hasMarker(e, "pdt-untaken")).map((e) => e.id); }));
+    const by = new Map(d.nodes.map((x) => [x.id, x]));
+    const nm = (x) => (x.type === "StartEvent" ? "start" : x.type === "EndEvent" ? "end" : x.name);
+    const isGate = (x) => /Gateway$/.test(x.type);
+    const edges = [];
+    const go = (from, id, label, dashed, seen) => { for (const f of d.flows.filter((q) => q.from === id && !seen.has(q.id))) {
+      const to = by.get(f.to), l = [label, f.name].filter(Boolean).join(" / "), da = dashed || untaken.has(f.id);
+      if (isGate(to)) go(from, f.to, l, da, new Set([...seen, f.id])); else edges.push({ from: nm(from), to: nm(to), label: l || null, dashed: da });
+    } };
+    for (const x of d.nodes) if (x.type !== "TextAnnotation" && !isGate(x)) go(x, x.id, "", false, new Set());
+    return { edges, ends: d.nodes.filter((x) => x.type === "EndEvent").map((x) => x.name).sort(), starts: d.nodes.filter((x) => x.type === "StartEvent").length };
+  };
   const edgeIn = (mp, a, b) => ((mp && mp.edges) || []).find((e) => e.from === a && e.to === b) || null;
 
   let o = {};
@@ -1184,20 +1097,16 @@ function xlsxRows(files, sheetName) {
     await opened(FLOWP);
     await settled();
     await level("steps");
-    for (const n of FN) {
-      await page.click("#btn-add-manual-step");
-      await prompt(n);
-      await page.waitForFunction((name) => [...document.querySelectorAll("#step-list .step-row .step-name")].some((x) => x.textContent === name), n, { timeout: T });
-    }
+    await addSteps(FN);
     const all = (await session()).anno.steps;
     for (const n of FN) ids[n] = (all.find((x) => x.name === n) || {}).step_id;
     o.panes = [];
     for (const n of FN) { await selectStep(ids[n]); o.panes.push(await flowPane()); }
   } catch (x) { o.err = errText(x); }
-  record("(o) C17 + 2.0.1: four steps added by hand; each step's Flow line is one line naming the step after it, with Only when and Decision",
+  record("(o) C17 + 2.0.1: four steps added by hand; each step's What happens next is one line naming the step after it, and Add offers Decision and Condition",
     !o.err && o.panes.length === 4 &&
-      JSON.stringify(o.panes.map((q) => q && q.line)) === JSON.stringify(["Then: " + FN[1], "Then: " + FN[2], "Then: " + FN[3], "Then: the end"]) &&
-      o.panes.every((q) => q && !q.cond && !q.rows.length && JSON.stringify(q.acts) === JSON.stringify(["Only when…", "Decision…", "Place after…"])),
+      JSON.stringify(o.panes.map((q) => q && q.line)) === JSON.stringify(["Then: 2. " + FN[1], "Then: 3. " + FN[2], "Then: 4. " + FN[3], "Then: The end of the process"]) &&
+      o.panes.every((q) => q && !q.cond && !q.rows.length && JSON.stringify(q.acts) === JSON.stringify(["Decision", "Condition"])),
     JSON.stringify(o));
 
   let p = {};
@@ -1239,7 +1148,7 @@ function xlsxRows(files, sheetName) {
     while (!(p.disk = onDisk())[2].links && Date.now() < deadline) await wait(200);
   } catch (x) { p.err = errText(x); }
   record("(p) C17: Only when on step 2, Go to step 2 on step 4 and Go to End the process on step 3: the dropdown lists the transaction's other steps in order, numbered, and End the process; each row reads where it goes; annotations.json holds only_when and the links by step id, and the steps stay added",
-    !p.err && p.step2.cond && p.step2.line === "Then: " + FN[2] &&
+    !p.err && p.step2.cond && p.step2.line === "Then: 3. " + FN[2] &&
       JSON.stringify(p.options.map((x) => x.text)) === JSON.stringify(["Choose a step or the end", "1. Receive the order email",
         "2. Check the customer", "3. Enter the sales order in SAP", "End the process"]) && p.options[0].disabled &&
       JSON.stringify(p.step4.rows) === JSON.stringify(["Goes back to step 2, Check the customer, when " + LOOP]) &&
@@ -1252,45 +1161,17 @@ function xlsxRows(files, sheetName) {
       ]),
     JSON.stringify(p));
 
-  // (q) The step panel: the step's flow in one line. Plan D2: on Steps the
-  // editor beside it holds the flow (its rows, checked above), so the panel
-  // there has no flow line; on the Map a box opens the panel with it.
-  let q = {};
-  try {
-    await selectStep(ids[FN[3]]);
-    await wait(400);
-    q.onSteps = await page.evaluate(() => ({ panel: !document.getElementById("step-panel").hidden,
-      flow: !!document.querySelector("#step-panel:not([hidden]) #sp-flow"), editor: !!document.querySelector("#step-detail .step-flow") }));
-    await level("map");
-    await showRuns();
-    await page.waitForFunction(() => { const h = document.getElementById("session-map-dfg-host"); return !!(h && h.__cy && h.getClientRects().length); }, null, { timeout: T });
-    await page.evaluate((id) => { document.getElementById("session-map-dfg-host").__cy.getElementById(id).emit("tap"); }, FN[3]);
-    await page.waitForSelector("#step-panel:not([hidden]) #sp-flow", { timeout: T });
-    q.line = await page.evaluate(() => document.getElementById("sp-flow").textContent.trim());
-  } catch (x) { q.err = errText(x); }
-  record("(q) C17: the step panel on the Map shows the step's flow in one short line; plan D2: on Steps it shows none (the editor's Flow has it)",
-    !q.err && q.line === "Goes back to step 2 when " + LOOP && !q.onSteps.flow && q.onSteps.editor, JSON.stringify(q));
-
-  // (r) The live map.
+  // (r) The map of the Process page.
   let r = {};
-  try {
-    await level("map");
-    await showRuns();
-    await page.waitForFunction(() => { const h = document.getElementById("session-map-dfg-host"); return !!(h && h.__cy && h.__cy.edges().length && h.getClientRects().length); }, null, { timeout: T });
-    await wait(600);
-    r = await flowMap();
-  } catch (x) { r.err = errText(x); }
+  try { r = await flowMap(); } catch (x) { r.err = errText(x); }
   await page.screenshot({ path: path.join(__dirname, "companion-smoke-flow-map.png") }).catch(() => {});
   const into2 = edgeIn(r, FN[0], FN[1]), around2 = edgeIn(r, FN[0], FN[2]), loop = edgeIn(r, FN[3], FN[1]), early = edgeIn(r, FN[2], "end");
-  record("(r) C17: the live map draws Start and End, the decision (the condition on the line into step 2, a dashed otherwise around it), the loop back from step 4 and the early end from step 3, each labelled on its line (whole in the tooltip), and no label lies over a box or another label",
-    !r.err && JSON.stringify(r.events) === '["end","start"]' && r.edges.length === 8 &&
-      into2 && into2.label === "the customer is new" && into2.observed && !into2.dashed &&
-      around2 && around2.label === "otherwise" && !around2.observed && around2.dashed &&
-      loop && loop.full === LOOP && !loop.observed && loop.dashed &&
-      early && early.label === "the order is rejected" && !early.observed && early.dashed &&
-      !!edgeIn(r, "start", FN[0]) && !!edgeIn(r, FN[3], "end") &&
-      r.edges.filter((e) => e.label).every((e) => e.drawn === e.label && e.font >= 10) &&
-      r.boxes.length === 4 && r.boxes.every(([w, h]) => w > 20 && h > 8) && r.overlaps.length === 0,
+  record("(r) C17: the map draws Start and its ends, the decision (the condition on the line into step 2, a way around it), the loop back from step 4 and the early end from step 3, each condition on its line; nothing was recorded here, so no way is dashed",
+    !r.err && r.starts === 1 && r.edges.length === 8 &&
+      into2 && /the customer is new/.test(into2.label || "") && around2 &&
+      loop && (loop.label || "").includes(LOOP) && early && r.edges.every((e) => !e.dashed) &&
+      ((early.label || "") + r.ends.join()).includes("the order is rejected") &&
+      !!edgeIn(r, "start", FN[0]) && !!edgeIn(r, FN[3], "end"),
     JSON.stringify(r));
 
   // (s) Undo covers every change: the early end's when, then the link.
@@ -1314,7 +1195,7 @@ function xlsxRows(files, sheetName) {
   } catch (x) { su.err = errText(x); }
   record("(s) C17: Ctrl+Z takes the early end's when back, then its link, and the map loses the path; Ctrl+Y redoes both",
     !su.err && su.one.links[0].to === "end" && su.two.links === undefined && su.map === null &&
-      su.back && su.back.label === "the order is rejected",
+      !!su.back,
     JSON.stringify(su));
 
   // (t) Hiding a step that a link goes to drops the link, said once.
@@ -1331,7 +1212,7 @@ function xlsxRows(files, sheetName) {
       });
       window.__flowToastObs.observe(el, { childList: true, characterData: true, subtree: true, attributes: true });
     });
-    await page.click("#btn-step-hide");
+    await P.change("Hide step");
     await untilStep(ids[FN[1]], (st) => st.state === "hidden");
     await wait(500);
     t.toasts = await page.evaluate(() => { window.__flowToastObs.disconnect(); return window.__flowToasts.slice(); });
@@ -1567,7 +1448,7 @@ function xlsxRows(files, sheetName) {
       F.a = await page.evaluate((sid) => {
         const el = document.activeElement;
         return { value: el.value, selected: el.selectionStart === 0 && el.selectionEnd === el.value.length,
-          panel: document.getElementById("step-panel").hidden && document.querySelector("#tp-tab-steps").getAttribute("aria-selected") === "true",
+          panel: document.querySelector("#tp-tab-steps").getAttribute("aria-selected") === "true",
           row: (document.getElementById("tp-editor") || { dataset: {} }).dataset.stepId === sid,
           shotInRow: document.querySelectorAll("#tp-editor .step-shot-card").length };
       }, first.step_id);
@@ -1628,10 +1509,9 @@ function xlsxRows(files, sheetName) {
       await wait(500);
       F.c.redone = { shots: (await shots()).length, file: fs.existsSync(path.join(shotsDir, newestShot.file)) };
       // (d) A step whose picture was removed offers "Use the video at
-      // m:ss" in the editor, in Steps and in the pane; one click takes it.
+      // m:ss" in the editor, on Process and in the pane; one click takes it.
       await level("steps");
-      await page.evaluate(() => { const b = document.querySelector("#step-list .run-group:not(.open) .run-row"); if (b && !document.querySelector("#step-list .run-group.open .step-row")) b.click(); });
-      await page.locator('#step-list .step-row[data-step-id="' + first.step_id + '"] .step-name').click({ timeout: T });
+        await page.locator('#step-list .step-row[data-step-id="' + first.step_id + '"] .step-name').click({ timeout: T });
       await page.waitForFunction((sid) => require("./state.js").getSelectedStepId() === sid, first.step_id, { timeout: T });
       await wait(300);
       F.a.inSteps = await page.evaluate(() => ({ name: (document.getElementById("step-name") || {}).value, desc: (document.getElementById("step-desc") || {}).value }));
@@ -1662,7 +1542,7 @@ function xlsxRows(files, sheetName) {
       await page.waitForSelector("#tp-editor .step-shot-card", { timeout: T });
       F.d.panelShows = await page.evaluate(() => !document.querySelector("#tp-editor #btn-step-use-video"));
     } catch (x) { F.err = errText(x); }
-    record("(F1) lane E-1, lane PANE: paused, S adds a step and the pane beside the video opens it in place (the step panel stays closed) with its name focused and selected; typing a name and Enter names it and leaves the field; the description typed in the pane is the step's; Steps then shows both, with no visit to Steps in between",
+    record("(F1) lane E-1, lane PANE: paused, S adds a step and the pane beside the video opens it in place with its name focused and selected; typing a name and Enter names it and leaves the field; the description typed in the pane is the step's; Steps then shows both, with no visit to Steps in between",
       !F.err && F.a.value === "Step 1" && F.a.selected && F.a.panel && F.a.row &&
         !!F.a.afterEnter && F.a.afterEnter.tag !== "INPUT" && F.a.afterEnter.tag !== "TEXTAREA" && F.a.described &&
         !!F.a.inSteps && F.a.inSteps.name === "Take the call" && F.a.inSteps.desc === "Note who calls and what they order.",
@@ -1736,12 +1616,14 @@ function xlsxRows(files, sheetName) {
         return { id: document.getElementById("tp-editor").dataset.stepId, pos: nav(".tp-pos").textContent,
           prev: nav(".tp-prev").getAttribute("aria-disabled"), next: nav(".tp-next").getAttribute("aria-disabled"),
           prevTitle: nav(".tp-prev").title, nextTitle: nav(".tp-next").title, steps: nav(".tp-open-steps").textContent, stepsTitle: nav(".tp-open-steps").title,
-          verbs: [...document.querySelectorAll("#tp-steps .tp-verb")].filter((b) => !b.hidden).map((b) => b.textContent + (b.disabled ? " (off)" : "")),
-          panel: document.getElementById("step-panel").hidden,
           video: document.getElementById("video").paused,
           tl: Math.round(document.getElementById("timeline-scroll").getBoundingClientRect().width) };
       });
       G.open2 = await opened();
+      await page.locator("#tp-editor #btn-step-change").click({ timeout: T });
+      G.open2.verbs = await P.menuItems();
+      await page.keyboard.press("Escape");
+      await page.waitForSelector("#step-ctx-menu", { state: "detached", timeout: T });
       await page.locator("#tp-steps .tp-prev").click({ timeout: T });
       await page.waitForFunction((id) => document.getElementById("tp-editor").dataset.stepId !== id, G.open2.id, { timeout: T });
       G.first = await opened();
@@ -1795,12 +1677,12 @@ function xlsxRows(files, sheetName) {
         TT.tabs[0] === "Steps (5)",
       JSON.stringify(G.err ? G : { pasted: P2, oneLeft: O1.hint, timed: TT }));
     const o2 = G.open2 || {}, f1 = G.first || {}, la = G.last || {};
-    record("(G3) lane PANE item 3: Down then Enter opens the second step in place (Step 2, its number in the PDD), the step panel closed and the video still paused; Previous opens the first (Previous disabled there), Next disabled on the last, each with its tooltip; Split..., Merge with next, Hide step under it; Escape goes back to the list, the focus on the row it was opened from (the second); Open in Steps selects the step in Steps",
-      !G.err && G.down === (TT.rows[1] || {}).id && o2.id === G.down && o2.pos === "Step 2" && o2.prev === null && o2.next === null && o2.panel && o2.video &&
+    record("(G3) lane PANE item 3: Down then Enter opens the second step in place (Step 2, its number in the PDD), the video still paused; Previous opens the first (Previous disabled there), Next disabled on the last, each with its tooltip; Change this step's menu holds Merge with next, Hide step and Delete step; Escape goes back to the list, the focus on the row it was opened from (the second); Open in Process selects the step there",
+      !G.err && G.down === (TT.rows[1] || {}).id && o2.id === G.down && o2.pos === "Step 2" && o2.prev === null && o2.next === null && o2.video &&
         f1.pos === "Step 1" && f1.prev === "true" && f1.prevTitle === "Opens the step before this one." && f1.nextTitle === "Opens the step after this one." &&
-        la.pos === "Step 5" && la.next === "true" && la.steps === "Open in Steps" &&
-        la.stepsTitle === "Opens this step in Steps." &&
-        JSON.stringify(o2.verbs.slice(0, 3).map((v) => v.replace(" (off)", ""))) === '["Split…","Merge with next","Hide step"]' &&
+        la.pos === "Step 5" && la.next === "true" && la.steps === "Open in Process" &&
+        la.stepsTitle === "Opens this step on the map of the process." &&
+        ["Merge with next", "Hide step", "Delete step"].every((v) => o2.verbs.includes(v)) &&
         G.escaped.focus === o2.id && !!G.inSteps && G.inSteps.sel === la.id,
       JSON.stringify(G.err ? G : { open2: o2, first: f1, last: la, escaped: G.escaped && G.escaped.focus, inSteps: G.inSteps }));
     record("(G4) lane PANE item 4: Notes says No notes yet while there is none, Add note adds one at the clock's moment (its row: the moment, the text, At a moment, on no step; the tab counts it), Delete takes it out and Ctrl+Z brings it back; Files says No files attached yet, with Attach file...",
@@ -2132,7 +2014,7 @@ function xlsxRows(files, sheetName) {
       JSON.stringify({ err: E.err, level: E.level, first: E.first, afterFirst: E.afterFirst }));
     record("(E2) with steps added, Write the steps counts the steps without a name of their own or a description, and its button opens Steps on the first of them",
       !E.err && !!E.added && JSON.stringify(E.added.done) === '["steps"]' && E.added.next === "written" &&
-      E.added.button === "Write the steps in Steps" && E.added.say === "2 of 2 steps have no name of their own or no description." &&
+      E.added.button === "Write the steps in Process" && E.added.say === "2 of 2 steps have no name of their own or no description." &&
       !!E.oneWritten && E.oneWritten.say === "1 of 2 steps has no name of its own or no description." &&
       E.selected.length === 2 && E.selected[0] !== E.selected[1] && !!E.written && E.written.next === "document",
       JSON.stringify({ added: E.added, oneWritten: E.oneWritten, written: E.written, selected: E.selected }));
@@ -2153,8 +2035,8 @@ function xlsxRows(files, sheetName) {
     // C26 (lane D6): the information a step uses, in a project made from a video.
     const I = E.info || {};
     const W = { add: "Adds a line for something this step uses or enters.", remove: "Takes this line out. Ctrl+Z brings it back." };
-    record("(E6) C26: Steps' editor has an Information section after the Description: with nothing yet, its heading and Add information (its tooltip) only; Add information opens a row with its name focused",
-      !E.err && !!I.empty && I.empty.head === "Information" && I.empty.rows === 0 && I.empty.add === "Add information" &&
+    record("(E6) C26: a step with nothing entered or used shows no such part; Add, Information (its tooltip) opens it after What the person does, with a row, its name focused",
+      !E.err && !!I.empty && I.empty.head === "What is entered or used" && I.empty.rows === 0 && I.empty.add === "Information" &&
       I.empty.addTitle === W.add && I.empty.afterDesc && I.focus === "info-name-new",
       JSON.stringify({ empty: I.empty, focus: I.focus }));
     record("(E7) C26: two lines typed on the first step and one on the second, each saved on Enter: three fields under the column names Information, Example and Where it goes (each field labelled by its column), Remove on each (its tooltip), the focus back on Add information, nothing outside the pane",
@@ -2193,8 +2075,8 @@ function xlsxRows(files, sheetName) {
     // C27 (lane EX): the exceptions of a step.
     const X = E.exc || {};
     const excWant = [{ when: "The stock is empty", then: "Order from the supplier" }];
-    record("(E11) C27: Steps' editor has an Exceptions section after Information: with nothing yet, its heading and Add exception (its tooltip) only; Add exception opens a row with its When focused",
-      !E.err && !!X.empty && X.empty.head === "Exceptions" && X.empty.rows === 0 && X.empty.add === "Add exception" &&
+    record("(E11) C27: a step with no exception shows no such part; Add, Exception (its tooltip) opens When something goes wrong after what is entered, with a row, its When focused",
+      !E.err && !!X.empty && X.empty.head === "When something goes wrong" && X.empty.rows === 0 && X.empty.add === "Exception" &&
       X.empty.addTitle === "Adds what happens when something goes wrong at this step, and what is done." && X.empty.afterInfo &&
       X.focus === "exc-when-new",
       JSON.stringify({ empty: X.empty, focus: X.focus }));

@@ -1,6 +1,6 @@
 """BPMN export (§8).
 
-Serializes the step map's BPMN (a pm4py BPMN object, drawn by
+Serializes the step map's BPMN (a bpmn_model.BPMN, drawn by
 bpmn_observed from the step flow edges) with a pure-Python layout, wrapped
 into rows so a long flow prints legibly on a page, with
 what contract C18 puts beside the tasks (their kinds, the system each is
@@ -16,7 +16,7 @@ import math
 import re
 import xml.etree.ElementTree as ET
 
-# Map PM4Py BPMN node classes -> BPMN 2.0 XML element local-names.
+# Map bpmn_model node classes -> BPMN 2.0 XML element local-names.
 _NODE_TAG = {
     "StartEvent":             "startEvent",
     "EndEvent":               "endEvent",
@@ -45,6 +45,7 @@ _BPMNDI_NS = "http://www.omg.org/spec/BPMN/20100524/DI"
 _DC_NS = "http://www.omg.org/spec/DD/20100524/DC"
 _DI_NS = "http://www.omg.org/spec/DD/20100524/DI"
 _XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
+_PDT_NS = "http://process-discovery-tracker/bpmn"
 _XML_ID_BAD = re.compile(r"[^A-Za-z0-9_\-]")
 
 # Shape dimensions for the layout. Tasks and subprocesses get one
@@ -131,7 +132,7 @@ _EVENT_NAME_GAP = 3   # an end event's thick circle reaches 2 px below its box
 # when a label is there) into the end of the mark's lower hook. Its ids are
 # TextAnnotation_waste_<k> and Association_waste_<k>, so the viewer never
 # takes it for a step's notes, which the PDD's pictures leave out
-# (asis-links.isStepNote). The system labels are TextAnnotation_system_<k>
+# (map-links.isStepNote). The system labels are TextAnnotation_system_<k>
 # and Association_system_<k>; the one label of a map whose every task is
 # done in one system is TextAnnotation_system, joined to nothing.
 _WASTE_TEXT = "Waste"
@@ -426,8 +427,7 @@ def _layout_full(node_ids: list[str], edges: list[tuple[str, str]],
                  label_room: bool = False,
                  above: dict[str, int] | None = None,
                  below: dict[str, int] | None = None,
-                 min_width: dict[str, int] | None = None,
-                 one_row: bool = False) -> _Layout:
+                 min_width: dict[str, int] | None = None) -> _Layout:
     """Hierarchical left-to-right layout, wrapped into rows.
 
     1. Rank nodes into columns by longest path over the acyclic forward
@@ -450,10 +450,7 @@ def _layout_full(node_ids: list[str], edges: list[tuple[str, str]],
     above it and its data objects or name take below it, and `min_width`
     the width its column needs for them. They stay inside the node's column,
     where no line runs (the lines keep to the gaps and the channels), and
-    each row's band grows by what they reach beyond its nodes (_row_band).
-
-    `one_row` keeps every column in one row however long the flow is: the
-    map for the screen, which pans where a page wraps."""
+    each row's band grows by what they reach beyond its nodes (_row_band)."""
     above, below, min_width = above or {}, below or {}, min_width or {}
     lay = _Layout()
     lay.rank = _ranks(node_ids, edges)
@@ -492,9 +489,8 @@ def _layout_full(node_ids: list[str], edges: list[tuple[str, str]],
         for c in range(len(crossings)):
             crossings[c] += int(all_gateways(ranks[c], ins) or all_gateways(ranks[c + 1], outs))
     by_col = {i: by_rank[r] for r, i in index.items()}
-    rows = ([list(range(len(ranks)))] if one_row else
-            _pick_rows(widths, gaps, by_col, sizes, crossings, trade=label_room,
-                       above=above, below=below))
+    rows = _pick_rows(widths, gaps, by_col, sizes, crossings, trade=label_room,
+                      above=above, below=below)
     lanes_hint = lanes_hint or {}
 
     y = _MARGIN
@@ -999,7 +995,7 @@ def export_bpmn(bpmn_obj, out_path: str, *,
                 map_done_by: str | None = None,
                 exceptions: dict | None = None,
                 repeats: set | None = None,
-                screen_path: str | None = None) -> None:
+                screen: bool = False) -> None:
     """Serialize a BPMN 2.0 file with a computed BPMNDI layout.
 
     PM4Py's built-in `write_bpmn` invokes Graphviz `dot` to compute
@@ -1063,21 +1059,23 @@ def export_bpmn(bpmn_obj, out_path: str, *,
     was before sub-processes.
 
     `repeats` holds the tasks done again right away in a transaction: each
-    carries BPMN's loop marker (standardLoopCharacteristics). `screen_path`
-    writes the same map a second time, laid out in one row (_layout_full
-    one_row): the elements and their ids are the same, only their places
-    differ.
+    carries BPMN's loop marker (standardLoopCharacteristics).
+
+    `screen` lays the map out for the Process page instead of a printed one
+    (screen_map.py): one row, the usual way straight. A flow no transaction
+    took then says so (pdt:taken="false").
     """
     ET.register_namespace("bpmn", _BPMN_NS)
     ET.register_namespace("bpmndi", _BPMNDI_NS)
     ET.register_namespace("dc", _DC_NS)
     ET.register_namespace("di", _DI_NS)
     ET.register_namespace("xsi", _XSI_NS)
+    ET.register_namespace("pdt", _PDT_NS)
     defs = ET.Element(
         f"{{{_BPMN_NS}}}definitions",
         {
             "id": "Definitions_1",
-            "targetNamespace": "http://process-discovery-tracker/bpmn",
+            "targetNamespace": _PDT_NS,
         },
     )
     proc = ET.SubElement(
@@ -1095,18 +1093,18 @@ def export_bpmn(bpmn_obj, out_path: str, *,
     planes: list[tuple[_Plane, str]] = []
     main.emit(proc, planes)
 
-    for path, one_row in ((out_path, False), (screen_path, True)):
-        if not path:
-            continue
-        root = ET.Element(defs.tag, defs.attrib)
-        root.append(proc)
-        main.draw(root, "Process_1", one_row)
-        for plane, element in planes:
-            plane.draw(root, element, one_row)
-        tree = ET.ElementTree(root)
-        if hasattr(ET, "indent"):
-            ET.indent(tree, space="  ")
-        tree.write(path, xml_declaration=True, encoding="utf-8")
+    if screen:
+        import screen_map
+        draw = screen_map.draw
+    else:
+        draw = _Plane.draw
+    draw(main, defs, "Process_1")
+    for plane, element in planes:
+        draw(plane, defs, element)
+    tree = ET.ElementTree(defs)
+    if hasattr(ET, "indent"):
+        ET.indent(tree, space="  ")
+    tree.write(out_path, xml_declaration=True, encoding="utf-8")
 
 
 # The keyword arguments of export_bpmn a sub-process's map carries (C19).
@@ -1167,6 +1165,10 @@ class _Plane:
         # these references are absent.
         self.flow_records: list[tuple[str, str, str, str]] = []
         self.flow_docs: dict[str, str] = {}
+        # For the screen's map (screen_map.py): how usual a flow is, and the
+        # flows no transaction took.
+        self.flow_weight: dict[str, tuple[int, int]] = {}
+        self.untaken: set[str] = set()
         self.incoming: dict[str, list[str]] = {nid: [] for nid in self.node_id.values()}
         self.outgoing: dict[str, list[str]] = {nid: [] for nid in self.node_id.values()}
         for i, f in enumerate(flows):
@@ -1177,6 +1179,9 @@ class _Plane:
             fid = f"flow_{i}"
             name = flow_names.get(id(f))
             self.flow_records.append((fid, sid, tid, name if isinstance(name, str) else ""))
+            self.flow_weight[fid] = getattr(f, "weight", (1, 0))
+            if getattr(f, "untaken", False):
+                self.untaken.add(fid)
             text = self.documentation.get(id(f))
             if isinstance(text, str) and text.strip():
                 self.flow_docs[fid] = text.strip()
@@ -1331,6 +1336,8 @@ class _Plane:
                      "targetRef": self._pid(tid)}
             if name:
                 attrs["name"] = name
+            if fid in self.untaken:
+                attrs[f"{{{_PDT_NS}}}taken"] = "false"
             flow_el = ET.SubElement(parent, f"{{{_BPMN_NS}}}sequenceFlow", attrs)
             if fid in self.flow_docs:
                 ET.SubElement(flow_el, f"{{{_BPMN_NS}}}documentation").text = self.flow_docs[fid]
@@ -1396,10 +1403,10 @@ class _Plane:
                           {"id": self._pid(f"Association_waste_{k}"), "associationDirection": "None",
                            "sourceRef": self._pid(nid), "targetRef": self._pid(self.waste_ids[nid])})
 
-    def draw(self, defs, element: str, one_row: bool = False) -> None:
+    def draw(self, defs, element: str) -> None:
         """Lay out this plane and add its BPMNDiagram to `defs`, its plane
         drawing `element` (the process, or the sub-process whose map this
-        is), in one row for the screen (_layout_full one_row)."""
+        is)."""
         nodes, node_id, node_cls = self.nodes, self.node_id, self.node_cls
         flow_records = self.flow_records
         sizes = {nid: _shape_size(node_cls[nid]) for nid in node_id.values()}
@@ -1408,8 +1415,7 @@ class _Plane:
         edge_list = [(s, t) for (_, s, t, _n) in flow_records]
         ids = list(node_id.values())
         splits = {sid for (_f, sid, _t, name) in flow_records if name}
-        room = {"above": self.above, "below": self.below, "min_width": self.min_width,
-                "one_row": one_row}
+        room = {"above": self.above, "below": self.below, "min_width": self.min_width}
         label_room = self.label_room
         # Route once to count each channel's lanes, then lay out with channels
         # tall enough for them and route for real.

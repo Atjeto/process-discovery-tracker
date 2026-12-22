@@ -5,7 +5,7 @@
 // folder under <userData>/handoffs, in every handler that writes a project
 // folder or runs the analysis (checked on main.js's own source, so a new
 // write handler without the guard fails here); the save state says "Read
-// only" and no report changes it; the step pane's and the document's fields
+// only" and no report changes it; the step card's and the document's fields
 // are made read only. And the hand-off's own take-back (session.js
 // takeBackLastEdit). The real viewer on a real hand-off, writing nothing to
 // disk, is in e2e/handoff-smoke.js.

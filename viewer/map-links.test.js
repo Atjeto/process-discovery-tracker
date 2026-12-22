@@ -1,16 +1,15 @@
 "use strict";
-// What a click on the As-Is map does (asis-links.js, contract C18): the
-// element dispatch on a step BPMN shaped like the pipeline's
+// What the drawing of the process map is made of (map-links.js): the element
+// dispatch on a step BPMN shaped like the pipeline's
 // (mining.export_bpmn: plain and manual tasks, and the user tasks of a copy
 // made before lane CL; a data object per attachment, the notes and the legend
 // as text annotations), read by bpmn-moddle, the
-// model bpmn-js itself reads, so a type is matched as bpmn-js matches it; and
-// the task-to-step matching by the live map's node rule.
+// model bpmn-js itself reads, so a type is matched as bpmn-js matches it.
 
 const test = require("node:test");
 const assert = require("node:assert");
 const BpmnModdle = require("bpmn-moddle");
-const L = require("./asis-links.js");
+const L = require("./map-links.js");
 
 const Moddle = BpmnModdle.default || BpmnModdle;
 // A window title's separator and the value separator the value rules cut at,
@@ -89,7 +88,7 @@ async function elements() {
   return out;
 }
 
-test("a task of any kind opens the step panel: plain and manual tasks, the user tasks of a copy made before lane CL, and the plain tasks drawn in the editor", async () => {
+test("a task of any kind is a step's box: plain and manual tasks, the user tasks of a copy made before lane CL, and the plain tasks drawn in the editor", async () => {
   const el = await elements();
   // On the main map: the level [] (C19).
   assert.deepStrictEqual(L.elementAction(el.node_1_Save), { kind: "task", name: "Salesforce" + SEP + "Order: Save order", path: [] });
@@ -104,27 +103,6 @@ test("a task of any kind opens the step panel: plain and manual tasks, the user 
     "an element without its model is no task");
 });
 
-test("a data object opens its attachment: the id from its element id, the file from the last line of its documentation, its label too", async () => {
-  const el = await elements();
-  assert.deepStrictEqual(L.elementAction(el["DataObjectReference_att-1"]), { kind: "file", id: "att-1", file: "order spec.txt" });
-  assert.deepStrictEqual(L.elementAction(el.dataLabel), { kind: "file", id: "att-1", file: "order spec.txt" },
-    "a click on the name under the file does the same");
-  assert.deepStrictEqual(L.elementAction(el.DataObjectReference_att_2), { kind: "file", id: "att_2", file: "rates.xlsx" });
-  // A data object drawn in the editor names no attachment: nothing to open.
-  assert.strictEqual(L.elementAction(el.Data_Ref_0xyz), null);
-  assert.strictEqual(L.elementAction(el["DataObject_att-1"]), null, "the data object itself is not drawn");
-});
-
-test("a note shows its whole text: the documentation when the map shows it cut, else its text; an empty note and the legend do nothing", async () => {
-  const el = await elements();
-  assert.deepStrictEqual(L.elementAction(el.TextAnnotation_1), { kind: "note", text: NOTE });
-  assert.deepStrictEqual(L.elementAction(el.TextAnnotation_2), { kind: "note", text: "Check the plant code.\nThen the rate." });
-  assert.strictEqual(L.elementAction(el.TextAnnotation_3), null);
-  assert.strictEqual(L.elementAction(el.TextAnnotation_legend), null);
-  assert.strictEqual(L.isLegend(el.TextAnnotation_legend), true);
-  assert.strictEqual(L.isLegend(el.TextAnnotation_1), false);
-});
-
 test("the flows, the events, the gateways, the associations and the canvas do nothing", async () => {
   const el = await elements();
   for (const id of ["node_0", "node_3", "node_4_End", "flow_0", "flow_1", "Association_1", "DataInputAssociation_att-1", "Property_att-1", "process"]) {
@@ -132,12 +110,6 @@ test("the flows, the events, the gateways, the associations and the canvas do no
   }
   assert.strictEqual(L.elementAction(null), null);
   assert.strictEqual(L.elementAction({}), null);
-});
-
-test("documentation: the entries on their own lines, Windows line ends read as one", () => {
-  const bo = { documentation: [{ text: "one\r\ntwo" }, { text: "  " }, { text: "three" }] };
-  assert.strictEqual(L.documentation(bo), "one\ntwo\nthree");
-  assert.strictEqual(L.documentation({}), "");
 });
 
 /* ---- Contract C19: a sub-process and its plane ------------------------------- */
@@ -185,25 +157,16 @@ async function subElements() {
   return out;
 }
 
-test("C19: a collapsed sub-process opens the panel on its node, at the level it is drawn on", async () => {
+test("C19: a collapsed sub-process is its node, at the level it is drawn on", async () => {
   const el = await subElements();
   assert.deepStrictEqual(L.elementAction(el.node_2_Save), { kind: "task", name: "Save order", path: [] });
   assert.deepStrictEqual(L.elementAction(el.Sub1_node_2_Check), { kind: "task", name: "Check the price", path: ["Save order"] });
 });
 
-test("C19: a task in a sub-process's plane opens the panel at that level: the names of the sub-processes around it", async () => {
+test("C19: a task in a sub-process's plane is that box at that level: the names of the sub-processes around it", async () => {
   const el = await subElements();
   assert.deepStrictEqual(L.elementAction(el.Sub1_node_1_Enter), { kind: "task", name: "Enter Product code", path: ["Save order"] });
   assert.deepStrictEqual(L.elementAction(el.Sub2_node_1_Call), { kind: "task", name: "Call the supplier", path: ["Save order", "Check the price"] });
-});
-
-test("C19: a file and a note in a plane work as on the main map, their ids read without the plane's prefix; the plane's legend takes no click", async () => {
-  const el = await subElements();
-  assert.deepStrictEqual(L.elementAction(el["Sub1_DataObjectReference_att-1"]), { kind: "file", id: "att-1", file: "order spec.txt" });
-  assert.deepStrictEqual(L.elementAction(el.Sub1_TextAnnotation_1), { kind: "note", text: "Check the stock first." });
-  assert.strictEqual(L.isLegend(el.Sub1_TextAnnotation_legend), true);
-  assert.strictEqual(L.elementAction(el.Sub1_TextAnnotation_legend), null);
-  assert.strictEqual(L.isLegend(el.Sub1_TextAnnotation_1), false);
 });
 
 test("lane FX2: a step's notes are the pipeline's TextAnnotation_<n> (a plane's with its prefix), never the legend or one drawn in the editor (the PDD's pictures leave them out)", async () => {
@@ -217,21 +180,6 @@ test("lane FX2: a step's notes are the pipeline's TextAnnotation_<n> (a plane's 
   const sub = await subElements();
   assert.strictEqual(L.isStepNote(sub.Sub1_TextAnnotation_1), true);
   assert.strictEqual(L.isStepNote(sub.Sub1_TextAnnotation_legend), false);
-});
-
-test("C27: a step's exceptions (TextAnnotation_exc_<k>, a plane's with its prefix) show their whole text on a click and stay on the PDD's pictures", () => {
-  const ann = (id, text, doc) => ({ id, type: "bpmn:TextAnnotation", businessObject: { id, $type: "bpmn:TextAnnotation", text,
-    documentation: doc ? [{ text: doc }] : [], $instanceOf: (t) => t === "bpmn:TextAnnotation" } });
-  const whole = "When the customer number is not found: Search the customer by name\nWhen the stock is empty";
-  for (const id of ["TextAnnotation_exc_1", "Sub2_TextAnnotation_exc_3"]) {
-    const el = ann(id, "Exception: the customer number is not found\nException: the stock is empty", whole);
-    assert.strictEqual(L.isException(el), true, id);
-    assert.strictEqual(L.isStepNote(el), false, "never a note: the PDD's pictures keep it");
-    assert.strictEqual(L.isSystemLabel(el), false);
-    assert.deepStrictEqual(L.elementAction(el), { kind: "note", text: whole });
-  }
-  assert.strictEqual(L.isException(ann("TextAnnotation_1", "A note.")), false);
-  assert.strictEqual(L.isException(ann("TextAnnotation_doneby_1", "Ana")), false);
 });
 
 test("C19: a click on the canvas of a sub-process's plane (its root, whose business object is the sub-process) does nothing", async () => {
@@ -281,55 +229,6 @@ const RUNS = [
     { step_id: "b2", name: "Search " + EM + " CUST-10852", state: "edited" },
   ],
 ];
-
-test("a task stands for the steps whose map box is its name: the box as the live map names it", () => {
-  assert.strictEqual(L.taskNode("Salesforce" + SEP + "Order: Save order", RUNS), "Salesforce" + SEP + "Order: Save order");
-  assert.strictEqual(L.taskNode("Call the customer back", RUNS), "Call the customer back", "a step added by hand");
-  // Whitespace as bpmn-js may keep it (a name on two lines) finds the box.
-  assert.strictEqual(L.taskNode("  Call the customer\nback ", RUNS), "Call the customer back");
-  // A renamed draft is its name, never the name the value rules would cut it to.
-  assert.strictEqual(L.taskNode("Salesforce" + SEP + "Account lookup: Look up the customer", RUNS),
-    "Salesforce" + SEP + "Account lookup: Look up the customer");
-  assert.strictEqual(L.taskNode("Salesforce", RUNS), null);
-  // A step that is no draft groups by its name without the case value, as on
-  // the live map: its task is "Search".
-  assert.strictEqual(L.taskNode("Search", RUNS), "Search");
-  assert.strictEqual(L.taskNode("Search " + EM + " CUST-10852", RUNS), null);
-});
-
-test("a task no step stands for matches nothing: added or renamed in the map, a hidden step, no name", () => {
-  assert.strictEqual(L.taskNode("Added in the editor", RUNS), null);
-  assert.strictEqual(L.taskNode("Notepad" + SEP + "Internal mappings.txt", RUNS), null, "the step is hidden");
-  assert.strictEqual(L.taskNode("", RUNS), null);
-  assert.strictEqual(L.taskNode(null, RUNS), null);
-  assert.strictEqual(L.taskNode("Call the customer back", null), null);
-});
-
-/* ---- The data object to its attachment ------------------------------------ */
-
-const ATTS = [
-  { id: "att-1", file: "order spec.txt", label: "Order spec", step_id: "a2" },
-  { id: "f/7 9", file: "rates.xlsx", label: "Rates", step_id: "a2" },
-  { id: "att-3", file: "", label: "no file" },
-  { id: "att-4", file: "mail.msg", label: "Mail", step_id: null },
-];
-
-test("a data object opens the attachment with its id, else the id the pipeline's key names, else the one with its file", () => {
-  const file = (id, f) => ({ kind: "file", id, file: f });
-  assert.strictEqual(L.attachmentFor(file("att-1", "order spec.txt"), ATTS), ATTS[0]);
-  assert.strictEqual(L.attachmentFor(file("f_7_9", "rates.xlsx"), ATTS), ATTS[1], "the pipeline's XML safe key of the id");
-  assert.strictEqual(L.attachmentFor(file("att-9", "mail.msg"), ATTS), ATTS[3], "attached again under another id: the file finds it");
-  assert.strictEqual(L.attachmentFor(file("", "order spec.txt"), ATTS), ATTS[0]);
-  assert.strictEqual(L.attachmentFor(file("att-1", ""), ATTS), ATTS[0]);
-});
-
-test("a data object whose attachment is gone, or that names none, opens nothing", () => {
-  assert.strictEqual(L.attachmentFor({ kind: "file", id: "att-8", file: "gone.pdf" }, ATTS), null);
-  assert.strictEqual(L.attachmentFor({ kind: "file", id: "att-3", file: "" }, ATTS), null, "an entry without a file");
-  assert.strictEqual(L.attachmentFor({ kind: "file", id: "att-1", file: "order spec.txt" }, null), null);
-  assert.strictEqual(L.attachmentFor({ kind: "note", text: "x" }, ATTS), null);
-  assert.strictEqual(L.attachmentFor(null, ATTS), null);
-});
 
 test("2.0.1: a system label, above a task or once for the map, is part of the picture: no click, never a note", async () => {
   const el = await elements();

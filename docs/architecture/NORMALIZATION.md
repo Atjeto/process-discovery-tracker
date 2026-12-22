@@ -15,8 +15,7 @@ Python; it also runs from a shell. There is no Analyze button: the viewer
 runs the pipeline by itself when a session opens without a current analysis
 (none, or one from an older pipeline), after Apps outside the process,
 after a time range is left out or included again (and after an undo of
-either), on the Map when the map it shows is older than the steps, inside
-Edit as the As-Is map, and before a PDD export, a map export or a hand-off
+either), inside Draw the To-Be map, and before a PDD export, a map export or a hand-off
 when the step map is missing or older than the steps. Apply marker changes
 runs it on request; Help, Troubleshooting has Re-analyze for a stuck state.
 A project opened read only (a hand-off, contract C20) is never analyzed.
@@ -266,7 +265,7 @@ helpers in `pipeline_stages.py`, in this order:
    first stretch a moment before its Transaction 1 marker, so filing a row
    under the run open at its start lost it).
 7. **Analysis** (`_run_analysis`). `analysis.json`: what the viewer and
-   the PDD read. The transaction check (`case_quality.py`, the Map's lock and
+   the PDD read. The transaction check (`case_quality.py`, the Process page's message and
    the Checklist) and the apps the recorder saw with less detail
    (`capture_detail.py`, `coverage_caveat`, the warning on the Overview's
    project line) read the derived stream without the stretches left out of
@@ -282,9 +281,7 @@ helpers in `pipeline_stages.py`, in this order:
    as it opens when its `analysis.json` carries a lower one.
 8. **Step map, PDD and Technical details** (`_run_mining_exports`). With
    `--mine`, `bpmn_observed.py` writes `process_map_step.bpmn` from the
-   visible steps that belong to a run (below), and
-   `process_map_screen.bpmn`, the same map in one row for the Map level
-   (`mining._layout_full` `one_row`). With `--pdd-out`,
+   visible steps that belong to a run (below). With `--pdd-out`,
    `pdd_export.write_pdd` renders the PDD, and with `--tech-out`,
    `tech_details.write_tech_details` writes the workbook (only when a sheet
    after About holds a row: a project without a recording gets one once a
@@ -455,10 +452,19 @@ is a plane of the one file (`bpmn_observed._sub_process_planes`, written by
   `Sub<n>_`, n the map's place in `map_tree`'s list, so the ids are unique
   in the file.
 
-It is the file Edit as the As-Is map copies (a reference map, ADR-0019),
+It is the file Draw the To-Be map copies (a reference map, ADR-0019),
 the map the PDD prints when no As-Is copy is chosen, and the picture
 Export's Process map (image) saves then; the viewer draws each with bpmn-js.
 The pipeline never touches a copy.
+
+**On the screen** (contract C29, ADR-0031) the Process page draws the same
+map at every change, without an analysis: `viewer/map-draw.js` starts
+`draw_map.py <folder>` with the annotations, the transactions, the
+application names and the manifest on standard input and reads the BPMN from
+standard output. The elements are `bpmn_observed.py`'s, as in the file; the
+layout is `screen_map.py`'s, in one row. Nothing is written. The file
+`process_map_screen.bpmn` that earlier versions wrote is taken out of the
+folder when an analysis ends (`session_io._RETIRED`).
 
 ## The PDD (`pdd_export.py`)
 
@@ -546,7 +552,7 @@ gaps. The sections, in the reader's order:
    own key the reference lacks but whose name is a reference step's
    (whitespace collapsed, case ignored) is that step (2.0.1,
    `_named_alike`: the analyst named them alike, and the map already drew
-   them as one box): the rule the viewer's Steps level uses (lane FX1:
+   them as one box): the rule the viewer's Process page uses (lane FX1:
    one rule, with the same default reference transaction and the same order
    of steps that start at one moment), pinned by
    `shared/run-differences-golden.json`. The reference run is compared with
@@ -661,7 +667,7 @@ The PDD prints no analysis finding and reads no analysis stage, so a failed
 stage changes nothing in it. The notes the analyst pins to steps and moments
 (`annotations.analyst_notes`) are context in the viewer: the PDD leaves them
 out, in its text and (lane FX2) in the map pictures the viewer draws for it
-(which keep the system labels), while the Map, Export's map image and the
+(which keep the system labels), while Export's map image and the
 BPMN file show a step's notes under its task (above).
 
 ## System names (`shared/system-names.json`, contract C14)
@@ -769,6 +775,9 @@ SCHEMA.md.
 | `capture_detail.py` | `coverage_caveat` of `analysis.json`: the apps the recorder saw with less detail, with one plain claim the Overview shows. |
 | `mining.py` | The pure-Python BPMN writer and layout (`export_bpmn`: task kinds, the system labels (a map's one label placed where the legend was), the Done by labels under the tasks (C25; a map's one label placed clear of the system's), notes, data objects and the Waste marks placed with the rest, a gateway's flows from its corners; one `_Plane` per map, a sub-process's map written inside its collapsed `bpmn:subProcess` and drawn in a diagram of its own, C19); only the step map uses it. |
 | `bpmn_observed.py` | The step map from the runs' visible steps: the chain, the mined model or the step flow edges, with its documentation, event and branch names, early ends, what C18 and C25 add beside the tasks (`_map_extras`: the task kinds, the system and Done by labels), and a plane per sub-process (`_sub_process_planes`, C19). |
+| `bpmn_model.py` | The few classes of a map the writer needs (nodes, flows, traces), under PM4Py's names, so a map is drawn without loading that library. |
+| `draw_map.py` | Contract C29: the step map for the screen, from the steps as the viewer holds them (JSON on standard input) to BPMN on standard output; writes nothing in the folder. |
+| `screen_map.py` | Contract C29: that map's layout, one row: the usual way straight, what happens only sometimes above it, an early end just under it, a loop back under everything. |
 | `step_flow.py` | The step flow of contract C17, pure (no pm4py): `flow_edges` (the rule the viewer's map shares, pinned by `shared/flow-links-golden.json`), `changes_map`, `declares_flow`, and a step's `condition_of`, `links_of` and `node_of` (the map node: a drafted step, `draft_key`, or a drafted sub-step, `action_key`, is its name). |
 | `sub_process_maps.py` | Contract C19, pure (no pm4py): `map_tree`, the maps a project holds (the main one, then one per sub-process, depth first), each with its path of nodes, its number and the traces it is drawn from, pinned with the viewer by `shared/sub-process-maps-golden.json`. The step map's planes and the PDD's chapters read it. |
 | `pdd_export.py` | The PDD (above), its half of the differences rule (`_collapse_merged`, `_named_alike`), and `rekey_pairs` (the re-keyed data, which the Technical details lists with its values). |

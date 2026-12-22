@@ -7,7 +7,7 @@
  *
  * A band is coloured by its application and named by its system: the one
  * vocabulary of systems (shared/system-names.json, contract C14), so a
- * Chrome window on Salesforce reads "Salesforce", as in the step pane, the
+ * Chrome window on Salesforce reads "Salesforce", as in the step card, the
  * map and the PDD.
  */
 

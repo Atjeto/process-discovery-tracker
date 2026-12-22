@@ -163,7 +163,7 @@ function renderScreenshots() {
       card.appendChild(img);
     }
     // One clock (AD-26): the time since the recording started, as the
-    // timeline, the markers and the step pane show it.
+    // timeline, the markers and the step card show it.
     const stamp = document.createElement("div");
     stamp.className = "stamp";
     stamp.textContent = sinceStart(s.timestamp, origin);

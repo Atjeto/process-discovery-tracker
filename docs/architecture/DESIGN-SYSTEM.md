@@ -11,10 +11,9 @@
 | Source | Holds |
 |---|---|
 | [`viewer/styles.css`](../../viewer/styles.css) | Every rule: one global stylesheet, no preprocessor, no modules. `:root` holds the light tokens, `:root[data-theme="dark"]` the dark overrides; `@font-face` blocks load the self-hosted fonts |
-| [`viewer/theme.js`](../../viewer/theme.js) | Theme state, persistence (`localStorage` `pdt.theme`), the `onChange` bus, and the two JS palettes: the per-app band colours and the process map's colour snapshot |
+| [`viewer/theme.js`](../../viewer/theme.js) | Theme state, persistence (`localStorage` `pdt.theme`), the `onChange` bus, and the JS palette of the per-app band colours |
 | [`viewer/fonts/`](../../viewer/fonts/) | Self-hosted woff2: `plus-jakarta-sans.woff2`, `jetbrains-mono.woff2` (variable fonts) |
 | [`viewer/views/flow-view-apps.js`](../../viewer/views/flow-view-apps.js) `appColor()` | The timeline's per-app band colours, from `theme.js` |
-| [`viewer/dfg-viewer.js`](../../viewer/dfg-viewer.js) | The process map's colours, from `theme.js` |
 
 Colour is split: a CSS token layer for chrome (both themes), plus JS
 palettes for data marks that cannot read CSS variables, all owned by
@@ -124,7 +123,7 @@ does not fit, the layout changes, not the floor.
 | 12px | **the floor**: overline labels (uppercase, `letter-spacing: 0.4px`, 600, `--fg-3`; section titles, the pane titles `.editor-pane-title` and `h3`), secondary text, mono data values (`.run-meta`), hints, badges and chips, the Timeline's lane names, ticks and band labels, controls and buttons | 400 to 600 |
 | 13px | **body** (the `html` base) and emphasized labels | 400 / 600 |
 | 14px | icon buttons (mono glyphs), dialog titles | 400 to 600 |
-| 15 to 16px | pane titles (the step panel's step name, `h2`) | 600 |
+| 15 to 16px | pane titles (`h2`) | 600 |
 
 Larger sizes are glyphs only, never text: the empty state's icon, the
 no-video icon, a list's remove cross.
@@ -155,8 +154,8 @@ byte-copies) by hand in the same commit.
 
 - **Cards and panels**: `--bg-2` (white) fill, `var(--shadow)`, sharp
   `var(--radius)` corners. The timeline pane, the Timeline's side panel,
-  the Steps panes, the Map panel and the Overview's sections follow this;
-  the step panel is a white column with a hairline on its left. The
+  the Process page's map and step card and the Overview's sections follow
+  this. The
   Overview's Checklist is the exception: an amber wash (`--accent-muted`)
   inside an `--accent` border.
 - **No narration** (2026-11-13): a screen holds the PM's content, the acts
@@ -178,9 +177,9 @@ byte-copies) by hand in the same commit.
   acts inside text (Attach, Replace, Remove; a section's add act beside
   its title, *Add note*, *Attach file...*; the Flow line's *Only when...*
   and *Go to...*). An act on the step or the steps themselves is a button,
-  wherever it sits: *Dissolve sub-process* is a button in the step pane
-  and in the breadcrumb (2.0.1). A quiet tool beside the main
-  work (the Steps toolbar's *Apps outside the process...*; the Map's *Fit*, *Reset layout* and *Edited maps*, and
+  wherever it sits: *Dissolve sub-process* is a button in the
+  breadcrumb. A quiet tool beside the main
+  work (the Process page's *Apps outside the process...*, *Draw the To-Be map* and *Edited maps*, and
   the edited maps' row acts) is `.tool-btn`: 12px `--fg-2` in the text
   face on no fill inside the `--rule` border, the card's fill under the
   mouse (`.tool-btn.danger` outlined in `--bad`). Text never goes in an
@@ -260,7 +259,7 @@ Lane A-1 (an accessibility pass, WCAG 2.1 AA, both themes):
   Ctrl+Z answer at once); a dialog keeps its own keys and first focus
   (Help's: its section shown in the list).
 - **A refused entry says why beside its field** (lane A-2, audit A18): a
-  time typed in Steps or in the Timeline's pane (a step's start and end, a
+  time typed in Process or in the Timeline's pane (a step's start and end, a
   transaction's *Starts at* and *Ends at*), the Timeline row's clock and an
   emptied step name. The reason is a line under the field's line
   (`.field-refusal`, `role="alert"`, 12px 600 in `--bad`: light 5.23:1 on
@@ -333,7 +332,7 @@ v1.1.0 walk-through ([docs/To-Do/ui-copy-feedback.md](../To-Do/ui-copy-feedback.
 | Retired in copy | Say instead |
 |---|---|
 | Watch, Select + seek here | *Play* (plays a step) |
-| Jump to step here, Jump to start, Jump to end | *Open in Steps* (goes to Steps), *Show on timeline* (goes to the Timeline), *Go to its start*, *Go to its end* (a moment) |
+| Jump to step here, Jump to start, Jump to end | *Open in Process* (goes to Process), *Show on timeline* (goes to the Timeline), *Go to its start*, *Go to its end* (a moment) |
 | + step (the Raw events table) | *Add step here* |
 | seek | go to (a moment) |
 | playhead | the clock's moment, the moment the video shows |
@@ -362,7 +361,6 @@ variant, reached through accessors that return the active theme's set:
 | Accessor | Consumer | Holds |
 |---|---|---|
 | `appColors()` | `views/flow-view-apps.js` `appColor()` | per-app cycling palette + fixed colours for known executables |
-| `dfgStyleTokens()` | `dfg-viewer.js` | the map's hex snapshot, mirroring the `:root` tokens |
 
 Timeline **activity bands** are painted with the solid per-app colour and
 carry white labels; each palette colour is deep enough that white text
@@ -383,31 +381,25 @@ task: its hand marker says so, and it gets no label. A process manager
 changes a label by typing in the map editor or any BPMN tool; no editor
 could change the colours the map carried before (`bioc:fill`,
 `bioc:stroke` and a legend naming them), so an edited map kept the wrong
-ones. The labels are part of the picture: the Map's click does nothing on
-one (`asis-links.js` `isSystemLabel`), and the PDD's pictures keep them.
+ones. The labels are part of the picture: a click does nothing on
+one (`map-links.js` `isSystemLabel`), and the PDD's pictures keep them.
 Like the rest of the map, they are drawn in bpmn-js's default look on the
 white page, the same in every place that draws the map.
 
 ## Notes
 
-- The process map (the directly-follows graph on the Map level,
-  `dfg-viewer.js`) reads its colours from `theme.js` `dfgStyleTokens()`:
-  cytoscape renders to a `<canvas>` and cannot read CSS variables, so the
-  active theme's hex snapshot is read fresh on each `render()`. Keep
-  `dfgStyleTokens()` aligned with the `:root` token blocks if the palette
-  ever changes. Its Start and End are small circles (`--bg-2` fill, an
-  `--accent` ring for Start, a thick `--fg-2` ring for End); a condition on
-  a line is boxed text at the boxes' 11px (`--bg` behind it, a `--rule`
-  border) so it reads over the lines; a path set in Steps that no
-  transaction took is dashed; a box whose step is flagged as waste has a
-  dashed border and a last line, *Waste* (lane FX2).
-- The **BPMN** maps (the vendored `bpmn-js`: the As-Is map shown on the Map
-  level, the map editor, the pictures in the PDD and Export's map image)
-  are **not** themed: they are documents, drawn on a white page in both
-  themes, and the editor's canvas stays light in the dark theme too. Lines,
-  events, text and the system labels are the library's black; since 2.0.1
-  no task of the step map carries a colour ("The step map's system labels"
-  above; an As-Is copy made before keeps the colours it had).
+- The **BPMN** maps (the vendored `bpmn-js`: the map on the Process page, the
+  map editor, the pictures in the PDD and Export's map image) are **not**
+  themed: they are documents, drawn on a light page in both themes. Lines,
+  events, text and the labels are the library's black; no task carries a
+  colour ("The step map's system labels" above; a copy made before 2.0.1
+  keeps the colours it had).
+- On the Process page only, marks stand on that drawing (`styles.css`,
+  `.map-asis-canvas`): the selected step's box filled and edged in the accent
+  (`.pdt-selected`), what the chosen transaction did not do faded
+  (`.pdt-dim`), a way no transaction took dashed (`.pdt-untaken`). The names
+  are 13px and everything else 12px in the app's font, as the layout measures
+  them (`normalization/screen_map.py` `NAME_PX`).
 - Studio Dark replaces the earlier abandoned "stratified-dark" theme. That
   theme's low-contrast translucent-tint problem (issues D1 to D3 in the
   ARCHITECTURE-ISSUES register) is addressed here: `--fg-3` is held lighter

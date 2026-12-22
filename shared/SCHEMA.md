@@ -33,7 +33,6 @@ sessions/<engagement_id>/<YYYYMMDD-HHMMSS>/
   stats.json              # pipeline outputs: see "Post-normalization artifacts"
   analysis.json
   process_map_step.bpmn   # with --mine
-  process_map_screen.bpmn # with --mine: the same map in one row, for the screen
   library.json            # the project's activity library, copied once by its first analysis (C21)
   normalize.log
   transcript/             # a copy of an imported meeting transcript (C8), if any
@@ -420,7 +419,7 @@ probe instrument:
   The pipeline preserves this key verbatim and never regenerates it.
 
 **`opened_runs`** *(array of case ids; viewer-written, AD-28)*: the other
-runs the analyst opened in Steps, where each lists its differences from the
+runs the analyst opened in Process, where each lists its differences from the
 pattern run. An opening is recorded only once every step the PDD prints is checked,
 never for the pattern run itself, not while the project's analysis runs, and
 not in a hand-off opened read only. The Overview's Checklist ticks *Review
@@ -529,14 +528,14 @@ analyst pins to a step or a moment:
 ]
 ```
 
-A note shows where its step or moment shows (the step pane, the timeline,
-the panel). Notes are context in the viewer: the PDD does not print them,
+A note shows where its step or moment shows (the step's card, the
+timeline and its pane). Notes are context in the viewer: the PDD does not print them,
 in its text or in its map pictures (the document's own Notes field,
 `document.notes`, is printed; lane FX2: the viewer draws the PDD's pictures
 without the notes). The step map (`process_map_step.bpmn`, so also its
-As-Is copy, the Map and Export's map image and BPMN file) shows the notes on
-a step's task as one text annotation under the task, joined to it
-(contract C18); a note on a moment is on no task. The key
+copies and Export's map image and BPMN file) shows the notes on a step's
+task as one text annotation under the task, joined to it (contract C18); the
+map on the Process page does not (C29); a note on a moment is on no task. The key
 is not `notes`: that one holds the product edition's Flow notes (see "Notes
 and marker edits"). Removing a note deletes its entry. The pipeline never
 writes this key and round-trips it untouched.
@@ -584,7 +583,7 @@ keys and round-trips them untouched.
 
 **`step_filters`** *(object)*: apps and windows the analyst left out of the
 analysis. `ignored_processes` is written by the viewer's *Apps outside the
-process* dialog (the Steps toolbar), and the Timeline draws those apps'
+process* dialog (the Process page), and the Timeline draws those apps'
 bands hatched (lane FX2); `ignored_window_titles` is read by the pipeline but only ever seeded
 empty by the viewer. Process names match case-insensitively with or without
 `.exe`; titles match as case-insensitive substrings. Matching interactions
@@ -721,7 +720,7 @@ stretch that closes it into the end), the rule of `step_flow.py` and
 `viewer/process-map-levels.js` pinned by `shared/flow-links-golden.json`. The viewer draws each on the Timeline and
 offers *Include again* (the entry removed, the analysis run again). A run
 with a stretch left out (each range cut to its span) says so once, first,
-in the Steps level's differences and the PDD's 4.1 ("Part of this
+in the Process page's differences and the PDD's 4.1 ("Part of this
 transaction was left out of the analysis (m:ss to m:ss)."), and the
 reference steps done inside the stretch are not listed as skipped: the rule
 of `viewer/run-differences.js` and `pdd_export.py`, pinned by
@@ -808,27 +807,17 @@ lives at `derived_maps/<map_id>.bpmn`.
   the current source's process signature differs, so an analysis that
   writes the same map in another element order (every analysis does) is no
   change; without either, when the current file's bytes hash differently
-  from `forked_from_hash`. An unknown current mark is no change. A stale
-  copy's row offers **Copy again**, and while the As-Is copy the PDD prints
-  is stale, the Map's line and the Overview's Checklist (*Check the As-Is
-  map*) say so, the Map's line with Copy again too. Copy again makes a new
-  copy of the process map as it is now, named and kinded like the stale
-  one, which opens in the editor and is kept at its first change, like
-  Edit's; then it takes the stale copy's PDD role (lane FX2). It never
-  merges, and the stale copy stays. A copy made before the step map had
-  what C18 added (`viewer/reference-maps.js` `predatesRichMap`: none of a
-  user or manual task, the legend, a colour or, since 2.0.1, a system
-  label; since C25 a Done by label counts too, and a service task, which
-  the step map drew only while C25's Automation choice existed) says that
-  Copy again brings them.
+  from `forked_from_hash`. An unknown current mark is no change. A stale copy's
+  row says so, and while the As-Is copy the PDD prints is stale, the Process
+  page's line and the Overview's Checklist (*Check the As-Is map*) say so.
 - **`pdd_role`**: `null` | `as_is` | `to_be`: which PDD slot the map fills
   (one map per slot). At export the viewer renders the copy to PNG and passes
   it as `--pdd-map-image` (As-Is, section 3.1) or `--pdd-tobe-image` (To-Be,
   section 7.1). With no As-Is copy, the viewer draws `process_map_step.bpmn`
-  the same way and passes that picture instead. The Map's "Edit as the As-Is
-  map" gives its copy the role `as_is` when no copy has it, and the Map shows
-  the `as_is` copy first, linked to the steps (a task opens its step, a data
-  object its attachment: C18).
+  the same way and passes that picture instead. *Draw the To-Be
+  map* gives its copy the role `to_be`. No As-Is copy is made any more
+  (ADR-0031): one from an earlier version keeps its role until the analyst
+  chooses *Print the process map instead*, and opens read only.
 
 **Re-analysis:** `pipeline_stages._init_existing_anno` only makes sure the
 key exists, and no stage writes it, so `reference_maps[]` and the
@@ -1052,11 +1041,8 @@ analysis, the PDD's sections 4 to 9) sees the main level only.
   column B" for one column), `action_key` `"<app>|<screen>|cells:A-F"`,
   description "Entered 20 cells, A2 to F5."; a single cell stays "Enter
   B7". A recorded step that would draft fewer than two sub-steps has
-  nothing to open (a step added by hand still opens, with `[]`): the step
-  pane disables *Open as a sub-process* with the reason
-  ("This step has one recorded action (a sheet's cells filled one after
-  another count as one), so it has no steps of its own to open.") and the
-  step menu leaves it out.
+  nothing to open (a step added by hand still opens, with `[]`): the
+  step's menu leaves the verb out.
 - **Re-analysis** keeps every subtree as it is. It stamps each sub-step,
   at every depth, with a `process_label` by the main level's rule (an
   `action_key` counts like a `draft_key`: a drafted sub-step's label is its
@@ -1269,7 +1255,7 @@ another order, a skipped reference step; a reference step that happens
 only under a condition (`only_when`) reads "Not done: <name> (only when
 <condition>)." and is no difference; a step done more often than in the
 reference, at least twice, reads "Repeated: <name>, <n> times.". A
-transaction's head in Steps counts its differences, which are exactly the
+transaction's chip in Process counts its differences, which are exactly the
 lines listed as differences (a stretch left out and a Not done line are
 said apart, above them). A step added by hand
 carries none of these fields.
@@ -1285,7 +1271,7 @@ get theirs by the same rule, at every depth, a drafted sub-step's
 [ADR-0024](../docs/adr/0024-step-grain-as-view-time-rollup.md)). The grain
 slider they once fed is cut; the keys stay and are recomputed on every run,
 so they track the current evidence. The viewer reads a step's `app` and
-`screen` from them (the step pane's Recorded line, the time per application on
+`screen` from them (the step card's Recorded line, the time per application on
 the Overview). The drafting rule's `screen` is the same value-free label. A
 step with no interactions carries `(element)`, `(screen)` and `(app)`
 placeholders.
@@ -1753,7 +1739,7 @@ read.
 ```
 
 - **`case_quality`** (`case_quality.py`): the gate for run-based surfaces
-  (the Map's lock, the Checklist). `mode` is `markers` when the session has
+  (the Process page's map, the Checklist). `mode` is `markers` when the session has
   runs from markers, `implicit` when its one run is the implicit run of a
   session without a recording (C16), else `unsegmented`; `coverage` is the
   fraction of interaction events inside a run (`null` in a session without
@@ -1774,7 +1760,7 @@ read.
   since lane FX1's cut and `coverage_caveat`, 5 since 2.0.1 cut `pdd_data`,
   `pdd_time` and `steps_signature`, 6 since the drafts are named from their
   fields, a sign-in is left out, a browser page is named by its address and
-  `process_map_screen.bpmn` is written); the viewer analyzes a project again as
+  `process_map_screen.bpmn` was written, until ADR-0031); the viewer analyzes a project again as
   it opens when the number is missing or lower (`normalize-result.js`
   `analysisNeed`).
 
@@ -1827,8 +1813,7 @@ process ends and by the next run as it starts.
 | `stats.json` | `{ activity_stats, case_stats, trace_variants, step_variants, step_stats, app_outliers, rework_loops, screenshot_hashes, meta }` |
 | `analysis.json` | `{ meta, case_quality, coverage_caveat, library_version, stage_errors, format }` |
 | `annotations.json` | The merged steps (drafts plus the analyst's steps), `process_exclusions`, `version`, `session_id`, `last_modified`; every other key as it was |
-| `process_map_step.bpmn` | With `--mine`: the step map, a BPMN 2.0 file of the transactions' visible steps laid out to print ("The step map" below), one plane per sub-process (C19). "Edit as the As-Is map" copies it; the PDD prints it, and Export saves it as an image or a BPMN file, when no As-Is copy is chosen. |
-| `process_map_screen.bpmn` | With `--mine`: the same map, element for element, laid out in one row. The Map level draws it while its process has the signature of `process_map_step.bpmn`'s, else that file. Nothing else reads it. |
+| `process_map_step.bpmn` | With `--mine`: the step map, a BPMN 2.0 file of the transactions' visible steps laid out to print ("The step map" below), one plane per sub-process (C19). *Draw the To-Be map* copies it; the PDD prints it, and Export saves it as an image or a BPMN file, when no As-Is copy is chosen. |
 | `library.json` | Once, by the first analysis given `--library` in a folder without one: the project's copy of the app's activity library (C21, above), never replaced. |
 | `normalize.log` | Rolling log of warnings and info (see [TROUBLESHOOTING.md](../docs/TROUBLESHOOTING.md)) |
 
@@ -1911,7 +1896,7 @@ the main line); the map keeps its merge gateways.
   and `TextAnnotation_legend` ("Colour by system", "Hand icon: done outside
   the systems", "Waste: a step that should not be needed") are gone, since
   no BPMN editor could change a colour. The viewer takes a system label for
-  part of the picture: a click on one does nothing (`asis-links.js`
+  part of the picture: a click on one does nothing (`map-links.js`
   `isSystemLabel`), and the PDD's pictures keep it.
 - **Who does a task** (contract C25). Under each task a short text
   annotation names who does it (the step's `done_by`, else the recording's

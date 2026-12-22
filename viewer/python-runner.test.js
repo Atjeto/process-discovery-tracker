@@ -83,14 +83,14 @@ test("transcriptImportResult: a crash without the error line says so, with its l
   assert.equal(transcriptImportResult({ code: null, stderr: "" }).error, "the transcript import stopped (no exit code)");
 });
 
-test("lane LP: Python runs with PYTHONUTF8, so its messages reach the viewer in UTF-8, at both spawns", () => {
+test("lane LP: Python runs with PYTHONUTF8, so its messages reach the viewer in UTF-8, at every spawn", () => {
   const before = process.env.PYTHONUTF8;
   const env = pythonEnv();
   assert.equal(env.PYTHONUTF8, "1");
   for (const key of Object.keys(process.env)) if (key !== "PYTHONUTF8") assert.equal(env[key], process.env[key], key);
   assert.equal(process.env.PYTHONUTF8, before, "the viewer's own environment is left as it was");
   const source = fs.readFileSync(path.join(__dirname, "python-runner.js"), "utf8");
-  assert.equal((source.match(/spawn\(/g) || []).length, 2);
-  assert.equal((source.match(/env: pythonEnv\(\)/g) || []).length, 2);
+  assert.equal((source.match(/spawn\(/g) || []).length, 3);
+  assert.equal((source.match(/env: pythonEnv\(\)/g) || []).length, 3);
   assert.ok(!source.includes("env: process.env"));
 });

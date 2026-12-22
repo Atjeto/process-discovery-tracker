@@ -294,8 +294,7 @@ def test_a_failed_case_check_is_null_and_named_in_stage_errors(tmp_path, monkeyp
 
 # ---- Lane FX1 (report 3, F4): a run that does not finish changes nothing ------
 
-OUTPUTS = ("annotations.json", "stats.json", "analysis.json", "process_map_step.bpmn",
-           "process_map_screen.bpmn")
+OUTPUTS = ("annotations.json", "stats.json", "analysis.json", "process_map_step.bpmn")
 
 
 def _snapshot(folder: Path) -> dict:

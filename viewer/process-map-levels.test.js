@@ -367,7 +367,7 @@ test("C17: a transaction whose only step is conditional gets a path from START t
   ]);
 });
 
-/* ---- Shared value rules (the Steps level uses these too) ---------------- */
+/* ---- Shared value rules (the Process page uses these too) ---------------- */
 
 test("processLabel matches the cross-language golden (Python twin must agree)", () => {
   // The same golden is asserted in normalization/test/test_process_label.py;
@@ -410,13 +410,4 @@ test("resolveStepGrainKeys mirrors the Python rules (typed field wins over nav)"
   assert.equal(k.element, "4117");      // typed field beats the Message tab
   assert.equal(k.screen, "compose");
   assert.equal(k.app, "OUTLOOK");
-});
-
-
-test("lane FX2: the boxes a step of which is flagged as waste, by the map's node rule; a hidden step marks nothing", () => {
-  const { wasteNodes } = require("./process-map-levels.js");
-  const st = (name, waste, extra) => Object.assign({ step_id: name, name, draft_key: "k|" + name, state: "edited", flags: { waste } }, extra || {});
-  assert.deepEqual(wasteNodes([[st("Check", true), st("Save", false)], [st("Check", true), st("Log", true, { state: "hidden" })]]), ["Check"]);
-  assert.deepEqual(wasteNodes([[st("Save", false)]]), []);
-  assert.deepEqual(wasteNodes(null), []);
 });

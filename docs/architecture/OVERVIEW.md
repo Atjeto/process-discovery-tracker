@@ -117,15 +117,15 @@ process-discovery-tracker/
    drafts each run's steps, merges them with the analyst's steps, and writes
    `stats.json`, `analysis.json`, `process_map_step.bpmn` and the updated
    `annotations.json` back into the folder.
-5. **Confirm and review.** The analyst confirms the reference run, then reviews
-   how each other run differs from it. Edits save to `annotations.json`; the
-   step pane's name offers the activities of the step's system from the
+5. **Check and review.** The analyst checks each step once, whichever
+   transaction it is read in (ADR-0030), then reviews how each other
+   transaction differs from the first. Edits save to `annotations.json`; the
+   step's name offers the activities of the step's system from the
    project's library.
-6. **Map.** The Map shows the map the PDD prints: `process_map_step.bpmn`,
-   or the edited As-Is copy once there is one; how the transactions ran,
-   drawn from the runs' steps, is one click away. *Edit as the As-Is map*
-   copies `process_map_step.bpmn` into an editable As-Is or To-Be map under
-   `derived_maps/`.
+6. **Map.** The Process page draws the map from the steps at every change
+   (`draw_map.py`, ADR-0031), without an analysis; `process_map_step.bpmn` is
+   the same map laid out for the PDD and the exports. *Draw the To-Be map*
+   copies that file into an editable map under `derived_maps/`.
 7. **Export.** The viewer runs the pipeline again with `--pdd-out` (and
    `--tech-out` for the Technical details) and the map pictures; the file is
    offered for saving. *Hand off...* makes the PDD and the Technical details

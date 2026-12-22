@@ -86,7 +86,7 @@ No data leaves the device unless the operator explicitly moves a session folder.
 | `setWindowOpenHandler` | `deny` on every window | Prevent any `window.open` from succeeding. |
 | `will-navigate` | Cancelled on every window | Prevent in-page navigation away from loaded HTML. |
 | `Content-Security-Policy` | strict, `connect-src 'none'` | Defense in depth: no network from renderer. |
-| `nodeIntegration` | `true` only on first-party-loaded HTML | Renderer scripts use `require()` for bpmn-js, cytoscape, and IPC. CSP and the deny-handlers above mitigate residual risk. |
+| `nodeIntegration` | `true` only on first-party-loaded HTML | Renderer scripts use `require()` for bpmn-js and IPC. CSP and the deny-handlers above mitigate residual risk. |
 | `contextIsolation` | `true` in the help window (sandboxed), `false` in interactive renderers | Help is sandboxed; others trade isolation for `require()` access to local libs. |
 | `sandbox` | `true` in the help window | The strictest mode where it's compatible with our pattern. |
 
@@ -124,7 +124,6 @@ Direct runtime dependencies are deliberately small and widely used:
 
 ### viewer
 - `bpmn-js` (BPMN diagram rendering)
-- `cytoscape` + `cytoscape-dagre` + `dagre` (DFG graph layout)
 - `electron`
 
 ### normalization (Python)

@@ -1,5 +1,5 @@
 /*
- * runs-model.js: the runs-and-steps model behind the Steps level (BA helper
+ * runs-model.js: the runs-and-steps model behind the Process page (BA helper
  * cycle, contracts C1 to C4 in .claude/agent-findings/2026-09-23_ba-helper-contracts.md).
  *
  * Pure: no DOM, no State, no IPC, so the unit tests drive it directly
@@ -240,16 +240,6 @@ function groupSteps(model, key, showHidden) {
     list = r ? r.members : [];
   }
   return showHidden ? list.slice() : list.filter((s) => s.state !== "hidden");
-}
-
-/* The step after `stepId` in its group's list (the row below it). */
-function nextInGroup(model, stepId, showHidden) {
-  const all = [...(model.runs || []).flatMap((r) => r.members), ...(model.outside || [])];
-  const step = all.find((s) => s.step_id === stepId);
-  if (!step) return null;
-  const list = groupSteps(model, groupKeyOf(step, model.runs), showHidden);
-  const i = list.findIndex((s) => s.step_id === stepId);
-  return i >= 0 && i < list.length - 1 ? list[i + 1] : null;
 }
 
 /* ---- The pattern run (C3) ------------------------------------------------ */
@@ -528,7 +518,7 @@ function _propagate(steps, step, name, field) {
    "EXCEL.EXE"): the recording's own name for it (stats.json meta.app_names,
    the names the PDD and the capture detail use), else the executable name without
    its extension, capitalized when it is a machine token. Mirrors
-   normalization/app_names.display_name. Used by the Steps level. */
+   normalization/app_names.display_name. Used by the Process page. */
 function readableApp(app, names) {
   const raw = String(app || "").trim();
   if (!raw || raw === "(app)") return "";
@@ -545,7 +535,7 @@ function readableApp(app, names) {
 
 /* Names to suggest while renaming a step in its row: the names already used
    in this project, the names the analyst gave first. Case-insensitive
-   duplicates are dropped. (The step pane's name field offers the activities
+   duplicates are dropped. (The step card's name field offers the activities
    of the library instead: library.js pickerFor.) */
 function nameSuggestions(steps) {
   const out = [];
@@ -582,10 +572,35 @@ function dropDraftIdentity(step) {
   return step;
 }
 
+/* Every time a transaction did all the steps `wanted`, as lists of positions
+   in `names` (its steps in order): one right after the other in that order
+   (`inRow`), else in any order with others between. A step done again before
+   the rest starts the time over; no position is in two of them. */
+function timesOfAll(names, wanted, inRow) {
+  const out = [];
+  if (!wanted.length) return out;
+  if (inRow) {
+    for (let i = 0; i + wanted.length <= names.length;) {
+      if (wanted.every((n, j) => names[i + j] === n)) { out.push(wanted.map((_, j) => i + j)); i += wanted.length; } else i++;
+    }
+    return out;
+  }
+  const need = new Set(wanted);
+  let at = new Map();
+  names.forEach((n, i) => {
+    if (!need.has(n)) return;
+    at.delete(n);
+    at.set(n, i);
+    if (at.size === need.size) { out.push([...at.values()].sort((a, b) => a - b)); at = new Map(); }
+  });
+  return out;
+}
+
 module.exports = {
+  timesOfAll,
   ANALYST_STATES, DRAFT_STATES, FIX_KINDS, OUTSIDE,
   byStart, visibleTree, checkedTest, stepChip, buildRuns, numberOnlyLabel, runForRange,
-  groupKeyOf, groupSteps, nextInGroup,
+  groupKeyOf, groupSteps,
   emptyFixes, defaultPatternRun, patternRun, designatePattern, recordFix, markChecked, canUncheck, markUnchecked,
   probeLine, propagateName, propagateActionName, propagateMergedName, readableApp, nameSuggestions, dropDraftIdentity,
   mergedDraftKeys, carriedMerges, sameKeyDraftsElsewhere, hideSteps, runCount,

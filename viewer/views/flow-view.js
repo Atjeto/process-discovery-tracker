@@ -48,7 +48,7 @@ const {
 } = Timeline;
 const Transcript = require("./flow-view-transcript.js");
 const AnalystUI = require("./analyst-ui.js");
-const StepPanel = require("./step-panel.js");
+const StepSeen = require("./step-seen.js");
 const Pane = require("./timeline-pane.js");
 const { ipcErrorText } = require("../project-folder.js");
 const RO = require("../read-only.js");
@@ -152,7 +152,7 @@ async function newProject(kind) {
     toast("Project made: " + path.basename(r.folder) + ". Play the video and press S, or click Add step, where each step starts.", "success");
     return;
   }
-  toast("Project made: " + path.basename(r.folder) + ". Add its steps in Steps.", "success");
+  toast("Project made: " + path.basename(r.folder) + ". Add its steps in Process.", "success");
 }
 if ($("#btn-new-from-video")) $("#btn-new-from-video").addEventListener("click", () => newProject("video"));
 if ($("#btn-new-blank")) $("#btn-new-blank").addEventListener("click", () => newProject("blank"));
@@ -178,7 +178,7 @@ let _pendingRuns = 0;                // runs asked for and not ended (queued or 
 const _analyzedOnOpen = new Set();   // folders analyzed as they opened, in this window
 
 /* Whether a run is queued or running: from the moment it is asked for, so
-   the Map (refmap-ui.js) never asks for a second one meanwhile. */
+   Draw the To-Be map (refmap-ui.js) never asks for a second one meanwhile. */
 function analysisBusy() {
   return _pendingRuns > 0;
 }
@@ -196,7 +196,7 @@ function showAnalysisFailure(sentence) {
   host.open = true;
 }
 
-/* The pages that wait for an analysis (the Overview's note, the Map's lock,
+/* The pages that wait for an analysis (the Overview's note, the Process page's line,
    the empty Steps list) say whether one is running, failed or was cancelled.
    They are rendered again when that changes, and only while the recording has
    no analysis to show (a rendered Overview is never replaced under the
@@ -262,11 +262,11 @@ const CONFIRMS = {
 };
 
 /* Analyze the recording on screen: run the pipeline (always writing the
-   process map's BPMN file, the file the Map's edit act copies) and reload the
+   process map's BPMN file, the file Draw the To-Be map copies) and reload the
    recording. Resolves true when it ran and the recording was reloaded.
    opts.confirm: "reanalyze" (Help's Re-analyze) asks first when the
    recording has steps; the automatic runs (on open, Apps outside the
-   process, a range left out, the Map's edit act, a change to the
+   process, a range left out, Draw the To-Be map, a change to the
    transactions) never ask. opts.auto: the run a change to the transactions
    makes (scheduleAutoApply), which says nothing when it worked. */
 async function analyzeSession(opts) {
@@ -435,9 +435,6 @@ async function loadSessionIntoView(folder, opts) {
   const asked = folder;
   folder = (loaded && loaded.sessionFolder) || folder;
   State.setSession(loaded);
-  // Lane FX2 (validation pass 3, F3): the step panel belongs to the project
-  // it showed: another project closes it (the same one draws it again).
-  StepPanel.refresh();
   if (RO.isOpenElsewhere(loaded)) {
     // Lane MW: another window has this project open for editing.
     toast("This project is open in another window, so it opens read only here.", "info");
@@ -565,9 +562,9 @@ async function loadSessionIntoView(folder, opts) {
     analyzeSession().catch((e) => console.error("[flow-view] the automatic analysis failed:", e));
   }
   // The Map is drawn only while it shows: a project opened, or reloaded after
-  // an analysis, while the Map is on screen is drawn again (after the
-  // analysis above is asked for, so the Map does not ask for another).
-  if (State.getLevel() === "map") rerenderActiveLevel();
+  // an analysis, while the process map is on screen is drawn again (after the
+  // analysis above is asked for, so the page does not ask for another).
+  if (State.getLevel() === "steps") rerenderActiveLevel();
   // 2.0.3, D4: marker changes left waiting run a moment later.
   scheduleAutoApply();
   syncTimelineRow();
@@ -802,7 +799,7 @@ async function addStepAt(tsISO) {
   const origin = recordingStartMs(State.getSession());
   if (Number.isFinite(origin)) toast("Step added at " + clock(Date.parse(tsISO) - origin) + ".", "success");
   if (State.getLevel() !== "flow") return;
-  Pane.openStep(id, { seek: false, focusName: StepPanel.nameTakesFocus({ playing, readOnly: RO.isReadOnly(State.getSession()) }) });
+  Pane.openStep(id, { seek: false, focusName: StepSeen.nameTakesFocus({ playing, readOnly: RO.isReadOnly(State.getSession()) }) });
 }
 
 // The zoom buttons are wired in flow-view-timeline.js (god-file split); Add
@@ -1335,7 +1332,7 @@ function showMarkerInsertMenu(x, y, ts, band) {
   }
   if (!band) {
     // Lane A-2: one name per act (it read "Jump to step here").
-    addItem("Open in Steps",         () => {
+    addItem("Open in Process",       () => {
       State.setPendingStepJump(ts);
       const btn = document.querySelector('.view-mode-btn[data-level="steps"]');
       // Defer the synthetic click out of the menu's own click handler so
@@ -1414,7 +1411,7 @@ document.addEventListener("contextmenu", (e) => {
    transaction, whose question and message are in the button's words):
    { title, message, detail, okLabel, said }. A start asks for the
    transaction's name only while the video is paused (the rule Add step
-   follows, step-panel.js nameTakesFocus): while it plays the start is added
+   follows, step-seen.js nameTakesFocus): while it plays the start is added
    at once with no name and no question, so marking goes on; Rename, on the
    transaction's header beside the video, names it afterwards. One rule for
    the row's button and the right-click's Start a transaction here. */
@@ -1423,7 +1420,7 @@ async function queueSyntheticMarker(ts, markerType, words) {
   let label = null;
   // The moment in the words of the one clock: "Transaction started at 0:05."
   const at = clock(Date.parse(ts) - recordingStartMs(State.getSession()));
-  const asks = StepPanel.nameTakesFocus({ playing: Video.isPlaying(), readOnly: RO.isReadOnly(State.getSession()) });
+  const asks = StepSeen.nameTakesFocus({ playing: Video.isPlaying(), readOnly: RO.isReadOnly(State.getSession()) });
   if (markerType === "start" && asks) {
     label = await promptModal({
       title: (words && words.title) || "Start a transaction here",
@@ -1701,7 +1698,7 @@ function renderEventTable() {
 }
 
 /* Per-row action cell for the raw events table: jump to the event, or
-   start a step at its time. (A step's boundaries are set in Steps: Split,
+   start a step at its time. (A step's boundaries are set in Process: Split,
    Merge and + Add step; the table adds no event to a step.) */
 function buildEventActions(ev) {
   const cell = document.createElement("td");

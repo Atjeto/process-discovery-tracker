@@ -2,7 +2,7 @@
  * Viewer renderer -- the thin wiring entry.
  *
  * After the Phase 3 decomposition (ADR-0003) this file only wires the
- * feature modules together: the Overview / Flow / Steps / Map level
+ * feature modules together: the Overview / Timeline / Process level
  * switcher, the state-change bus subscriptions, global keyboard
  * shortcuts, the Recent menu, the export buttons, and boot. Every
  * surface lives in its own module, reached through the require() block
@@ -25,22 +25,16 @@ const { $, $$, escapeHtml, escapeAttr, formatDuration, fillTable, cryptoRandomId
 const { initRecent, getRecent, renderRecent } = require("./recent.js");
 const { initStepsView, renderStepsLevel, addManualStep, splitStep, mergeStepWithNext, mergeSelectedSteps, addStepAtTimestamp, visibleSelectedStepId, moveSelection, renameSelectedStep, checkAllFromKeyboard, moveSelectedStep } = require("./views/steps-view.js");
 const { initSession, resetUndoStack, canUndo, canRedo, saveAnnotationsWithUndo, performUndo, performRedo, ensureAnnoShape, persistAnnotations } = require("./session.js");
-const { initFlowView, loadSessionIntoView, openInNewWindow, renderTimeline, renderSessionPills, seekToTimestamp, jumpToStepInFlow, addStepAtPlayhead, analyzeSession, analysisBusy, runPipeline, UPDATING, syncRawEventsShown, scheduleAutoApply, yieldAutoApply, markersReverted } = require("./views/flow-view.js");
-// V2 item 4: the step panel beside the map, the timeline and the Steps list.
-const StepPanel = require("./views/step-panel.js");
+const { initFlowView, loadSessionIntoView, openInNewWindow, renderTimeline, renderSessionPills, seekToTimestamp, jumpToStepInFlow, addStepAtPlayhead, analyzeSession, runPipeline, UPDATING, syncRawEventsShown, scheduleAutoApply, yieldAutoApply, markersReverted } = require("./views/flow-view.js");
+const StepSeen = require("./views/step-seen.js");
 const Video = require("./views/flow-view-video.js");
 const Screens = require("./views/flow-view-screenshots.js");
 const { stretchKey } = require("./views/flow-view.js");
-const { renderOverviewLevel, openMarkersInFlow, mapLockHtml, mapEmptyText } = require("./views/overview-view.js");
-const { createMapController } = require("./map-controller.js");
-const { buildAnnotationDfg, mapNodeLabel, flowEdges, wasteNodes } = require("./process-map-levels.js");
+const { renderOverviewLevel, mapLockHtml } = require("./views/overview-view.js");
 const RunsModel = require("./runs-model.js");
-const RunDiff = require("./run-differences.js");
-const SystemNames = require("./system-names.js");
 const RefmapUI = require("./refmap-ui.js");
 const SPM = require("./sub-process-maps.js");
 const Planes = require("./map-planes.js");
-const AsIsLinks = require("./asis-links.js");
 const { pddExportOutcome } = require("./normalize-result.js");
 const SaveState = require("./save-state.js");
 const RO = require("./read-only.js");
@@ -88,12 +82,11 @@ initSession({
 
 initRecent({ onOpenSession: (folder) => loadSessionIntoView(folder) });
 
-/* ============ Session view-mode switcher (Flow / Steps / Map) =====
+/* ============ Session view-mode switcher (Overview / Timeline / Process) =====
    The view-mode bar at the top of the loaded session swaps between
    the top-level layouts, among them:
      #session-layout-flow    - video + timeline + annotations
-     #session-layout-steps   - full-width step editor with timeline band
-     #session-layout-map     - the interactive process map
+     #session-layout-steps   - Process: the map, and the step under it
    This is a much bigger change than the original "toggle which timeline
    strip is visible" approach because users couldn't find the cramped
    editor inside the narrow annotations panel. */
@@ -101,7 +94,7 @@ initRecent({ onOpenSession: (folder) => loadSessionIntoView(folder) });
 /* Show a level AND mark its view-mode button active, so the level bar always
    names what is on screen. Code that switches level on the analyst's behalf
    uses this, never applyLevel alone (item 7: the PDD export used to leave
-   the Overview button lit while the Map showed). */
+   the Overview button lit while another level showed). */
 function selectLevel(name) {
   $$(".view-mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.level === name));
   applyLevel(name);
@@ -129,24 +122,13 @@ const MODE_VIEWPORT = {
     getZoom: State.getZoomFactor, setZoom: State.setZoomFactor,
     render: renderTimeline,
   },
-  // The Steps level has no timeline of its own: while the analyst is on it,
+  // The Process page has no timeline of its own: while the analyst is on it,
   // it holds the Flow timeline's zoom and scroll, so a return to Flow lands
   // where the analyst left it (as the removed Steps strip used to).
   steps: {
     getZoom: () => _stepsViewport.zoom, setZoom: (z) => { _stepsViewport.zoom = z; },
     getScrollFrac: () => _stepsViewport.scrollFrac, setScrollFrac: (f) => { _stepsViewport.scrollFrac = f; },
     render: renderStepsLevel,
-  },
-  // v0.18.1: the Map level also has no timeline / scroll / zoom of its own
-  // (the BPMN + DFG viewers have their own zoom controls inside the map
-  // panel). Crucially, MUST appear here -- _viewportApplyToMode early-returns
-  // if `MODE_VIEWPORT[mode]` is undefined, which silently SKIPS the render
-  // every time the user switches TO Map from another level. That was the
-  // v0.18.0 "Map opens but is empty" failure mode.
-  map: {
-    scrollSel: "#session-layout-map",
-    getZoom: () => 1, setZoom: () => {},
-    render: renderMapLevel,
   },
 };
 const _stepsViewport = { zoom: 1, scrollFrac: 0 };
@@ -178,16 +160,8 @@ function _viewportApplyToMode(mode, snap) {
   });
 }
 
-/* ============ Map level (Session view) ============================ */
-
-/* The Map level shows the map the PDD prints (lane MV, refmap-ui.js and
-   map-view.js: the As-Is copy chosen for the PDD, else
-   process_map_step.bpmn, drawn by bpmn-js), and one click away how the
-   transactions ran: the live map, a Flow diagram built from the runs' steps
-   (process-map-levels.buildAnnotationDfg), bound to the loaded session
-   through map-controller.js. The controller is created on first render so
-   its lookups land after the DOM is ready. */
-let _sessionMapCtrl = null;
+/* ============ The project's maps, for the exports =================
+   The map on screen is drawn on the Process page (views/process-map.js). */
 
 /* The step-level BPMN the pipeline writes with --mine: the source Fork copies
    into an editable reference map (ADR-0019). */
@@ -196,9 +170,9 @@ function _stepBpmnPath() {
   return (sess && sess.sessionFolder) ? path.join(sess.sessionFolder, "process_map_step.bpmn") : null;
 }
 
-/* The level the Map shows (contract C19): State.mapPath as far as its maps
+/* The level the Process page shows (contract C19): State.mapPath as far as its maps
    are still there (a sub-process dissolved, hidden or renamed since takes the
-   level up, as the Steps level does), with the project's maps (mapTree:
+   level up), with the project's maps (mapTree:
    depth first, numbered through the reference transaction). */
 function _mapLevel() {
   const sess = State.getSession();
@@ -213,217 +187,12 @@ function _mapLevel() {
   return { runs, txs, ref, path, tree, map: tree.find((m) => SPM.samePath(m.path, path)) || null };
 }
 
-/* The name a map goes by: the main map by the process name the document
-   gives, a sub-process's by its step's name (the Steps breadcrumb's names). */
-function _mapName(lv, mapPath) {
-  const sess = State.getSession();
-  return mapPath.length ? SPM.nodeName(lv.txs, mapPath, lv.ref) : SPM.mainMapName(sess && sess.annotations);
-}
-
-/* The boxes of the level shown that are sub-processes: their maps are one
-   level down. */
-function _subNodes(lv) {
-  return lv.tree.filter((m) => m.path.length === lv.path.length + 1 && SPM.samePath(m.path.slice(0, -1), lv.path))
-    .map((m) => m.path[m.path.length - 1]);
-}
-
-const NO_SUB_STEPS = "This sub-process has no steps to draw yet: add them in Steps.";
-
-/* The map's data: the lock message while the runs cannot be drawn
-   (overview-view.mapLockHtml owns the sentences and the mark-runs verb),
-   else the graph of every run's visible steps, the runs as the Steps level
-   builds them; C19: at a sub-process's level, the graph of its visits'
-   steps (mapTree's traces for that path, by the same edge rule). */
-function _sessionMapData() {
-  const sess = State.getSession();
-  if (!sess) return { emptyMessage: escapeHtml("Open a project to see its process map.") };
-  const run = State.getAnalysisRun();
-  const lock = mapLockHtml(sess.analysis, run && run.folder === sess.sessionFolder ? run : null);
-  if (lock) return { emptyMessage: lock };
-  const lv = _mapLevel();
-  const traces = lv.path.length ? (lv.map ? lv.map.traces : []) : lv.runs.map((r) => r.visible);
-  // Lane FX1: at the main level a stretch left out of the analysis cuts its
-  // transaction's trace, as it cuts the step BPMN's (step_flow).
-  // Lane E (E4): none in a project without a recording (left-out.js).
-  const excluded = require("./left-out.js").analysisRanges(sess);
-  const leftOut = lv.path.length ? undefined
-    : lv.runs.map((r) => RunDiff.leftOutStretches(excluded, { startMs: r.startMs, endMs: r.endMs }));
-  return {
-    dfg: buildAnnotationDfg(traces, { leftOut }),
-    // AD-28: each box names the system its step happened in, under its name.
-    nodeSystems: _nodeSystems(sess, traces),
-    // Lane FX2 (validation pass 2, F21): a box a step of which is flagged as
-    // waste says so, quietly.
-    wasteNodes: wasteNodes(traces),
-    // §B2: the map is TIME-weighted: edge thickness carries the time that
-    // flowed along each path; the times and the count are in the tooltip.
-    edgeWeight: "time",
-    // C19: the sub-processes' boxes carry the mark; each level keeps its own
-    // dragged arrangement.
-    subNodes: _subNodes(lv),
-    layoutScope: lv.path.length ? JSON.stringify(lv.path) : "",
-    // A project with no steps yet says so; hidden steps are named as such.
-    emptyMessage: escapeHtml(lv.path.length ? NO_SUB_STEPS : mapEmptyText((sess.annotations && sess.annotations.steps) || [])),
-  };
-}
-
-/* Whether the live map draws: locked while it says why it draws no map at
-   all (not analyzed, no transaction marked, a failed check), drawable when
-   the level shown has a step to draw (the picture the PDD prints shows only
-   then, map-view.js). */
-function _liveMapState() {
-  const data = _sessionMapData();
-  return { locked: !data.dfg, drawable: !!(data.dfg && flowEdges(data.dfg).length) };
-}
-
-/* { map node: system } for the steps drawn (one list per run, or per visit
-   of a sub-process): each node's most frequent system (the one vocabulary,
-   C14). */
-function _nodeSystems(sess, lists) {
-  const inter = {};
-  for (const ev of sess.events || []) if (ev && ev.type === "interaction" && ev.event_id) inter[ev.event_id] = ev;
-  const names = (sess.stats && sess.stats.meta && sess.stats.meta.app_names) || {};
-  const counts = new Map();
-  for (const st of lists.flat()) {
-    const system = SystemNames.whereOfStep(st, inter, names).system;
-    if (!system) continue;
-    const label = mapNodeLabel(st);
-    const c = counts.get(label) || new Map();
-    c.set(system, (c.get(system) || 0) + 1);
-    counts.set(label, c);
-  }
-  const out = {};
-  for (const [label, c] of counts) out[label] = [...c].sort((a, b) => b[1] - a[1])[0][0];
-  return out;
-}
-
-function _ensureSessionMapCtrl() {
-  if (_sessionMapCtrl) return _sessionMapCtrl;
-  _sessionMapCtrl = createMapController({
-    hostDfg: document.getElementById("session-map-dfg-host"),
-    zoomControls: {
-      fit: document.getElementById("btn-session-map-zoom-fit"),
-      // Lane CC: beside fit once a box was dragged.
-      reset: document.getElementById("btn-session-map-reset-layout"),
-      wrap: document.getElementById("session-map-zoom"),
-    },
-    dataSource: _sessionMapData,
-    // V2 item 4: a box opens the step panel beside the map, at the level
-    // shown (C19).
-    onNodeClick: (label) => StepPanel.openForNode(label, _mapLevel().path),
-    // C19: a double-click on a sub-process's box opens its map.
-    onNodeDblClick: (label) => {
-      const lv = _mapLevel();
-      const next = lv.path.concat([label]);
-      if (lv.tree.some((m) => SPM.samePath(m.path, next))) setMapLevel(next);
-    },
-  });
-  // The lock message's call to action ("Mark runs in Flow", the same verb as
-  // the Overview's). Delegated once, so innerHTML rewrites keep it alive.
-  const host = document.getElementById("session-map-dfg-host");
-  if (host) {
-    host.addEventListener("click", (e) => {
-      if (e.target.closest('[data-map-cta="mark-runs"]')) openMarkersInFlow();
-    });
-  }
-  return _sessionMapCtrl;
-}
-
-function renderMapLevel() {
-  // Cheap to call when the Map level isn't visible: its host is hidden anyway.
-  // We early-return mainly to skip the layout when nothing's on screen.
-  if (State.getLevel() !== "map") return;
-  if (State.getSession()) _renderMapPicker(_mapLevel());
-  // Which picture shows, and the live map drawn while it shows (lane MV);
-  // ADR-0019: the edited maps' gallery and count stay fresh.
-  try { RefmapUI.refresh(); } catch (e) { console.error("[renderer] the Map was not drawn:", e); }
-}
-
-/* Show the map at `path` (the picker, a double-click on a sub-process's box,
-   the As-Is map's own drill down, the step panel's Open sub-process): the
-   level the Steps list and the Timeline's steps lane show too (C19). A step
-   selected at another level is let go, as the Steps breadcrumb does
-   (steps-view goToLevel), so Steps opens on this level. */
-function setMapLevel(path) {
-  State.setMapPath(path);
-  const sess = State.getSession();
-  const sel = State.getSelectedStepId();
-  const loc = sel && sess ? SPM.findStep((sess.annotations && sess.annotations.steps) || [], sel) : null;
-  if (sel && !(loc && SPM.samePath(loc.path, State.getMapPath()))) State.setSelectedStepId(null);
-  State.getMultiSelectedStepIds().clear();
-  renderMapLevel();
-}
-
-/* ---- The Map's picker (contract C19) ----
-   Shown when the project has a sub-process: "Map: <name>", and a list of
-   every map depth first, indented, each sub-process's with its number (a map
-   without one has no chapter in the PDD). Choosing one shows it. */
-function _renderMapPicker(lv) {
-  const wrap = document.getElementById("map-picker");
-  const popup = document.getElementById("map-picker-popup");
-  if (!wrap || !popup) return;
-  const show = lv.tree.length > 1;
-  wrap.hidden = !show;
-  if (!show) { popup.style.display = "none"; return; }
-  const name = _mapName(lv, lv.path);
-  const nameEl = document.getElementById("map-picker-name");
-  if (nameEl) nameEl.textContent = name;
-  const btn = document.getElementById("btn-map-picker");
-  if (btn) btn.title = "Choose the main process or one of its sub-processes.";
-  popup.innerHTML = lv.tree.map((m) => {
-    const here = SPM.samePath(m.path, lv.path);
-    const nm = _mapName(lv, m.path);
-    const tip = m.path.length && m.number == null ? "The PDD has no chapter for this sub-process." : "";
-    return '<button type="button" class="project-menu-item map-pick' + (here ? " current" : "") + '"' +
-      (here ? ' aria-current="true"' : "") + ' data-map="' + escapeAttr(JSON.stringify(m.path)) + '"' +
-      ' style="--map-depth:' + m.path.length + '"' + (tip ? ' title="' + escapeAttr(tip) + '"' : "") + ">" +
-      (m.number != null ? '<span class="map-pick-num">' + escapeHtml(m.number) + "</span>" : "") +
-      '<span class="map-pick-name">' + escapeHtml(nm) + "</span></button>";
-  }).join("");
-}
-(function wireMapPicker() {
-  const btn = document.getElementById("btn-map-picker");
-  const popup = document.getElementById("map-picker-popup");
-  if (!btn || !popup) return;
-  const toggle = (open) => {
-    popup.style.display = open ? "" : "none";
-    btn.setAttribute("aria-expanded", open ? "true" : "false");
-  };
-  btn.addEventListener("click", (e) => { e.stopPropagation(); toggle(popup.style.display === "none"); });
-  popup.addEventListener("click", (e) => {
-    const item = e.target.closest(".map-pick");
-    if (!item) return;
-    toggle(false);
-    let path = [];
-    try { path = JSON.parse(item.dataset.map || "[]"); } catch (_) { /* the main map */ }
-    setMapLevel(Array.isArray(path) ? path : []);
-  });
-  document.addEventListener("click", (e) => {
-    if (!popup.contains(e.target) && !btn.contains(e.target)) toggle(false);
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && popup.style.display !== "none") { toggle(false); btn.focus(); }
-  });
-})();
-
-/* The As-Is map's own drill down (bpmn-js's arrow on a sub-process, a crumb
-   above a plane) went to the plane at `names`: the Map shows that level when
-   the project has its map (a plane the project has no map for, one added or
-   renamed in the editor, leaves the level as it is). */
-function _onAsIsLevel(names) {
-  const lv = _mapLevel();
-  const p = AsIsLinks.projectPath(names, lv.txs);
-  if (!p || SPM.samePath(p, lv.path) || !lv.tree.some((m) => SPM.samePath(m.path, p))) return;
-  setMapLevel(p);
-}
-
-const LEVEL_RENDERERS = { overview: renderOverviewLevel, flow: renderTimeline, steps: renderStepsLevel, map: renderMapLevel };
+const LEVEL_RENDERERS = { overview: renderOverviewLevel, flow: renderTimeline, steps: renderStepsLevel };
 
 /* Wire the state change-notification bus: an annotation edit emits the
    topics it touched (see persistAnnotations / performUndo / performRedo)
    and the matching view re-renders itself -- no full-session reload.
-   The Map level early-returns when not visible, so subscribing it to the
-   annotation topics is cheap and keeps the step-level maps fresh. */
+   The Process page draws its map again by itself (views/process-map.js). */
 State.subscribe("steps",    renderStepsLevel);
 State.subscribe("timeline", renderTimeline);
 // Lane PANE: the pane beside the video follows the topics itself
@@ -439,10 +208,9 @@ State.subscribe("markers",  () => scheduleAutoApply({ changed: true }));
 State.subscribe("markers",  renderOverviewLevel);
 State.subscribe("analysis", renderOverviewLevel);
 State.subscribe("steps",    renderOverviewLevel);
-State.subscribe("steps",    renderMapLevel);
-State.subscribe("steps",    () => StepPanel.refresh());
-// C19: the step panel's Open sub-process on the Map shows that map.
-State.subscribe("mapPath",  () => setMapLevel(State.getMapPath()));
+// The edited maps' list, the To-Be map's button and the line over the map
+// (what the PDD prints).
+State.subscribe("steps",    () => RefmapUI.refresh());
 
 /* Re-render whichever session sub-view is on screen. The single
    dispatch point for "the active level's data changed" -- it replaces
@@ -470,12 +238,11 @@ function applyLevel(name) {
   if (prev && prev !== name) {
     const video = document.getElementById("video");
     if (video && !video.paused) video.pause();
+    StepSeen.pause();   // the card's own video too
   }
-  // The step panel closes on the Overview; elsewhere its foot follows.
-  StepPanel.onLevel(name);
   // (The run select dims the other runs on the timeline and changes nothing
   // on the other levels: it sits in the Timeline's own header, P1.2.)
-  const layouts = ["overview", "flow", "steps", "map"];
+  const layouts = ["overview", "flow", "steps"];
   for (const l of layouts) {
     const el = document.getElementById("session-layout-" + l);
     if (el) el.style.display = l === name ? "" : "none";
@@ -499,6 +266,7 @@ function applyLevel(name) {
   if (name === "steps" && prev !== "steps" && State.getSelectedStepId()) {
     State.setPendingStepReveal();
   }
+  if (name === "steps") RefmapUI.refresh();
   if (incomingSnap) {
     _viewportApplyToMode(name, incomingSnap);
   } else {
@@ -510,7 +278,7 @@ function applyLevel(name) {
 
 /* Flips Warm Editorial (light) <-> Studio Dark (dark). CSS chrome
    recolors itself the instant data-theme flips; the JS-painted marks
-   (timeline bands, the cytoscape DFG) are repainted by re-running the
+   (the timeline's bands) are repainted by re-running the
    existing renderers. */
 (function wireThemeToggle() {
   const btn = document.getElementById("btn-theme-toggle");
@@ -538,8 +306,8 @@ initStepsView({
   // The topics and the undo entry's extra (lane HV: its tag) pass through.
   persistAnnotations: (a, label, topics, extra) => persistAnnotations(a, label, topics, extra),
   jumpToStepInFlow: (s) => jumpToStepInFlow(s),
-  // Watch plays the step in the step panel, beside the steps (V2 item 4).
-  watchStep: (s) => StepPanel.watch(s),
+  // Play plays the step in its card.
+  watchStep: () => StepSeen.play(),
   // Apps outside the process analyzes again once saved.
   analyze: (opts) => analyzeSession(opts),
 });
@@ -679,12 +447,12 @@ async function writeDocuments(target, { pddOut, techOut, handoff, label, pddAtta
     }
     // AD-28: with no edited As-Is copy, the PDD's map is the map from the
     // runs: process_map_step.bpmn drawn by the same off-screen bpmn-js
-    // renderer (laid out to print, never the one-row live map on the Map
-    // level, and whether or not the Map level was ever opened); C19: so are
+    // renderer (laid out to print, never the one-row map of the
+    // Process page); C19: so are
     // the sub-processes' maps a copy has no plane for. That file changes only
     // on an analysis, so when the steps are newer (a rename, a confirmed run)
-    // or it is missing, the analysis runs first, as the Map's edit act does.
-    // While the Map says why it draws nothing (no runs marked, a failed run
+    // or it is missing, the analysis runs first, as for the To-Be map.
+    // While Process says why it draws nothing (no runs marked, a failed run
     // check), there is no map and the PDD says so.
     const before = State.getSession();
     const locked = !before || !!mapLockHtml(before.analysis);
@@ -724,7 +492,7 @@ async function writeDocuments(target, { pddOut, techOut, handoff, label, pddAtta
     }
   }
   // The PDD's run rewrites annotations.json from the same steps and writes
-  // no map, so the map it printed stays current (lane MV: opening the Map
+  // no map, so the map it printed stays current (lane MV: opening Process
   // afterwards does not analyze again).
   const r = await RefmapUI.keepingStepMapCurrent(() => runPipeline(opts, label || UPDATING));
   if (mapImgPath) { try { fs.unlinkSync(mapImgPath); } catch (_) {} }
@@ -806,19 +574,8 @@ if ($("#btn-session-map-svg"))   $("#btn-session-map-svg").addEventListener("cli
    bridge. Wired once at boot. Fork copies the step-level BPMN file, after an
    analysis when the steps changed since that file was written (AD-19). */
 RefmapUI.initRefmapUI({
-  renderLiveMap: () => _ensureSessionMapCtrl().render(),
-  // Lane MV: the Map draws the picture the PDD prints; it analyzes first when
-  // the steps are newer than process_map_step.bpmn, and draws again after.
-  renderMap: () => renderMapLevel(),
-  liveMap: () => _liveMapState(),
-  analysisBusy: () => analysisBusy(),
   sourceBpmnPath: () => _stepBpmnPath(),
   analyze: () => analyzeSession({ quiet: true }),
-  // C19: the As-Is map shows the plane of the level the Map shows, and its
-  // own drill down moves that level.
-  mapPath: () => (State.getSession() ? _mapLevel().path : []),
-  onAsIsLevel: (names) => _onAsIsLevel(names),
-  mainMapName: () => SPM.mainMapName((State.getSession() || {}).annotations),
   // Lane FX3: without a step there is no process map to copy.
   hasSteps: () => _hasMapSteps(),
 });
@@ -906,11 +663,11 @@ async function _writeSubMapPictures(dir) {
    one the PDD prints: the As-Is copy chosen for the PDD when there is one
    (P2.12), else (AD-32) process_map_step.bpmn, analyzed first when the
    steps are newer than it or it is missing, as for the PDD (exportArtifact).
-   C19: the map the Map level shows, the main map unless another is chosen
-   there: its plane in the As-Is copy, else (the copy has no map for that
-   sub-process, and the Map shows the one from the transactions) its plane in
+   C19: the map of the level the Process page is on, the main map unless a
+   sub-process is open: its plane in the As-Is copy, else (the copy has no map for that
+   sub-process) its plane in
    process_map_step.bpmn. The analyst stays on the level they are on. While
-   the Map says why it draws no map (no transactions marked, a failed check),
+   Process says why it draws no map (no transactions marked, a failed check),
    there is none to save, and the export says so. */
 async function exportMapSvg() {
   const sess = State.getSession();
@@ -933,7 +690,7 @@ async function mapSvgOf(sess, levelPath) {
     if (r.svg) return { svg: r.svg, asIs: true };
     if (!r.missing) return { svg: null, error: "The As-Is map could not be drawn as an image." };
   }
-  if (mapLockHtml(sess.analysis)) return { svg: null, error: "No process map to export: the Map says why." };
+  if (mapLockHtml(sess.analysis)) return { svg: null, error: "No process map to export: Process says why." };
   // Lane FX3 (validation pass 3, F16): no step, no map: said at once, never
   // an analysis that ends without a word.
   if (!_hasMapSteps()) return { svg: null, error: NO_MAP_TO_EXPORT };
@@ -1115,7 +872,7 @@ document.addEventListener("keydown", (e) => {
     if (stretchKey(e.key)) e.preventDefault();
     return;
   }
-  // Step shortcuts (only on the Steps level). They act only on what the list
+  // Step shortcuts (only on the Process page). They act only on what the list
   // shows: the rows of the open run and a selected step whose row is on
   // screen (RP-12: a shortcut once mutated a selection that was not on
   // screen). Enter on a focused button or link keeps its own meaning, and a
@@ -1131,7 +888,7 @@ document.addEventListener("keydown", (e) => {
     if (dialogOpen) {
       // Nothing: the dialog's own keys apply.
     } else if (tag === "select") {
-      // Nothing: a dropdown (the step pane's Go to) keeps its keys, so the
+      // Nothing: a dropdown (the step card's Go to) keeps its keys, so the
       // arrows and a typed letter pick an option, not a step or a verb.
     } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.altKey) {
       if (checkAllFromKeyboard()) e.preventDefault();
@@ -1261,14 +1018,6 @@ function selectHelpSection(name) {
   $$(".help-section").forEach((s) => s.classList.toggle("active", s.dataset.section === name));
 }
 $("#btn-help").addEventListener("click", () => openHelp());
-/* The inline "What is a step?" link in the toolbar opens the help modal
-   at the right section. */
-document.addEventListener("click", (e) => {
-  const t = e.target.closest && e.target.closest(".link-help");
-  if (!t) return;
-  e.preventDefault();
-  openHelp(t.dataset.helpSection || "stepsphases");
-});
 $("#btn-help-close").addEventListener("click", closeHelp);
 /* C21: Help, Build the library...: the owner's tool (views/library-builder-ui.js). */
 if ($("#btn-build-library")) {
@@ -1312,7 +1061,7 @@ SaveState.mount(document.getElementById("save-state"), { subscribe: Ipc.onProjec
        timeline's;
      - every change of the undo and redo stacks (state.js's topic "undo"),
        a project opened or closed ("session") and a level shown ("level");
-     - every write to the project folder (a transaction opened in Steps is
+     - every write to the project folder (a transaction opened in Process is
        saved without an undo entry or a topic, and ticks Review);
      - the page's classes (has-session, read-only, annotations-unreadable)
        and the map editor shown or closed (its overlay's style);

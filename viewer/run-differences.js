@@ -1,6 +1,6 @@
 /*
  * run-differences.js: how a run differs from its reference (the pattern run),
- * in the Steps level's differences review. It is the
+ * in the Process page's differences review. It is the
  * viewer half of ONE algorithm: normalization/pdd_export.py implements the
  * same rules for the PDD's section 4.1, and shared/run-differences-golden.json
  * pins both (run-differences.test.js here, test_run_differences_golden.py
@@ -38,11 +38,11 @@
  * that key): then it reads "Not done: <name> (only when <condition>)." and
  * is no difference (lane FX1); last, every step the run does more often than
  * the reference, at least twice, is "Repeated: <name>, <n> times." at its
- * first time (lane FX1: rework reads the same in Steps and in the PDD).
+ * first time (lane FX1: rework reads the same in Process and in the PDD).
  * Otherwise a key that repeats within a list counts at its first occurrence
  * only. differenceCount counts the differences: the left-out line and a Not
  * done line are not ones, so a transaction's head counts exactly the lines
- * the Steps level lists as its differences.
+ * the Process page lists as its differences.
  *
  * A stretch of the run left out of the analysis (annotations.excluded_ranges,
  * cut to the run's span: leftOutStretches) drafts no step, so the reference
@@ -63,7 +63,7 @@
 const { processLabel } = require("./process-map-levels.js");
 
 const PATTERN_REFERENCE = "the pattern run";
-/* The Steps level's words (AD-29): the run the others are compared with, and
+/* The Process page's words (AD-29): the run the others are compared with, and
    what a run is called in a line ("at the start of the transaction", "in
    this transaction after ..."). The shared golden (with pdd_export._differences,
    its pipeline half) keeps PATTERN_REFERENCE and "run" (the defaults below);
@@ -354,10 +354,10 @@ const COUNTED = new Set(["extra", "order", "skipped", "repeated"]);
    under a condition), then the steps the run did more often than the
    reference, in run order. `text` is the line pdd_export._differences
    writes; opts.reference names the reference in a Skipped line ("the pattern run" by
-   default; the Steps level passes the transaction's title), opts.numbers (a
+   default; the Process page passes the transaction's title), opts.numbers (a
    Map of step_id) gives a step its number in the process instead of its
    place in the reference, and opts.unit what a run is
-   called in the other lines ("run" by default; the Steps level passes
+   called in the other lines ("run" by default; the Process page passes
    RUN_UNIT). opts.leftOut: the run's stretches left out of the analysis
    (leftOutStretches), opts.originMs when the recording started, opts.at the
    moment each step counts at among them (C22, step-order.js placeMoments;

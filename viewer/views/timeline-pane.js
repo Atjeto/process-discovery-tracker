@@ -7,10 +7,9 @@
  *     (each group's header carries the transaction's name, its times as
  *     Steps types them, Rename and Delete transaction: the acts of the
  *     Markers tab, which is gone). A row opens its step IN PLACE, drawn and
- *     saved by the Steps editor's own code (steps-view.js renderStepInto),
- *     with All steps, Previous, Next, "Step 3 of 7" and Open in Steps above
- *     it, and Steps' own Split..., Merge with next, Hide step and Delete
- *     under it. A step without a time offers Starts here (the act the
+ *     saved by the step card's own code (steps-view.js renderStepInto),
+ *     with All steps, Previous, Next, "Step 3" and Open in Process above
+ *     it, and Change this step (its menu) beside its name. A step without a time offers Starts here (the act the
  *     Timeline's right-click "<step>" starts here does, on that step).
  *   Transcript: the transcript tab of lane E (flow-view-transcript.js).
  *   Screenshots (n): the grid and the gallery (flow-view-screenshots.js).
@@ -19,8 +18,7 @@
  * A click on a lane's item opens its tab at that item (a step band, a
  * screenshot, a note; flow-view-timeline.js); a click in a tab goes to its
  * moment, a paused video staying paused. The tab chosen is kept while the
- * window lives; a project opens the pane on Steps. The step panel no longer
- * opens on this level (step-panel.js opensOn).
+ * window lives; a project opens the pane on Steps.
  *
  * The pure side (the rows, the counts, the hint line, the acts) is
  * pane-lists.js. Requires steps-view.js and flow-view.js lazily: they
@@ -43,7 +41,7 @@ const TE = require("../time-edits.js");
 const { mapNodeLabel } = require("../process-map-levels.js");
 const Video = require("./flow-view-video.js");
 const AnalystUI = require("./analyst-ui.js");
-const StepPanel = require("./step-panel.js");
+const StepSeen = require("./step-seen.js");
 const FlowMarkers = require("./flow-view-markers.js");
 const { timelineScreenshots } = require("./flow-view-screenshots.js");
 
@@ -66,8 +64,8 @@ const TEXT = {
   previousTitle: "Opens the step before this one.",
   next: "Next",
   nextTitle: "Opens the step after this one.",
-  openInSteps: "Open in Steps",
-  openInStepsTitle: "Opens this step in Steps.",
+  openInSteps: "Open in Process",
+  openInStepsTitle: "Opens this step on the map of the process.",
   alsoIn: "Also happens in",
   goThere: "Go there",
   goThereTitle: "Opens this step in that transaction.",
@@ -416,15 +414,15 @@ function tickNow() {
 
 /* ---- The Steps tab: a step opened in place --------------------------------- */
 
-/* "Also happens in": the other transactions the step happens in (the step
-   panel's rule, step-panel.js occurrences), each with Go there. In a
+/* "Also happens in": the other transactions the step happens in
+   (step-seen.js occurrences), each with Go there. In a
    recording only. */
 function _alsoHtml(step) {
   const s = _sess();
   if (!AC.hasRecording(s)) return "";
   const hit = _hit(step.step_id);
   const runs = Steps().paneProject().model.runs;
-  const occ = StepPanel.occurrences(mapNodeLabel(step), runs, step, hit ? hit.path : [])
+  const occ = StepSeen.occurrences(mapNodeLabel(step), runs, step, hit ? hit.path : [])
     .filter((o) => o.run && o.step.step_id !== step.step_id);
   if (!occ.length) return "";
   const origin = recordingStartMs(s);
@@ -434,11 +432,6 @@ function _alsoHtml(step) {
       _btn("link-btn tp-go", TEXT.goThere, TEXT.goThereTitle, { go: o.step.step_id }) + "</li>").join("") + "</ul></div>";
 }
 
-const VERBS = [
-  ["split", "btn-step-split", "Split…"], ["merge", "btn-step-merge", "Merge with next"],
-  ["hide", "btn-step-hide", "Hide step"], ["delete", "btn-step-delete", "Delete"],
-];
-
 function _renderOpened(host, step, groups) {
   const ro = _ro();
   const sib = _siblings(groups, step.step_id);
@@ -447,14 +440,11 @@ function _renderOpened(host, step, groups) {
   const number = Steps().stepNumbersAt(hit ? hit.path : []).get(step.step_id);
   let nav = host.querySelector(".tp-nav");
   let editor = $("tp-editor");
-  let verbs = host.querySelector(".tp-verbs");
   if (!nav || !editor || !host.contains(editor)) {
     host.innerHTML = '<div class="tp-nav"></div>' +
-      '<div id="tp-editor" class="editor-detail-pane tp-editor" tabindex="-1"></div>' +
-      '<div class="tp-verbs"></div>';
+      '<div id="tp-editor" class="editor-detail-pane tp-editor" tabindex="-1"></div>';
     nav = host.querySelector(".tp-nav");
     editor = $("tp-editor");
-    verbs = host.querySelector(".tp-verbs");
   }
   const dis = (on) => (on ? "" : ' aria-disabled="true"');
   nav.innerHTML = '<button type="button" class="tp-back">‹ ' + escapeHtml(TEXT.allSteps) + "</button>" +
@@ -464,13 +454,7 @@ function _renderOpened(host, step, groups) {
     '<button type="button" class="link-btn tp-open-steps" title="' + escapeAttr(TEXT.openInStepsTitle) + '">' + escapeHtml(TEXT.openInSteps) + "</button>";
   nav.dataset.prev = nb.prevId || "";
   nav.dataset.next = nb.nextId || "";
-  Steps().renderStepInto(editor, step, { onTimeline: true, recordingAvailable: false, afterFactsHtml: _alsoHtml(step) });
-  if (ro) { verbs.innerHTML = ""; verbs.hidden = true; return; }
-  const states = Steps().stepVerbStates(step);
-  verbs.hidden = false;
-  verbs.innerHTML = VERBS.map(([k, , label]) => '<button type="button" class="tp-verb' + (k === "delete" ? " danger" : "") +
-    '" data-verb="' + k + '">' + escapeHtml(label) + "</button>").join("");
-  for (const [k, id] of VERBS) Steps().applyVerbState(verbs.querySelector('[data-verb="' + k + '"]'), states[id]);
+  Steps().renderStepInto(editor, step, { onTimeline: true, afterFactsHtml: _alsoHtml(step) });
 }
 
 /* Open a step in place: it is selected (everywhere: its band is outlined),
@@ -615,15 +599,6 @@ function showTransaction(caseId) {
 
 /* ---- Wiring ------------------------------------------------------------------- */
 
-/* The open step's verbs: Steps' own acts. */
-function _verb(kind, stepId) {
-  const SV = Steps();
-  if (kind === "split") SV.beginSplit(stepId);
-  else if (kind === "merge") SV.mergeStepWithNext(stepId);
-  else if (kind === "hide") SV.toggleStepHidden(stepId);
-  else if (kind === "delete") SV.deleteStep(stepId);
-}
-
 /* Add step (a project with no video and no recording): Steps' + Add step;
    the step it adds opens in place, its description to write. */
 async function _addStep() {
@@ -686,7 +661,7 @@ function _menuOpen() {
   // focus where it is until the click: a field left on the press (the name's
   // quiet library line going) would move the button from under the pointer.
   // The click then leaves the field first, which saves it.
-  const OWN = ".tp-go, .tp-verb, .tp-nav button";
+  const OWN = ".tp-go, .tp-nav button";
   steps.addEventListener("mousedown", (e) => {
     if (e.target.closest && e.target.closest(OWN)) e.preventDefault();
   });
@@ -726,8 +701,6 @@ function _menuOpen() {
     }
     const go = t.closest(".tp-go");
     if (go) { openStep(go.dataset.go, { focusEditor: true }); return; }
-    const verb = t.closest(".tp-verb");
-    if (verb && !verb.disabled && _p.openId) _verb(verb.dataset.verb, _p.openId);
   });
   steps.addEventListener("keydown", (e) => {
     const row = e.target.closest && e.target.closest(".tp-row");

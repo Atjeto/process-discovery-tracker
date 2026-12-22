@@ -72,6 +72,7 @@ const os = require("os");
 const { execFileSync } = require("child_process");
 const { _electron: electron } = require("playwright-core");
 const { launchViewer, logActionError } = require("./throwaway-profile.js");
+const { on } = require("./process-page.js");
 
 const REPO = path.resolve(__dirname, "..");
 const VIEWER = path.join(REPO, "viewer");
@@ -191,42 +192,44 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
   // emulated viewport, so the page is exactly what that window shows.
   await page.waitForSelector("#session-loaded", { state: "visible", timeout: T });
   await page.evaluate(() => { const d = document.getElementById("session-summary"); if (d) d.open = false; });
-  await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: T });
-  await page.waitForSelector("#step-list .run-group", { timeout: T });
+  const P = on(page);
+  await P.list();
 
   /* ---- page probes ------------------------------------------------------- */
-  const runsState = () => page.evaluate(() => [...document.querySelectorAll("#step-list .run-group")].map((g) => ({
-    caseId: g.dataset.caseId || null, group: g.dataset.group || null,
-    open: g.classList.contains("open"), pattern: g.classList.contains("pattern"),
-    title: ((g.querySelector(".run-title") || {}).textContent || "").trim(),
-    fixes: ((g.querySelector(".run-fixes") || {}).textContent || "").trim(),
-    namesNote: ((g.querySelector(".run-names-note") || {}).textContent || "").trim(),
-    meta: ((g.querySelector(".run-meta") || {}).textContent || "").trim(),
-    // 2.0.1: the differences are on the rows (a mark, a greyed Skipped row),
-    // each with the line the PDD's 4.1 prints as its title.
-    diffs: [...new Set([...g.querySelectorAll('.step-row:not(.step-ghost) .step-diff, .step-ghost[data-ghost="skipped"]')]
-      .map((el) => (el.getAttribute("title") || "").trim()))].sort(),
-    // The open transaction's acts: its buttons.
-    acts: [...g.querySelectorAll(".run-actions > button, .run-row button[data-act]")].map((b) => b.dataset.act),
-    showHidden: (() => { const cb = g.querySelector('[data-act="show-hidden"]'); return cb ? { checked: cb.checked, label: (cb.parentElement.textContent || "").trim() } : null; })(),
-    rows: [...g.querySelectorAll(".step-row")].map((r) => ({
-      id: r.dataset.stepId, state: r.dataset.state,
-      num: ((r.querySelector(".step-num") || {}).textContent || "").trim(),
-      name: ((r.querySelector(".step-name") || {}).textContent || "").trim(),
-      chip: ((r.querySelector(".step-chip") || {}).textContent || "").trim(),
-      tags: r.querySelectorAll(".step-remembered").length,
-      selected: r.classList.contains("selected"),
-    })),
-  })));
+  // One entry per transaction, from its chip; the one shown has its rows too.
+  const runsState = () => page.evaluate(() => [...document.querySelectorAll("#tx-chips .tx-chip[data-case-id]")].map((c) => {
+    const open = c.getAttribute("aria-pressed") === "true";
+    const g = open ? document.querySelector("#step-list .run-group") : null;
+    const cb = open ? document.querySelector('#process-line [data-act="show-hidden"]') : null;
+    return {
+      caseId: c.dataset.caseId, open, title: c.textContent.trim(), meta: c.title.replace(/^[^:]*: /, ""),
+      line: open ? (document.getElementById("process-line").textContent || "").replace(/\s+/g, " ").trim() : "",
+      // 2.0.1: the differences are on the rows (a mark, a greyed Skipped row),
+      // each with the line the PDD's 4.1 prints as its title.
+      diffs: !g ? [] : [...new Set([...g.querySelectorAll('.step-row:not(.step-ghost) .step-diff, .step-ghost[data-ghost="skipped"]')]
+        .map((el) => (el.getAttribute("title") || "").trim()))].sort(),
+      said: !open ? [] : [...document.querySelectorAll("#process-line .process-diffs li")].map((li) => li.textContent.trim()).sort(),
+      showHidden: cb ? { checked: cb.checked, label: (cb.parentElement.textContent || "").trim() } : null,
+      rows: !g ? [] : [...g.querySelectorAll(".step-row")].map((r) => ({
+        id: r.dataset.stepId, state: r.dataset.state,
+        num: ((r.querySelector(".step-num") || {}).textContent || "").trim(),
+        name: ((r.querySelector(".step-name") || {}).textContent || "").trim(),
+        chip: ((r.querySelector(".step-chip") || {}).textContent || "").trim(),
+        tags: r.querySelectorAll(".step-remembered").length,
+        selected: r.classList.contains("selected"),
+      })),
+    };
+  }));
   const group = async (caseId) => (await runsState()).find((g) => g.caseId === caseId) || null;
   // The line over the list while steps are not checked ("" when none is).
   const checkLine = () => page.evaluate(() => ((document.querySelector("#steps-check > span") || {}).textContent || "").trim());
   const waitLine = (want) => page.waitForFunction((w) => ((document.querySelector("#steps-check > span") || {}).textContent || "").trim() === w, want, { timeout: T });
+  const chipSel = (caseId) => '#tx-chips .tx-chip[data-case-id="' + caseId + '"]';
   const groupSel = (caseId) => '#step-list .run-group[data-case-id="' + caseId + '"]';
-  // The probe line lives in run 1's right-click menu once every step is checked
+  // The probe line lives in the first chip's right-click menu once every step is checked
   // ("Copy: <line>"); "" when the run's menu offers none.
   const probeOf = async (caseId) => {
-    await page.locator(groupSel(caseId) + " > .run-row").click({ button: "right", timeout: T });
+    await page.locator(chipSel(caseId)).click({ button: "right", timeout: T });
     const item = page.locator('#run-ctx-menu [data-act="copy-probe"]');
     const shown = await item.waitFor({ state: "visible", timeout: 1500 }).then(() => true, () => false);
     const text = shown ? ((await item.textContent()) || "").trim().replace(/^Copy: /, "") : "";
@@ -234,11 +237,7 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     return text;
   };
   async function openRun(caseId) {
-    const g = await group(caseId);
-    if (g && g.open) return;
-    await page.locator(groupSel(caseId) + " > .run-row").click({ timeout: T });
-    await page.waitForFunction((sel) => { const g = document.querySelector(sel); return !!(g && g.classList.contains("open")); },
-      groupSel(caseId), { timeout: T });
+    await P.chip(caseId);
   }
   const rowByName = (caseId, name) => page.locator(groupSel(caseId) + " .step-row").filter({
     has: page.locator(".step-name", { hasText: new RegExp("^" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$") }),
@@ -276,27 +275,22 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
   // ---- 1. the runs list ----------------------------------------------------
   {
     const st = await runsState();
-    const r1 = st[0] || {};
-    // AD-29: the list's title and the one line under it say what a transaction is.
-    const pane = await page.evaluate(() => ({
-      title: ((document.querySelector("#session-layout-steps .editor-list-pane .editor-pane-title") || {}).textContent || "").replace(/\s+/g, " ").trim(),
-      note: ((document.getElementById("runs-pane-note") || {}).textContent || "").trim(),
-      line: ((document.querySelector("#steps-check > span") || {}).textContent || "").trim(),
-      act: ((document.querySelector('#steps-check [data-act="check-all"]') || {}).textContent || "").trim(),
-      old: document.querySelectorAll('.run-pattern-badge, .run-group .run-status, [data-act="confirm-run"], [data-act="reopen-run"]').length,
-    }));
-    const okPane = pane.title === "Transactions · 4" && pane.note === "" && pane.line === "8 steps, none checked yet" &&
-      pane.act === "Mark all as checked" && pane.old === 0;
-    record("AD-29 + C28: the Steps list is headed Transactions · 4; one line over it says 8 steps, none checked yet, with Mark all as checked; no reference badge, no status and no Confirm transaction anywhere",
-      okPane, JSON.stringify(pane));
+    const all = { rows: st.some((g) => g.open) ? null : (await P.rows()).map((r) => r.name),
+      chips: await page.$$eval("#tx-chips .tx-chip", (els) => els.map((c) => c.textContent.trim())),
+      line: await checkLine(), act: ((await page.locator('#steps-check [data-act="check-all"]').textContent({ timeout: T })) || "").trim(),
+      facts: await page.evaluate(() => (document.querySelector("#process-line .process-facts") || {}).textContent) };
+    record("The process is shown first: each of its 8 steps once, in the order of the process; its chips are the 4 transactions; one line says 8 steps, none checked yet, with Mark all as checked",
+      !!all.rows && all.rows.length === 8 && new Set(all.rows).size === 8 && all.chips.join() === "The process,Transaction 1,Transaction 2,Transaction 3,Transaction 4" &&
+        all.facts === "8 steps in 4 transactions" && all.line === "8 steps, none checked yet" && all.act === "Mark all as checked", JSON.stringify(all));
+    await openRun(R1);
+    const r1 = (await runsState())[0];
     const ok = st.length === 4 && st.map((g) => g.caseId).join() === RUNS.join() &&
       st.map((g) => g.title).join() === "Transaction 1,Transaction 2,Transaction 3,Transaction 4" &&
-      r1.open && st.filter((g) => g.open).length === 1 &&
+      r1.open &&
       r1.rows.length === 7 && r1.rows.every((r) => r.chip === "") &&
-      r1.rows.map((r) => r.num).join() === "1,2,3,4,5,7,8" &&
-      r1.fixes === "" && r1.acts.length === 0;
-    record("Steps shows the 4 transactions in time order; transaction 1 open with its 7 drafted steps, each with its number in the PDD (6 is the step only transaction 2 did), no chip on a row while none is checked and no live fix counter", ok,
-      JSON.stringify({ rows: r1.rows, acts: r1.acts, runs: st.map((g) => ({ t: g.title, open: g.open, rows: g.rows.length, fixes: g.fixes })) }));
+      r1.rows.map((r) => r.num).join() === "1,2,3,4,5,7,8" && / · 7 steps · /.test(r1.line);
+    record("the chips are the 4 transactions in time order; Transaction 1 shows its 7 drafted steps, each with its number in the PDD (6 is the step only transaction 2 did), no chip on a row while none is checked", ok,
+      JSON.stringify({ rows: r1.rows, line: r1.line, runs: st.map((g) => g.title) }));
     if (!ok) await shot(page, "fail-runs-list.png");
   }
 
@@ -326,7 +320,7 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     let err = null, items = null;
     try {
       await openRun(R3);
-      await page.locator(groupSel(R3) + " > .run-row").click({ button: "right", timeout: T });
+      await page.locator(chipSel(R3)).click({ button: "right", timeout: T });
       await wait(300);
       items = await page.$$eval("#run-ctx-menu > *", (els) => els.map((e) => (e.textContent || "").trim()));
       await page.keyboard.press("Escape");
@@ -380,9 +374,9 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     await openRun(R2);
     const g2 = await group(R2);
     const row2 = g2.rows.find((r) => r.id === searchIds[R2]) || {};
-    const ok2 = row2.name === NAME_SEARCH && row2.chip === "" && g2.rows.every((r) => r.tags === 0) && g2.namesNote === "";
-    record("run 2 shows the new name on its draft right away (no chip, it matches its drafts; no tag on the row, and no line counting the names given for the analyst), without a re-analysis",
-      ok2, JSON.stringify({ row2, namesNote: g2.namesNote }));
+    const ok2 = row2.name === NAME_SEARCH && row2.chip === "" && g2.rows.every((r) => r.tags === 0);
+    record("run 2 shows the new name on its draft right away (no chip, it matches its drafts; no tag on the row), without a re-analysis",
+      ok2, JSON.stringify({ row2 }));
     if (!(ok && ok2)) await shot(page, "fail-runs-rename.png");
 
     // Item 6: a row's rename suggests the names used in the project, the
@@ -492,12 +486,14 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     // Merge with next (right-click menu).
     let err = null, disk = null, mergeToast = null, menuItems = null;
     try {
-      await rowByName(R1, "va01: Check document").click({ button: "right", timeout: T });
+      await P.chip("all");
+      await page.locator("#step-list .step-row").filter({ has: page.locator(".step-name", { hasText: /^va01: Check document$/ }) }).click({ button: "right", timeout: T });
       await page.waitForSelector("#step-ctx-menu", { timeout: T });
       menuItems = await page.$$eval("#step-ctx-menu > div", (els) => els.map((d) => (d.textContent || "").trim()).filter(Boolean));
       await page.locator("#step-ctx-menu div", { hasText: /^Merge with next$/ }).click({ timeout: T });
-      await waitToast(/Merged here and in/);
+      await waitToast(/^Merged in/);
       mergeToast = (await toastText()).text;
+      await openRun(R1);
       await waitRows(R1, 6);
       await waitFixes(fx(1, 0, 0, 0));
       disk = await waitDisk(ANNO, (a) => a.pattern_run && a.pattern_run.draft_fixes && a.pattern_run.draft_fixes.merge === 1);
@@ -507,8 +503,8 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     const pr = disk && disk.pattern_run;
     const ok = !err && merged && merged.chip === "" && g.rows.filter((r) => r.chip === "Not checked").length === 4 && pr && pr.case_id === R1 && pr.confirmed_at === null &&
       pr.drafted_steps === 7 && JSON.stringify(pr.draft_fixes) === JSON.stringify({ merge: 1, split: 0, add: 0, drop: 0 });
-    record("C3: Merge with next on the pattern run counts one merge (pattern_run written: run 1, drafted_steps 7)",
-      ok, JSON.stringify({ err, merged, pattern_run: pr, fixes: g.fixes }));
+    record("C3: Merge with next, with The process on screen, counts one merge (pattern_run written: run 1, drafted_steps 7)",
+      ok, JSON.stringify({ err, merged, pattern_run: pr}));
     if (!ok) await shot(page, "fail-runs-merge.png");
     // L12b item 6: the step menu offers no automation-candidate flag (ADR-0027);
     // waste is its one flag, since C25 the step editor's No longer needed
@@ -530,8 +526,8 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
       carried.map((l) => l.filter(isCarried).length).join() === "1,2,1,1" &&
       carried.map((l) => l.length).join() === "6,8,5,6" && leftover.length === 0 &&
       [R2, R3, R4].map(metaOf).map((m) => m.split(" · ")[0]).join() === "8 steps,5 steps,6 steps" &&
-      mergeToast === "Merged here and in 3 other transactions. Ctrl+Z undoes it.";
-    record("L12b items 1-2: the pattern merge keeps draft_keys and carries to the same drafts of runs 2 to 4 (run 2 twice), named like the pattern step, not counted; the toast says \"Merged here and in 3 other transactions\"",
+      mergeToast === "Merged in 4 transactions. Ctrl+Z undoes it.";
+    record("L12b items 1-2: that merge keeps draft_keys and reaches every transaction that does the two steps (run 2 twice), under one name, counted once; the toast says \"Merged in 4 transactions\"",
       okCarry, JSON.stringify({ err, toast: mergeToast, carriedPerRun: carried.map((l) => l.filter(isCarried).length),
         stepsPerRun: carried.map((l) => l.length), leftover: leftover.length, metas: [R2, R3, R4].map(metaOf) }));
     if (!okCarry) await shot(page, "fail-runs-carry.png");
@@ -581,7 +577,7 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
       const outlook = rowByName(R1, "Outlook - Order confirmation: Send");
       const oid = await outlook.getAttribute("data-step-id");
       await outlook.click({ timeout: T });
-      await page.locator("#btn-step-hide", { hasText: /^Hide step$/ }).click({ timeout: T });
+      await wait(200); await P.change("Hide step");
       await waitRows(R1, 5);
       await waitFixes(fx(1, 0, 0, 1));
       // L12b item 2: the toast offers Hide in all transactions (runs 2 and 4
@@ -597,12 +593,12 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
       await page.keyboard.press("Control+z");
       hideAll.undone = await waitDisk(ANNO, (a) => [R2, R4].every((r) => stepsOf(a, r).some((s) => s.draft_key === KEY_OUTLOOK && s.state === "auto_suggested")));
       await waitRows(R1, 5);
-      const toggle = page.locator(groupSel(R1) + ' [data-act="show-hidden"]');
+      const toggle = page.locator('#process-line [data-act="show-hidden"]');
       await toggle.check({ timeout: T });
       await waitRows(R1, 6);
       hiddenRow = ((await group(R1)).rows.find((r) => r.id === oid)) || null;
       await rowById(oid).click({ timeout: T });
-      await page.locator("#btn-step-hide", { hasText: "Unhide" }).click({ timeout: T });
+      await wait(200); await P.change("Unhide");
       await waitFixes(fx(1, 0, 0, 0));
       await waitRows(R1, 6);
     } catch (e) { err4 = errText(e); }
@@ -642,7 +638,7 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
         row: g1.rows.find((r) => r.name === "Check the stock") };
       addedDisk = (await waitDisk(ANNO, (a) => (a.steps || []).some((s) => s.name === "Check the stock")))
         .steps.find((s) => s.name === "Check the stock");
-      await page.locator("#btn-step-delete").click({ timeout: T });
+      await P.change("Delete step");
       await page.locator(".modal-confirm .modal-ok").click({ timeout: T });
       await waitRows(R1, 6);
       await waitFixes(fx(1, 0, 0, 0));
@@ -737,7 +733,7 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
         one.next.every((x) => x.shown && x.check) && new Set(one.next.map((x) => x.id)).size === 3 && one.next[3].id === one.next[0].id,
       JSON.stringify({ err, one }));
     const ok = !err && states === "confirmed,confirmed,confirmed,confirmed,edited,edited" &&
-      probe === PROBE && !g.fixes && g.rows.length === 6 && g.rows.every((r) => r.chip === "") &&
+      probe === PROBE && g.rows.length === 6 && g.rows.every((r) => r.chip === "") &&
       typeof disk.pattern_run.confirmed_at === "string" && !isNaN(Date.parse(disk.pattern_run.confirmed_at)) &&
       JSON.stringify(disk.pattern_run.draft_fixes) === JSON.stringify({ merge: 1, split: 0, add: 0, drop: 0 }) &&
       !(await group(R2)).rows.some((r) => r.state === "confirmed");
@@ -747,7 +743,7 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
 
     let clip = null;
     try {
-      await page.locator(groupSel(R1) + " > .run-row").click({ button: "right", timeout: T });
+      await page.locator(chipSel(R1)).click({ button: "right", timeout: T });
       await page.locator('#run-ctx-menu [data-act="copy-probe"]').click({ timeout: T });
       await wait(300);
       clip = await app.evaluate(({ clipboard }) => clipboard.readText());
@@ -768,29 +764,29 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
       [R4]: [],
     };
     let err = null;
-    const seen = {}, acts = {};
+    const seen = {}, said = {};
     try {
       for (const r of [R2, R3, R4]) {
         await openRun(r);
         const g = await group(r);
         seen[r] = g.diffs;
-        acts[r] = g.acts;
+        said[r] = g.said;
       }
     } catch (e) { err = errText(e); }
     const st = await runsState();
     const metas = RUNS.map((r) => metaDiffs((st.find((g) => g.caseId === r) || {}).meta));
     const ok = !err && [R2, R3, R4].every((r) => JSON.stringify(seen[r]) === JSON.stringify(WANT[r].slice().sort())) &&
+      [R2, R3].every((r) => JSON.stringify(said[r]) === JSON.stringify(WANT[r].slice().sort())) && JSON.stringify(said[R4]) === '["No differences from Transaction 1."]' &&
       metas.join() === ",2 differences,1 difference,no differences";
-    record("L12b item 3 (2.0.1: on the rows): each other transaction marks its differences from transaction 1 on its rows (2: an extra step and a repeated one, 3: a greyed skipped step, 4: none), each mark titled with the PDD's line, and its head counts them",
-      ok, JSON.stringify({ err, seen: [R2, R3, R4].map((r) => seen[r]), metas }));
+    record("L12b item 3 (2.0.1: on the rows): each other transaction marks its differences from transaction 1 on its rows (2: an extra step and a repeated one, 3: a greyed skipped step, 4: none), each mark titled with the PDD's line; the line over the list says the same sentences, and its chip counts them",
+      ok, JSON.stringify({ err, seen: [R2, R3, R4].map((r) => seen[r]), said, metas }));
     if (!ok) await shot(page, "fail-runs-differences.png");
     // AD-28: opening another run is its
     // review, kept in annotations.opened_runs (the Overview's Other runs).
     const opened = await waitDisk(ANNO, (a) => [R2, R3, R4].every((r) => (a.opened_runs || []).includes(r)));
-    const okNoConfirm = !err && [R2, R3, R4].every((r) => Array.isArray(acts[r]) && acts[r].length === 0) &&
-      [R2, R3, R4].every((r) => (opened.opened_runs || []).includes(r)) && !(opened.opened_runs || []).includes(R1);
-    record("AD-28: transactions 2 to 4 have nothing to confirm; opening each is recorded in annotations.opened_runs, never the first one",
-      okNoConfirm, JSON.stringify({ acts: [R2, R3, R4].map((r) => acts[r]), opened: opened && opened.opened_runs }));
+    const okNoConfirm = !err && [R2, R3, R4].every((r) => (opened.opened_runs || []).includes(r)) && !(opened.opened_runs || []).includes(R1);
+    record("AD-28: opening each of transactions 2 to 4 is recorded in annotations.opened_runs, never the first one",
+      okNoConfirm, JSON.stringify({ opened: opened && opened.opened_runs }));
     await openRun(R2);
     await shot(page, "runs-smoke-differences.png");
   }
@@ -865,9 +861,10 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
       const outlookRow = rowByName(R4, "Outlook - Order confirmation: Send");
       const oid = await outlookRow.getAttribute("data-step-id", { timeout: T });
       await outlookRow.click({ timeout: T });
-      await page.waitForSelector("#btn-step-jump", { timeout: T });
-      noDelete = await page.evaluate(() => { const b = document.getElementById("btn-step-delete"); return !b || b.hidden; });
-      await page.locator("#btn-step-hide", { hasText: /^Hide step$/ }).click({ timeout: T });
+      await wait(200);
+      noDelete = !(await P.changes()).includes("Delete step");
+      await page.keyboard.press("Escape");
+      await wait(200); await P.change("Hide step");
       await waitRows(R4, 5);
       const openId = await rowByName(R4, "Salesforce - Account lookup: Open customer record").getAttribute("data-step-id", { timeout: T });
       const saveId = await rowByName(R4, "Salesforce - Order: Save order").getAttribute("data-step-id", { timeout: T });
@@ -1073,8 +1070,8 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
       fs.writeFileSync(A2, JSON.stringify(anno2, null, 2));
       before = fs.readFileSync(A2, "utf-8");
       await page.evaluate((f) => require("./views/flow-view.js").loadSessionIntoView(f), S2);
-      await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: T });
-      await page.waitForFunction((n) => document.querySelectorAll("#step-list .run-group").length === n, RUNS.length, { timeout: T });
+      await P.list();
+      await page.waitForFunction((n) => document.querySelectorAll("#tx-chips .tx-chip[data-case-id]").length === n, RUNS.length, { timeout: T });
       for (const r of [R2, R3, R4]) { await openRun(r); seen[r] = (await group(r)).diffs; }
       st = await runsState();
       shown = await page.evaluate(() => ({
@@ -1120,7 +1117,6 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
         minList: parseFloat(cs.getPropertyValue("--split-min-list")), minDetail: parseFloat(cs.getPropertyValue("--split-min-detail")),
         aria: h && { now: Number(h.getAttribute("aria-valuenow")), min: Number(h.getAttribute("aria-valuemin")), max: Number(h.getAttribute("aria-valuemax")) },
         stored: localStorage.getItem("pdt.stepsSplit"),
-        panel: !document.getElementById("step-panel").hidden,
         focus: document.activeElement ? document.activeElement.id || document.activeElement.tagName : null,
         renaming: !!document.querySelector(".step-name-edit"),
       };
@@ -1129,21 +1125,17 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     const pct = (g) => Math.round((g.list / g.total) * 100);
     let err = null, g0 = null;
     try {
-      await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: T });
+      await P.list("first");
       await page.waitForSelector("#step-list .run-group.open .step-row", { timeout: T });
-      // A selected step (so Enter would rename it), with the step panel closed:
-      // the panes get the whole width.
+      // A selected step (so Enter would rename it).
       await page.locator("#step-list .run-group.open .step-row").first().click({ timeout: T });
       await page.waitForSelector("#step-name", { timeout: T });
-      await page.evaluate(() => require("./views/step-panel.js").close());
-      await page.waitForFunction(() => document.getElementById("step-panel").hidden, null, { timeout: T });
-      // Two frames: the layout and the divider's values follow the panel.
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       g0 = await geo();
     } catch (e) { err = errText(e); }
-    const at = (g) => g && { total: g.total, list: g.list, detail: g.detail, aria: g.aria, stored: g.stored, panel: g.panel, focus: g.focus };
+    const at = (g) => g && { total: g.total, list: g.list, detail: g.detail, aria: g.aria, stored: g.stored, focus: g.focus };
     if (!g0) {
-      record("Steps divider: the Steps level shows a selected step with the step panel closed", false, err);
+      record("Steps divider: the Steps level shows a selected step", false, err);
     } else if (g0.win > 1100) {
       // A mouse drag and a double-click.
       let dragged = null, reset = null, errDrag = null;
@@ -1194,39 +1186,6 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
           enter: k && k.enter && Object.assign(at(k.enter), { renaming: k.enter.renaming }) }));
       if (!okKeys) await shot(page, "fail-runs-divider-keys.png");
 
-      // The step panel opening beside a divider at its right end (another row
-      // selected: the panel follows the selection). Plan D2: below 1440 px
-      // the selection opens no panel, and the panes keep the whole width.
-      let wide = null, squeezed = null, errPanel = null;
-      const stands = await page.evaluate(() => require("./views/step-panel.js").standsBeside(window.innerWidth));
-      const divider = (g) => g.total - g.list - g.detail;
-      try {
-        await page.focus("#steps-splitter");
-        await page.keyboard.press("End");
-        wide = await geo();
-        await page.locator("#step-list .run-group.open .step-row:not(.selected)").first().click({ timeout: T });
-        if (stands) await page.waitForFunction(() => !document.getElementById("step-panel").hidden, null, { timeout: T });
-        else await wait(600);
-        // Two frames: the layout and the divider's values follow the panel.
-        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-        squeezed = await geo();
-        await page.focus("#steps-splitter");
-        await page.keyboard.press("Enter");
-        await page.waitForFunction(() => localStorage.getItem("pdt.stepsSplit") === null, null, { timeout: T });
-      } catch (e) { errPanel = errText(e); }
-      const okPanel = !errPanel && !!squeezed && (stands
-        ? squeezed.panel && squeezed.total < wide.total &&
-          near(squeezed.detail, g0.minDetail, 1) && squeezed.list >= g0.minList - 1 &&
-          near(divider(squeezed), divider(g0), 1) && squeezed.aria.now === squeezed.aria.max
-        // No third column: the panes keep the level's width (a scrollbar of
-        // the level, there or gone with the row's shorter step, aside).
-        : !squeezed.panel && Math.abs(squeezed.total - wide.total) <= 20 && near(squeezed.detail, wide.detail, 1) &&
-          near(squeezed.list + squeezed.detail, wide.list + wide.detail, 1 + Math.abs(squeezed.total - wide.total)));
-      record(stands
-        ? "Steps divider: the step panel opening beside it squeezes the panes, never below their minimums (the selected step keeps " + g0.minDetail + " px)"
-        : "Steps divider, plan D2 (a " + g0.win + " px window, under 1440 px): another row selected opens no step panel, and the panes keep the whole width",
-      okPanel, JSON.stringify({ err: errPanel, stands, wide: at(wide), squeezed: at(squeezed) }));
-      if (!okPanel) await shot(page, "fail-runs-divider-panel.png");
     } else {
       // Stacked: each pane takes the whole width; a share set on the split
       // (what a remembered one does) changes nothing.
@@ -1276,7 +1235,7 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
   // changes nothing.
   {
     let err = null;
-    const P = {};
+    const M = {};
     try {
       const A2 = path.join(await page.evaluate(() => require("./state.js").getSession().sessionFolder), "annotations.json");
       await page.locator('.view-mode-btn[data-level="flow"]').click({ timeout: T });
@@ -1284,25 +1243,25 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
       if (await page.locator("#tp-steps .tp-back").count()) await page.locator("#tp-steps .tp-back").click({ timeout: T });
       const heads = () => page.evaluate(() => [...document.querySelectorAll("#tp-steps .tp-tx-head[data-case-id]")].map((h) => ({
         caseId: h.dataset.caseId, name: (h.querySelector(".tp-tx-name") || {}).textContent || "",
-        ref: !!h.querySelector(".run-pattern-badge"), start: !!h.querySelector('input.time-field[data-side="start"]'),
+        start: !!h.querySelector('input.time-field[data-side="start"]'),
         end: !!h.querySelector('input.time-field[data-side="end"]'),
         rename: (h.querySelector(".tp-tx-rename") || {}).title || null, del: (h.querySelector(".tp-tx-delete") || {}).title || null,
         rows: h.parentElement.querySelectorAll(".tp-row").length })));
-      P.heads = await heads();
-      P.tools = await page.evaluate(() => [...document.querySelectorAll("#tp-steps .tp-tools button")].map((b) => b.textContent.trim() + "|" + b.title));
+      M.heads = await heads();
+      M.tools = await page.evaluate(() => [...document.querySelectorAll("#tp-steps .tp-tools button")].map((b) => b.textContent.trim() + "|" + b.title));
       // A drafted step of the reference transaction, opened from its band.
       const draft = await page.evaluate((r1) => (require("./state.js").getSession().annotations.steps.find((s) => s.case_id === r1 && s.state === "auto_suggested") || {}).step_id, R1);
       await page.evaluate((id) => document.querySelector('#timeline .tl-step-band[data-step-id="' + id + '"]')
         .dispatchEvent(new MouseEvent("click", { bubbles: true })), draft);
       await page.waitForFunction((id) => (document.getElementById("tp-editor") || { dataset: {} }).dataset.stepId === id, draft, { timeout: T });
-      P.also = await page.evaluate(() => ({ lead: ((document.querySelector("#tp-editor .tp-also .step-lead") || {}).textContent || ""),
+      M.also = await page.evaluate(() => ({ lead: ((document.querySelector("#tp-editor .tp-also .step-lead") || {}).textContent || ""),
         lines: [...document.querySelectorAll("#tp-editor .tp-also li")].map((li) => li.querySelector("span").textContent),
         go: [...document.querySelectorAll("#tp-editor .tp-go")].map((b) => b.textContent + "|" + b.title + "|" + b.dataset.go),
         under: !!document.querySelector("#tp-editor #step-facts + .tp-also") }));
-      const target = P.target = (P.also.go[0] || "").split("|")[2];
+      const target = M.target = (M.also.go[0] || "").split("|")[2];
       await page.locator("#tp-editor .tp-go").first().click({ timeout: T });
       await page.waitForFunction((id) => (document.getElementById("tp-editor") || { dataset: {} }).dataset.stepId === id, target, { timeout: T });
-      P.went = await page.evaluate(() => ({ sel: require("./state.js").getSelectedStepId(),
+      M.went = await page.evaluate(() => ({ sel: require("./state.js").getSelectedStepId(),
         caseId: (require("./state.js").getSession().annotations.steps.find((s) => s.step_id === require("./state.js").getSelectedStepId()) || {}).case_id }));
       await page.locator("#tp-steps .tp-back").click({ timeout: T });
       // Rename the second transaction: Escape first, then Enter.
@@ -1312,54 +1271,54 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
       await page.keyboard.type(" changed");
       await page.keyboard.press("Escape");
       await wait(300);
-      P.escaped = { field: await page.locator("#tp-steps .tp-tx-input").count(), edits: (readJson(A2).marker_edits || []).length };
+      M.escaped = { field: await page.locator("#tp-steps .tp-tx-input").count(), edits: (readJson(A2).marker_edits || []).length };
       await r2.locator(".tp-tx-rename").click({ timeout: T });
       await page.keyboard.press("Control+a");
       await page.keyboard.type("Order 20000");
       await page.keyboard.press("Enter");
       const edit = await waitDisk(A2, (x) => (x.marker_edits || []).some((e) => e && e.field === "label" && e.value === "Order 20000"));
-      P.renamed = { onDisk: !!edit, asked: false, button: await page.evaluate(() => !!document.getElementById("btn-update-steps") ||
+      M.renamed = { onDisk: !!edit, asked: false, button: await page.evaluate(() => !!document.getElementById("btn-update-steps") ||
         /Apply/.test((document.getElementById("session-pills") || {}).textContent || "")) };
       await page.waitForFunction((r) => /Order 20000/.test((document.querySelector('#tp-steps .tp-tx-head[data-case-id="' + r + '"] .tp-tx-name') || {}).textContent || ""), R2, { timeout: T });
-      P.renamed.name = await r2.locator(".tp-tx-name").textContent();
+      M.renamed.name = await r2.locator(".tp-tx-name").textContent();
       // D4: the rename applies by itself, with no click and no question.
-      P.renamed.ran = await page.waitForSelector("#run-status", { timeout: T }).then(() => true, () => false);
+      M.renamed.ran = await page.waitForSelector("#run-status", { timeout: T }).then(() => true, () => false);
       await page.waitForFunction(() => {
         const s = require("./state.js").getSession(), ME = require("./marker-edits.js");
         return !document.getElementById("run-status") && !require("./views/flow-view.js").analysisBusy() &&
           ME.pendingEditCount(s.annotations.marker_edits, ME.lastAnalysisMs(s)) === 0;
       }, null, { timeout: 120000 });
-      P.renamed.asked = !!(await page.$(".modal-confirm"));
-      P.renamed.analyzed = await page.evaluate((r) => ((require("./state.js").getSession().stats.case_stats || []).find((c) => c.case_id === r) || {}).label || null, R2);
-      P.renamed.after = await page.locator('#tp-steps .tp-tx-head[data-case-id="' + R2 + '"] .tp-tx-name').textContent({ timeout: T });
+      M.renamed.asked = !!(await page.$(".modal-confirm"));
+      M.renamed.analyzed = await page.evaluate((r) => ((require("./state.js").getSession().stats.case_stats || []).find((c) => c.case_id === r) || {}).label || null, R2);
+      M.renamed.after = await page.locator('#tp-steps .tp-tx-head[data-case-id="' + R2 + '"] .tp-tx-name').textContent({ timeout: T });
       // Delete transaction asks first; Cancel changes nothing.
       const n0 = (readJson(A2).marker_edits || []).length;
       await page.locator('#tp-steps .tp-tx-head[data-case-id="' + R4 + '"] .tp-tx-delete').click({ timeout: T });
       await page.waitForSelector(".modal-confirm", { timeout: T });
-      P.ask = ((await page.locator(".modal-confirm").textContent()) || "").replace(/\s+/g, " ").trim();
+      M.ask = ((await page.locator(".modal-confirm").textContent()) || "").replace(/\s+/g, " ").trim();
       await page.locator(".modal-confirm .modal-cancel").click({ timeout: T });
       await wait(300);
-      P.cancelled = (readJson(A2).marker_edits || []).length === n0;
+      M.cancelled = (readJson(A2).marker_edits || []).length === n0;
     } catch (e) { err = errText(e); }
-    const H = P.heads || [];
+    const H = M.heads || [];
     record("lane PANE item 5: in a recording the pane's Steps tab groups the steps under each transaction's header, the first one first, each with its Starts at and Ends at fields, Rename (\"Changes the name of this transaction.\") and Delete transaction, and Mark all as checked above the list",
-      !err && H.length === RUNS.length && H[0].caseId === R1 && H.every((h) => !h.ref) && H.every((h) => h.start && h.end && h.rows > 0) &&
+      !err && H.length === RUNS.length && H[0].caseId === R1 && H.every((h) => h.start && h.end && h.rows > 0) &&
         H.every((h) => h.rename === "Changes the name of this transaction." &&
           h.del === "Deletes this transaction: its stretch is no longer one of its own. Ctrl+Z brings it back.") &&
-        P.tools.some((t) => t.startsWith("Mark all as checked|")) && P.tools[0].startsWith("Paste notes...|"),
-      JSON.stringify({ err, heads: H, tools: P.tools }));
+        M.tools.some((t) => t.startsWith("Mark all as checked|")) && M.tools[0].startsWith("Paste notes...|"),
+      JSON.stringify({ err, heads: H, tools: M.tools }));
     record("lane PANE item 3: a drafted step opened from its band says, under its line of facts, Also happens in, a line per other transaction (\"Transaction 2 (...) at m:ss\") with Go there; Go there opens that one in place",
-      !err && !!P.also && P.also.lead === "Also happens in" && P.also.under && P.also.lines.length >= 1 &&
-        P.also.lines.every((l) => /^Transaction \d+( \(.+\))? at \d+:\d{2}$/.test(l)) &&
-        P.also.go.every((g) => g.startsWith("Go there|Opens this step in that transaction.|")) &&
-        !!P.went && P.went.sel === P.target && P.went.caseId !== R1,
-      JSON.stringify({ err, also: P.also, went: P.went }));
+      !err && !!M.also && M.also.lead === "Also happens in" && M.also.under && M.also.lines.length >= 1 &&
+        M.also.lines.every((l) => /^Transaction \d+( \(.+\))? at \d+:\d{2}$/.test(l)) &&
+        M.also.go.every((g) => g.startsWith("Go there|Opens this step in that transaction.|")) &&
+        !!M.went && M.went.sel === M.target && M.went.caseId !== R1,
+      JSON.stringify({ err, also: M.also, went: M.went }));
     record("lane PANE item 5, D4: Rename makes the name a field; Escape leaves it as it was (no change saved); Enter saves the new name as a marker change, the header shows it, no Apply button, and a moment later it applies by itself with no question (the analysis has the name); Delete transaction asks first and Cancel changes nothing",
-      !err && !!P.escaped && P.escaped.field === 0 && P.renamed && P.renamed.onDisk && P.renamed.button === false &&
-        /Order 20000/.test(P.renamed.name || "") && P.renamed.ran && !P.renamed.asked && P.renamed.analyzed === "Order 20000" &&
-        /Order 20000/.test(P.renamed.after || "") &&
-        /Delete transaction\?/.test(P.ask || "") && !/Apply/.test(P.ask || "") && P.cancelled,
-      JSON.stringify({ err, escaped: P.escaped, renamed: P.renamed, ask: P.ask, cancelled: P.cancelled }));
+      !err && !!M.escaped && M.escaped.field === 0 && M.renamed && M.renamed.onDisk && M.renamed.button === false &&
+        /Order 20000/.test(M.renamed.name || "") && M.renamed.ran && !M.renamed.asked && M.renamed.analyzed === "Order 20000" &&
+        /Order 20000/.test(M.renamed.after || "") &&
+        /Delete transaction\?/.test(M.ask || "") && !/Apply/.test(M.ask || "") && M.cancelled,
+      JSON.stringify({ err, escaped: M.escaped, renamed: M.renamed, ask: M.ask, cancelled: M.cancelled }));
   }
 
   record("zero PAGE ERRORs", pageErrors.length === 0,

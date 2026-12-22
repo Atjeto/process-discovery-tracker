@@ -5,7 +5,7 @@
  * To-Be map, ADR-0019) was made from the steps as they are now (lane FX2;
  * validation pass 2, F1). A copy never follows the steps: it is the
  * analyst's. So the app says when the steps changed after it was made: on
- * the Map's header line, under its row in the edited maps and on the
+ * the Process page's line, under its row in the edited maps and on the
  * Overview's Checklist, and the PDD never prints an As-Is map older than its
  * own step list without the analyst being told.
  *

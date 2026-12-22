@@ -55,7 +55,7 @@ function checkAll(sess) {
   for (const s of sess.annotations.steps) s.state = "confirmed";
 }
 
-/* AD-28: the other runs are reviewed by opening them in Steps. */
+/* AD-28: the other runs are reviewed by opening them in Process. */
 function openRuns(sess, ...caseIds) {
   sess.annotations.opened_runs = (sess.annotations.opened_runs || []).concat(caseIds);
 }
@@ -120,7 +120,7 @@ test("the line says how many other runs differ from the first", () => {
   const st = pathState(sess);
   assert.equal(st.differing, 2, "runs 2 and 3 have other steps than run 1");
   const html = overviewHtml(sess);
-  assert.ok(html.includes(">Review transaction 2 in Steps</button>"));
+  assert.ok(html.includes(">Review transaction 2 in Process</button>"));
   assert.ok(html.includes('<div class="ov-next-say">2 transactions differ from transaction 1.</div>'));
   // The review act (its button, its tooltip and its sentence) asks for no
   // confirming.
@@ -141,7 +141,7 @@ test("lane FX1: Review points at a transaction that differs, and the sentence is
   assert.equal(st.nextOther.caseId, "c3", "the transaction that differs, before the one that does not");
   assert.equal(st.nextDiffers, true);
   let html = overviewHtml(sess);
-  assert.ok(html.includes(">Review transaction 3 in Steps</button>"), html.slice(0, 600));
+  assert.ok(html.includes(">Review transaction 3 in Process</button>"), html.slice(0, 600));
   assert.ok(html.includes('<div class="ov-next-say">1 transaction differs from transaction 1.</div>'));
   openRuns(sess, "c3");
   st = pathState(sess);
@@ -152,7 +152,7 @@ test("lane FX1: Review points at a transaction that differs, and the sentence is
   assert.equal(st.done.review, true, "a transaction that does not differ need not be opened");
   assert.equal(st.next, "document");
   html = overviewHtml(sess);
-  assert.ok(!html.includes(">Review transaction 2 in Steps</button>"));
+  assert.ok(!html.includes(">Review transaction 2 in Process</button>"));
   assert.ok(!html.includes("does not differ"));
 });
 
@@ -275,7 +275,7 @@ test("the Overview leads with the Checklist and its one button; each act is word
   assert.ok(/<li class="ov-next-stage done" data-stage="runs" title="[^"]+"><span class="ov-next-mark" aria-hidden="true">✓<\/span>Mark the transactions<\/li>/.test(html),
     "a done act is ticked");
   assert.ok(/<li class="ov-next-stage next" data-stage="pattern" title="[^"]+">Check the steps<\/li>/.test(html));
-  assert.ok(html.includes(">Check the steps in Steps</button>"));
+  assert.ok(html.includes(">Check the steps in Process</button>"));
   assert.ok(html.includes('<div class="ov-next-say">5 steps the recorder wrote have not been checked.</div>'));
   const items = [...html.matchAll(/<li class="ov-next-stage[^"]*" data-stage="(\w+)" title="([^"]+)">(?:<span[^>]*>✓<\/span>)?([^<]+)<\/li>/g)]
     .map((m) => [m[1], m[3], m[2].length > 20]);
@@ -300,7 +300,7 @@ test("once every stage before the hand-off is done, the line shrinks to one shor
   assert.ok(overviewHtml(sess, null, false).includes('id="ov-doc">'), "a document the analyst closed stays closed");
 });
 
-test("lane FX2: an As-Is map made before the steps changed is a Checklist item (with Copy again named), and the PDD is not ready meanwhile", () => {
+test("lane FX2: an As-Is map made before the steps changed is a Checklist item, and the PDD is not ready meanwhile", () => {
   const fs2 = require("node:fs");
   const RM = require("./reference-maps.js");
   const AsIsFresh = require("./asis-freshness.js");
@@ -324,14 +324,14 @@ test("lane FX2: an As-Is map made before the steps changed is a Checklist item (
   assert.equal(st.next, "asis");
   assert.equal(st.ready, false, "the Checklist no longer says the PDD is ready");
   const html = overviewHtml(sess);
-  assert.ok(/<li class="ov-next-stage next" data-stage="asis" title="The As-Is map is older than the steps: check it on the Map, or Copy again\.">Check the As-Is map<\/li>/.test(html), html.slice(0, 900));
+  assert.ok(/<li class="ov-next-stage next" data-stage="asis" title="The PDD prints an edited map that is older than the steps\.">Choose the map the PDD prints<\/li>/.test(html), html.slice(0, 900));
   assert.ok(html.includes('data-next-act="asis"'));
-  assert.ok(html.includes(">Check the As-Is map</button>"));
-  assert.ok(html.includes('<div class="ov-next-say">The As-Is map was made before the steps changed: check it, or Copy again.</div>'));
+  assert.ok(html.includes(">Choose the map in Process</button>"));
+  assert.ok(html.includes('<div class="ov-next-say">The PDD prints an edited map made before the steps changed, not the process map.</div>'));
   // Still listed, not done, while an earlier act is the next one.
   sess.annotations.document.purpose = "";
   const html2 = overviewHtml(sess);
-  assert.ok(/<li class="ov-next-stage" data-stage="asis" title="[^"]+">Check the As-Is map<\/li>/.test(html2));
+  assert.ok(/<li class="ov-next-stage" data-stage="asis" title="[^"]+">Choose the map the PDD prints<\/li>/.test(html2));
 });
 
 test("with no transactions, the Checklist carries the mark-transactions instruction and button", () => {
@@ -567,7 +567,7 @@ test("a project from a video: the acts are Add the steps, Write the steps, Write
   const html = overviewHtml(sess);
   assert.deepEqual(stagesOf(html), [["steps", "Add the steps"], ["written", "Write the steps"],
     ["document", "Write the document"], ["handoff", "Hand off"]]);
-  assert.ok(html.includes('data-stage="steps" title="Add the steps on the Timeline (Add step, or S) or in Steps."'));
+  assert.ok(html.includes('data-stage="steps" title="Add the steps on the Timeline (Add step, or S) or in Process."'));
   assert.ok(html.includes('data-stage="written" title="Give each step a name of its own and a description."'));
   assert.ok(html.includes('data-stage="handoff" title="Hand a numbered version to the developers."'));
   assert.deepEqual(buttonOf(html), ["steps-timeline", "Mark the steps on the Timeline"]);
@@ -575,10 +575,10 @@ test("a project from a video: the acts are Add the steps, Write the steps, Write
   assert.ok(!/Confirm|Mark the transactions|Export the PDD/.test(checklistOf(html)), "no act with nothing behind it");
 });
 
-test("an empty project (no video): the steps are added in Steps", () => {
+test("an empty project (no video): the steps are added in Process", () => {
   const html = overviewHtml(handSession({ video: false }));
-  assert.deepEqual(buttonOf(html), ["steps-list", "Add the steps in Steps"]);
-  assert.equal(sayOf(html), "Click + Add step for each step of the process, or Paste notes... to add them all at once.");
+  assert.deepEqual(buttonOf(html), ["steps-list", "Add the steps in Process"]);
+  assert.equal(sayOf(html), "Click Add step for each step of the process, or Paste notes... to add them all at once.");
   // A video the recording itself holds counts as one.
   const withRec = handSession({ video: false });
   withRec.recordingAvailable = true;
@@ -600,7 +600,7 @@ test("Write the steps: every visible step of the reference transaction needs a n
   assert.equal(st.done.written, false);
   assert.deepEqual(st.unwritten.map((s) => s.step_id), ["s1", "s2"]);
   const html = overviewHtml(sess);
-  assert.deepEqual(buttonOf(html), ["written", "Write the steps in Steps"]);
+  assert.deepEqual(buttonOf(html), ["written", "Write the steps in Process"]);
   assert.equal(sayOf(html), "2 of 2 steps have no name of their own or no description.");
   // A name of its own, but no description yet.
   sess.annotations.steps[0].name = "Check the customer";
@@ -648,7 +648,7 @@ test("without a recording, Review the other transactions is listed only with two
   const st = pathState(sess);
   assert.deepEqual(st.stages, ["steps", "written", "review", "document", "asis", "handoff"]);
   assert.equal(st.next, "review", "transaction 2 differs and is not opened");
-  assert.deepEqual(buttonOf(overviewHtml(sess)), ["review", "Review transaction 2 in Steps"]);
+  assert.deepEqual(buttonOf(overviewHtml(sess)), ["review", "Review transaction 2 in Process"]);
   sess.annotations.opened_runs = ["r2"];
   assert.equal(pathState(sess).next, "document");
 });

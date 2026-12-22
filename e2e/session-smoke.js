@@ -16,7 +16,7 @@
  *   - the Session Export menu's "Process map (image)" and "Process map
  *     (BPMN)" items each write their file (no As-Is copy chosen yet: the step
  *     BPMN, the image drawn by bpmn-js as the PDD draws it),
- *   - the chrome: one top bar (New, Open, the four levels, the status line,
+ *   - the chrome: one top bar (New, Open, the three levels, the status line,
  *     Export, Help, theme; no actions bar, no Analyze button, no More menu),
  *     New and Open two menus, no Transaction select (lane LANES: a
  *     transaction's band says "Transaction 1 · <label>" and that a
@@ -174,23 +174,10 @@ function howToDoc() {
   return { heads, tasks, acts, terms: rows.slice(1), plain };   // rows[0] is the header row
 }
 
-/* Lane MV: the Map opens on the map the PDD prints, and analyzes first when
-   the steps are newer than it. mapSettled waits until that analysis (and any
-   other queued or running) has ended; showRuns then shows how the
-   transactions ran, the live map the checks that read cytoscape read. */
+/* The project's analysis and the Process page's drawing have both ended. */
 async function mapSettled(page) {
-  await page.waitForFunction(() => !require("./refmap-ui.js").mapBusy() && !require("./views/flow-view.js").analysisBusy(),
+  await page.waitForFunction(() => !require("./map-draw.js").busy() && !require("./views/flow-view.js").analysisBusy(),
     null, { timeout: 180000 });
-}
-async function showRuns(page) {
-  await mapSettled(page);
-  const link = page.locator("#btn-map-show-runs");
-  if (await link.isVisible()) await link.click({ timeout: 20000 });
-  await page.waitForFunction(() => {
-    const h = document.getElementById("session-map-dfg-host");
-    return !!(h && h.getClientRects().length && (h.__cy || h.querySelector(".map-empty-inline")));
-  }, null, { timeout: 20000 });
-  await wait(600);
 }
 
 // Per-level layout container that must become visible when its level is active
@@ -198,7 +185,6 @@ async function showRuns(page) {
 const LEVEL_HOST = {
   flow: "#session-layout-flow",
   steps: "#session-layout-steps",
-  map: "#session-layout-map",
 };
 
 /* RP-04: an annotations.json that exists but cannot be read is an error the
@@ -248,7 +234,7 @@ async function unreadableAnnotationsPin() {
 
   // Lane FX2 (validation pass 3, F12): the page is the banner alone, so the
   // project never looks empty and nothing offers an edit: no level, no
-  // editing control, no Export, no step panel, no Raw events; New, Open, Help
+  // editing control, no Export, no Raw events; New, Open, Help
   // and the theme stay.
   let only = null;
   try {
@@ -258,12 +244,12 @@ async function unreadableAnnotationsPin() {
       return {
         banner: vis(document.getElementById("annotations-error-banner")),
         levels: [...document.querySelectorAll(".view-mode-btn")].filter(vis).length,
-        layouts: ["overview", "flow", "steps", "map"].filter((l) => vis(document.getElementById("session-layout-" + l))),
+        layouts: ["overview", "flow", "steps"].filter((l) => vis(document.getElementById("session-layout-" + l))),
         edits: ["btn-add-manual-step", "btn-add-step", "btn-attach-video", "btn-attach-transcript", "btn-fork-refmap", "btn-ov-next"]
           .filter((id) => vis(document.getElementById(id))),
         exportMenu: vis(document.getElementById("btn-session-export-menu")),
         status: vis(document.getElementById("session-pills")), saveState: vis(document.getElementById("save-state")),
-        stepPanel: vis(document.getElementById("step-panel")), rawEvents: vis(document.querySelector(".event-table-host")),
+        rawEvents: vis(document.querySelector(".event-table-host")),
         stay: ["btn-new-menu", "btn-recent-menu", "btn-help", "btn-theme-toggle"].filter((id) => vis(document.getElementById(id))),
         emptyWords: /No video|No transcript|No steps yet|No transactions/.test(loaded ? loaded.innerText || "" : ""),
       };
@@ -271,7 +257,7 @@ async function unreadableAnnotationsPin() {
   } catch (e) { logActionError("FX2 unreadable page", e); only = { err: String(e.message).split("\n")[0] }; }
   record("lane FX2: with annotations.json unreadable the page is the banner alone: no level, no editing control, no Export, nothing that reads as an empty project; New, Open, Help and the theme stay",
     !!(only && !only.err && only.banner && only.levels === 0 && only.layouts.length === 0 && only.edits.length === 0 && !only.exportMenu &&
-      !only.status && !only.saveState && !only.stepPanel && !only.rawEvents && only.stay.length === 4 && !only.emptyWords),
+      !only.status && !only.saveState && !only.rawEvents && only.stay.length === 4 && !only.emptyWords),
     JSON.stringify(only));
   if (!(only && only.levels === 0)) await shot(p, "fail-fx2-unreadable-page.png");
 
@@ -421,6 +407,7 @@ async function unreadableAnnotationsPin() {
   }
 
   const page = await app.firstWindow();
+  const P = require("./process-page.js").on(page);
   const pageErrors = [];
   page.on("console", (m) => { if (m.type() === "error") pageErrors.push(m.text()); });
   page.on("pageerror", (e) => pageErrors.push(String(e && e.message ? e.message : e)));
@@ -444,7 +431,7 @@ async function unreadableAnnotationsPin() {
 
   // Cycle the Session-view levels; each must show its layout container.
   // (R4 retired Analysis; the BA-helper cut retired Phases.)
-  for (const lvl of ["flow", "steps", "map"]) {
+  for (const lvl of ["flow", "steps"]) {
     const btn = await page.$('.view-mode-btn[data-level="' + lvl + '"]');
     if (!btn) {
       record("level '" + lvl + "' renders", false, "no view-mode-btn[data-level=" + lvl + "]");
@@ -471,7 +458,7 @@ async function unreadableAnnotationsPin() {
   // level is gone, and no other level shows the summary.
   const summaryHome = await page.evaluate(() => {
     const line = document.querySelector("#session-layout-overview #ov-summary .ov-summary-line");
-    const layouts = ["flow", "steps", "map"].map((l) => document.getElementById("session-layout-" + l));
+    const layouts = ["flow", "steps"].map((l) => document.getElementById("session-layout-" + l));
     return {
       oldPanel: document.querySelectorAll("#session-summary, .session-summary").length,
       inOverview: !!line,
@@ -511,7 +498,7 @@ async function unreadableAnnotationsPin() {
   // double-click on a transaction's band shows only it, Show all comes back);
   // "Scope to playhead" is gone too. Checked on each level in turn.
   const runSelect = {};
-  for (const lvl of ["overview", "flow", "steps", "map"]) {
+  for (const lvl of ["overview", "flow", "steps"]) {
     await page.click('.view-mode-btn[data-level="' + lvl + '"]').catch(() => {});
     await wait(400);
     runSelect[lvl] = await page.evaluate(() => !!document.getElementById("case-scope") || !!document.getElementById("case-scope-select"))
@@ -527,7 +514,7 @@ async function unreadableAnnotationsPin() {
   })).catch((e) => ({ err: e.message }));
   const bandsT = runSelectText.bands || [];
   record("P1.2 + AD-29, lane LANES: no Transaction select on any level; each transaction's band on the Timeline is named Transaction N · its label and says Double-click: show only this transaction.; Scope to playhead is gone",
-    runSelect.flow === false && runSelect.overview === false && runSelect.steps === false && runSelect.map === false &&
+    runSelect.flow === false && runSelect.overview === false && runSelect.steps === false &&
       bandsT.length === 4 && bandsT.every((t, i) => new RegExp("^Transaction " + (i + 1) + "( · \\S.*)?$").test(t[0])) &&
       bandsT.some((t) => / · Order #\d+$/.test(t[0])) && bandsT.every((t) => t[t.length - 1] === "Double-click: show only this transaction.") &&
       runSelectText.playhead === 0,
@@ -537,7 +524,7 @@ async function unreadableAnnotationsPin() {
   // per-level hint, hidden level descriptions or top-bar date; the version is
   // in Help. AD-29: New and Open are two menus, New with its two projects,
   // Open with the folder picker and the recent projects.
-  // V1 (step-back review 4.2): ONE bar holds New, Open, the four levels, the
+  // V1 (step-back review 4.2): ONE bar holds New, Open, the three levels, the
   // status line, Export, Help and the theme, in that order; the actions bar,
   // the level bar under it, "Analyze session" and "More" are gone, and the
   // Overview's one orange button is its next act.
@@ -549,7 +536,7 @@ async function unreadableAnnotationsPin() {
     const bar = document.querySelector("header.topbar");
     const inBar = (sel) => [...document.querySelectorAll(sel)].every((el) => bar && bar.contains(el));
     const order = ["#btn-new-menu", "#btn-recent-menu", '.view-mode-btn[data-level="overview"]', '.view-mode-btn[data-level="flow"]',
-      '.view-mode-btn[data-level="steps"]', '.view-mode-btn[data-level="map"]', "#session-pills",
+      '.view-mode-btn[data-level="steps"]', "#session-pills",
       "#btn-session-export-menu", "#btn-help", "#btn-theme-toggle"]
       .map((sel) => { const el = document.querySelector(sel); return el && bar && bar.contains(el) ? el.getBoundingClientRect().left : null; });
     const levelBtns = [...document.querySelectorAll(".view-mode-btn")];
@@ -578,7 +565,7 @@ async function unreadableAnnotationsPin() {
         .map((b) => (b.textContent || "").trim()),
     };
   }).catch((e) => ({ err: e.message }));
-  record("V1 + AD-29: one top bar holds New, Open, the four levels (Overview, Timeline, Steps, Map), the status line, Export, Help and the theme; New and Open are separate menus; no actions bar, no Analyze session, no More menu; one orange button on the Overview; the version is in Help",
+  record("V1 + AD-29: one top bar holds New, Open, the three levels (Overview, Timeline, Process), the status line, Export, Help and the theme; New and Open are separate menus; no actions bar, no Analyze session, no More menu; one orange button on the Overview; the version is in Help",
     !!(chrome && !chrome.err && chrome.gone === 0 && /^Version \d+\.\d+\.\d+/.test(chrome.version) &&
       chrome.newMenu === "New" && JSON.stringify(chrome.newItems) === JSON.stringify(["New project from a video...", "New empty project..."]) &&
       JSON.stringify(chrome.newItemIds) === JSON.stringify(["btn-new-from-video", "btn-new-blank"]) &&
@@ -588,13 +575,12 @@ async function unreadableAnnotationsPin() {
       chrome.openFolderInMenu && chrome.openFolderLabel === "Open project..." &&
       chrome.analyzeButton === 0 && chrome.moreMenu === 0 && chrome.actionsBar === 0 &&
       JSON.stringify(chrome.bars) === "[true]" && chrome.allInBar && chrome.inOrder &&
-      JSON.stringify(chrome.levels) === JSON.stringify(["◈ Overview", "≡ Timeline", "▣ Steps", "◯ Map"]) &&
+      JSON.stringify(chrome.levels) === JSON.stringify(["◈ Overview", "≡ Timeline", "◯ Process"]) &&
       JSON.stringify(chrome.titles) === JSON.stringify(["The checklist, the project and the document",
         "The recording: video, screenshots, transactions and what was said",
-        "Each transaction's steps",
-        "The process map, and your As-Is and To-Be maps"]) &&
+        "The process map, and each step under it"]) &&
       chrome.barHeight > 0 && chrome.barHeight < 60 &&
-      chrome.orangeOnOverview.length === 1 && chrome.orangeOnOverview[0] === "Check the steps in Steps"),
+      chrome.orangeOnOverview.length === 1 && chrome.orangeOnOverview[0] === "Check the steps in Process"),
     JSON.stringify(chrome));
 
   // AD-29: New and Open are two menus side by side; opening one closes the
@@ -694,26 +680,27 @@ async function unreadableAnnotationsPin() {
     JSON.stringify({ err: helpStart.err, active: hs.active, heads: hs.heads, tasks: hs.tasks, acts: (hs.acts || []).length,
       terms: (hs.terms || []).length, blocks: (hs.blocks || []).length, unmatched: unmatched.slice(0, 3), wide: hs.wide }));
 
-  // Lane FX3 (validation pass 3, F13): Help has a Map section: the two views,
-  // the picker, the As-Is and To-Be maps, Edited maps and the two map exports.
+  // Help has a Process section (ADR-0031): the map, a step under it, the flow,
+  // the transactions, sub-processes, the edited maps and the two map exports.
   const helpMap = {};
   try {
     await page.locator("#btn-help").click({ timeout: 15000 });
-    await page.locator('.help-nav-item[data-section="map"]').click({ timeout: 15000 });
+    await page.locator('.help-nav-item[data-section="process"]').click({ timeout: 15000 });
     helpMap.state = await page.evaluate(() => {
-      const sec = document.querySelector('.help-section[data-section="map"]');
+      const sec = document.querySelector('.help-section[data-section="process"]');
       return { nav: [...document.querySelectorAll(".help-nav-item")].map((b) => b.dataset.section),
         shown: !!sec && sec.classList.contains("active") && sec.getClientRects().length > 0,
         heads: sec ? [...sec.querySelectorAll("h3")].map((h) => h.textContent.trim()) : [],
         text: sec ? sec.textContent.replace(/\s+/g, " ") : "" };
     });
     await page.keyboard.press("Escape");
-  } catch (e) { logActionError("FX3 Help Map", e); helpMap.err = String(e.message).split("\n")[0]; }
+  } catch (e) { logActionError("Help Process", e); helpMap.err = String(e.message).split("\n")[0]; }
   const hm = helpMap.state || {};
-  record("lane FX3: Help has a Map section after Steps: what the Map shows and how the transactions ran, the picker for sub-processes, Edit as the As-Is map and the To-Be map, Edited maps, and the image and BPMN exports",
-    !helpMap.err && JSON.stringify(hm.nav) === JSON.stringify(["start", "stepsphases", "map", "markers", "capture", "handoff", "shortcuts", "trouble"]) &&
-      hm.shown && JSON.stringify(hm.heads) === JSON.stringify(["What the Map shows", "Sub-processes", "Your As-Is and To-Be maps", "Exporting the map"]) &&
-      ["Show how the transactions ran", "Map:", "Edit as the As-Is map", "Edit a new copy", "To-Be map", "Edited maps", "Copy again",
+  record("ADR-0031: Help has one Process section: the map, a step under it, its flow, the transactions, sub-processes, the edited maps and the image and BPMN exports",
+    !helpMap.err && JSON.stringify(hm.nav) === JSON.stringify(["start", "process", "markers", "capture", "handoff", "shortcuts", "trouble"]) &&
+      hm.shown && JSON.stringify(hm.heads) === JSON.stringify(["The map", "The selected step", "Check the steps", "One step or two", "The flow of the steps", "Transactions", "Sub-processes",
+        "The activity library", "What the step labels mean", "Leaving things out", "No longer needed, and who does each step", "The To-Be map and other edited maps", "Exporting the map"]) &&
+      ["Show the whole map", "Show as a list", "Change this step", "Draw the To-Be map", "Edited maps", "Print the process map instead",
         "Process map (image)", "Process map (BPMN)"].every((w) => (hm.text || "").includes(w)),
     JSON.stringify({ err: helpMap.err, nav: hm.nav, shown: hm.shown, heads: hm.heads }));
 
@@ -847,7 +834,7 @@ async function unreadableAnnotationsPin() {
     };
     const asDialog = (sel) => page.evaluate((s) => { const d = document.querySelector(s); return d ? d.getAttribute("role") + "/" + d.getAttribute("aria-modal") : null; }, sel);
     const backTo = () => page.evaluate(() => (document.activeElement || {}).id || "");
-    // Apps outside the process, from the Steps toolbar.
+    // Apps outside the process, from the Process page's bar.
     await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: 15000 });
     await page.locator("#btn-ignored-apps").focus();
     await page.keyboard.press("Enter");
@@ -868,8 +855,8 @@ async function unreadableAnnotationsPin() {
     await page.keyboard.press("Escape");
     await page.waitForSelector("#screenshot-gallery", { state: "hidden", timeout: 15000 });
     fh.gallery.back = await backTo();
-    // The map editor, from the Map (a copy left unchanged is not kept).
-    await page.locator('.view-mode-btn[data-level="map"]').click({ timeout: 15000 });
+    // The map editor, from Process (a copy left unchanged is not kept).
+    await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: 15000 });
     await mapSettled(page);
     await page.locator("#btn-fork-refmap").focus();
     await page.keyboard.press("Enter");
@@ -986,7 +973,7 @@ async function unreadableAnnotationsPin() {
     actAppBox.length ? "bad: " + actAppBox.join(", ") : "all fit");
 
   // NAV-AUDIT §A3 fix: a plain steps-lane band click SELECTS + SEEKS and does
-  // NOT switch view; the Flow→Steps jump is the labeled "Open in Steps"
+  // NOT switch view; the jump to the step is the labeled "Open in Process"
   // right-click item. Enable the (default-off) steps lane (one band per step,
   // each carrying its step_id), then drive both paths.
   await page.evaluate(() => {
@@ -1037,9 +1024,9 @@ async function unreadableAnnotationsPin() {
   record("item 1 + lane FX2: the Flow steps lane shows one band per step, named as the step (no roll-up), one-click steps included",
     !!(laneBands && !laneBands.err && laneBands.steps > 0 && laneBands.bands === laneBands.steps &&
       laneBands.named && laneBands.folded === 0 && laneBands.oneClick > 0 && laneBands.oneClickDrawn === laneBands.oneClick), JSON.stringify(laneBands));
-  // "Open in Steps" on a band of the LAST run: the Steps view opened on the
-  // pattern run (run 1) before, so the arrival has to open another run to
-  // reveal the step.
+  // "Open in Process" on a band of the last run: the page has the process on
+  // screen, so the step's box is the selected one and its card shows this time
+  // of it, the last run's.
   const openInSteps = await page.evaluate(() => {
     const s = require("./state.js").getSession();
     const runs = ((s.stats && s.stats.case_stats) || []).filter((c) => !c.parent_case_id)
@@ -1052,55 +1039,46 @@ async function unreadableAnnotationsPin() {
     if (!band) return { ok: false, why: "no steps-lane band of the last run" };
     band.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 300, clientY: 250 }));
     const menu = document.getElementById("tl-ctx-menu");
-    const item = menu && [...menu.querySelectorAll("div")].find((d) => /open in steps/i.test(d.textContent || ""));
-    if (!item) return { ok: false, why: "no Open in Steps item" };
+    const item = menu && [...menu.querySelectorAll("div")].find((d) => /open in process/i.test(d.textContent || ""));
+    if (!item) return { ok: false, why: "no Open in Process item" };
     item.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     return { ok: true, stepId: band.dataset.stepId, caseId: last.case_id, runs: runs.length };
   }).catch((e) => ({ ok: false, why: e.message }));
-  // Where the step is in the Steps list: its run open (the only open one), its
-  // row selected and inside the list's visible box.
   const revealProbe = (o) => page.evaluate((x) => {
     const State = require("./state.js");
     const layout = document.getElementById("session-layout-steps");
-    const grp = [...document.querySelectorAll("#step-list .run-group")].find((g) => g.dataset.caseId === x.caseId);
-    const row = grp && [...grp.querySelectorAll(".step-row")].find((r) => r.dataset.stepId === x.stepId);
-    const lr = document.getElementById("step-list").getBoundingClientRect();
-    const rr = row ? row.getBoundingClientRect() : null;
+    const step = ((State.getSession().annotations || {}).steps || []).find((s) => s.step_id === x.stepId) || {};
+    const host = document.getElementById("map-asis-canvas"), v = host && host.__bpmnViewer;
+    const box = v && v.get("elementRegistry").filter((e) => /Task$|SubProcess$/.test(e.type) && v.get("canvas").hasMarker(e, "pdt-selected"))[0];
+    const br = box ? v.get("elementRegistry").getGraphics(box).getBoundingClientRect() : null, hr = host ? host.getBoundingClientRect() : null;
     return {
-      onSteps: State.getLevel() === "steps" && !!layout && getComputedStyle(layout).display !== "none",
+      onProcess: State.getLevel() === "steps" && !!layout && getComputedStyle(layout).display !== "none",
       selectionKept: State.getSelectedStepId() === x.stepId,
-      runOpen: !!(grp && grp.classList.contains("open")),
-      openRuns: document.querySelectorAll("#step-list .run-group.open").length,
-      rowSelected: !!(row && row.classList.contains("selected")),
-      rowInView: !!(rr && rr.top >= lr.top - 1 && rr.bottom <= lr.bottom + 1),
+      card: ((document.getElementById("step-detail") || { dataset: {} }).dataset.stepId || "") === x.stepId &&
+        (document.getElementById("step-name") || {}).value === step.name,
+      box: box ? String(box.businessObject.name || "").replace(/\s+/g, " ") : null, name: step.name,
+      boxInView: !!(br && br.left >= hr.left - 1 && br.right <= hr.right + 1 && br.top >= hr.top - 1 && br.bottom <= hr.bottom + 1),
     };
   }, o).catch((e) => ({ err: e.message }));
-  const revealed = (p) => !!(p && p.onSteps && p.selectionKept && p.runOpen && p.openRuns === 1 && p.rowSelected && p.rowInView);
-  let openLanded = { onSteps: false };
+  const revealed = (p) => !!(p && p.onProcess && p.selectionKept && p.card && p.box === p.name && p.boxInView);
+  let openLanded = { onProcess: false };
   if (openInSteps.ok) {
-    // The row scrolls smoothly into view: wait for the state, not a fixed time.
-    await page.waitForFunction((x) => {
-      const grp = [...document.querySelectorAll("#step-list .run-group")].find((g) => g.dataset.caseId === x.caseId);
-      const row = grp && [...grp.querySelectorAll(".step-row")].find((r) => r.dataset.stepId === x.stepId);
-      if (!row) return false;
-      const lr = document.getElementById("step-list").getBoundingClientRect(), rr = row.getBoundingClientRect();
-      return rr.top >= lr.top - 1 && rr.bottom <= lr.bottom + 1;
-    }, openInSteps, { timeout: 15000 }).catch(() => {});
+    await P.drawn().catch((e) => logActionError("Open in Process", e));
     openLanded = await revealProbe(openInSteps);
   }
-  record("§A3: the labeled 'Open in Steps' right-click item switches to Steps and reveals the step inside its run (the run opens, the row is selected and in view)",
+  record("§A3: the labeled 'Open in Process' right-click item switches to Process with the step selected: its box on the map, in view, and its card",
     !!(openInSteps.ok && openInSteps.runs >= 2 && revealed(openLanded)),
     JSON.stringify({ openInSteps, openLanded }));
-  // A return (Flow, then back to Steps) restores the same run and step.
+  // A return (the Timeline, then back to Process) keeps the step.
   let returned = null;
   if (openInSteps.ok) {
     await page.click('.view-mode-btn[data-level="flow"]').catch(() => {});
     await wait(500);
     await page.click('.view-mode-btn[data-level="steps"]').catch(() => {});
-    await wait(900);
+    await P.drawn().catch((e) => logActionError("back to Process", e));
     returned = await revealProbe(openInSteps);
   }
-  record("§A3: a return to Steps restores the same run and step (still open and selected)",
+  record("§A3: a return to Process has the same step selected, on the map and in its card",
     revealed(returned), JSON.stringify(returned));
   if (!revealed(openLanded) || !revealed(returned)) await shot(page, "fail-open-in-steps.png");
   // Restore: back to Flow, steps lane off (leave the view as found).
@@ -1295,7 +1273,7 @@ async function unreadableAnnotationsPin() {
       // Plan D5: each in its own row under the recording line.
       attachVideo: Object.assign(at("btn-attach-video") || {}, { inLine: inside("btn-attach-video", '#ov-summary #ov-sources tr[data-source="video"]') }),
       attachTranscript: Object.assign(at("btn-attach-transcript") || {}, { inLine: inside("btn-attach-transcript", '#ov-summary #ov-sources tr[data-source="transcript"]') }),
-      ignoredApps: Object.assign(at("btn-ignored-apps") || {}, { inSteps: inside("btn-ignored-apps", "#session-layout-steps .editor-toolbar") }),
+      ignoredApps: Object.assign(at("btn-ignored-apps") || {}, { inSteps: inside("btn-ignored-apps", "#session-layout-steps .proc-bar") }),
       savedNames: document.querySelectorAll("#btn-remembered-names, #remembered-names-dialog").length,
       syncVideo: Object.assign(at("btn-sync-video") || {}, { inHeader: inside("btn-sync-video", "#video-pane .video-controls") }),
       addStep: shown(document.getElementById("btn-add-step")),
@@ -1324,7 +1302,7 @@ async function unreadableAnnotationsPin() {
     return !!(d && getComputedStyle(d).display !== "none");
   });
   const drawerOn = {};
-  for (const lvl of ["overview", "steps", "map", "flow"]) {
+  for (const lvl of ["overview", "steps", "flow"]) {
     await page.locator('.view-mode-btn[data-level="' + lvl + '"]').click({ timeout: STATE_TIMEOUT }).catch(() => {});
     await wait(500);
     drawerOn[lvl] = await drawerShown();
@@ -1346,7 +1324,7 @@ async function unreadableAnnotationsPin() {
       summaryTop: Math.round(d.querySelector("summary").getBoundingClientRect().top), rowTop: Math.round(row.top), rowBottom: Math.round(row.bottom),
       tableTop: Math.round(d.querySelector(".event-table-scroll").getBoundingClientRect().top), pageScrolls: view.scrollHeight > view.clientHeight };
   }).catch((e) => ({ err: e.message }));
-  const drawerOk = !!(drawerOn.flow && !drawerOn.overview && !drawerOn.steps && !drawerOn.map &&
+  const drawerOk = !!(drawerOn.flow && !drawerOn.overview && !drawerOn.steps &&
     flowGeom && !flowGeom.err && flowGeom.open && flowGeom.flowBottom <= flowGeom.rawTop &&
     flowGeom.summaryTop === summaryTop && flowGeom.tableTop < flowGeom.summaryTop && flowGeom.rowTop >= 0 && flowGeom.rowBottom <= flowGeom.rawTop &&
     !flowGeom.pageScrolls);
@@ -1367,107 +1345,54 @@ async function unreadableAnnotationsPin() {
       JSON.stringify(rawTimes.shown) === JSON.stringify(rawTimes.want)),
     JSON.stringify(rawTimes && { shown: (rawTimes.shown || []).slice(0, 6), want: (rawTimes.want || []).slice(0, 6), err: rawTimes.err }));
   if (!drawerOk) await shot(page, "fail-raw-events-flow-only.png");
-  const mapBtn = await page.$('.view-mode-btn[data-level="map"]');
 
-  // --- The one map: the connectivity pin (moved from the screen grain) -------
-  // The Map shows one Flow diagram built from the runs' steps: a node per step
-  // (a drafted step's name, else its value-free process_label), an edge per two
-  // consecutive steps of a run. The headline regression this pins: node keys
-  // that carry case values (an order #, a record id) put every run on an island
-  // of its own, so the map fans out. On the demo (4 runs) the map must be ONE
-  // weakly-connected component with one entry step (no incoming path) and one
-  // final step (no outgoing path). The run endings are reported alongside: a
-  // run may end early (the demo's third run ends at the Excel step the other
-  // runs pass through), so "one final step" is a property of the graph, not a
-  // claim that every run ends in the same place. We drive the live cytoscape
-  // graph (dfg-viewer exposes host.__cy). P2.3: every path is drawn (no
-  // filter can hide the branches the PDD needs): the drawn edges are exactly
-  // the runs' edges. C17: the map also draws the process's Start and End
-  // events, joined to every first and last step; they would join islands
-  // too, so the pin reads the step boxes and the lines between them only.
-  // Lane MV: the live map is the Map's second view, how the transactions ran.
-  if (mapBtn) {
-    await mapBtn.click().catch(() => {});
-    await wait(1200);
-    await showRuns(page).catch((e) => console.log("[e2e] the live map did not show:", String(e.message).split("\n")[0]));
-  }
-  const connProbe = await page.evaluate(() => {
-    const host = document.getElementById("session-map-dfg-host");
-    const cy = host && host.__cy;
-    if (!cy) return { rendered: false, text: host ? (host.textContent || "").slice(0, 200) : null };
-    const isStep = (n) => n.data("kind") !== "event";
-    const nodes = cy.nodes().filter(isStep).map((n) => n.id());
-    const edges = cy.edges().filter((e) => isStep(e.source()) && isStep(e.target()))
-      .map((e) => ({ s: e.data("source"), t: e.data("target") }));
-    const parent = {}; nodes.forEach((n) => (parent[n] = n));
-    const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
-    edges.forEach((e) => { if (parent[e.s] != null && parent[e.t] != null) parent[find(e.s)] = find(e.t); });
-    const components = new Set(nodes.map(find)).size;
-    const indeg = {}, outdeg = {};
-    nodes.forEach((n) => { indeg[n] = 0; outdeg[n] = 0; });
-    edges.forEach((e) => { outdeg[e.s]++; indeg[e.t]++; });
-    const sourceIds = nodes.filter((n) => indeg[n] === 0);
-    const sinkIds = nodes.filter((n) => outdeg[n] === 0);
-    // Readability: the layout must read LEFT-TO-RIGHT (dagre rankDir LR), not as a
-    // radial hub (the breadthfirst fallback when dagre wasn't wired). In an LR flow
-    // the source sits leftmost and the sink rightmost, and the graph is wider than
-    // tall. A radial star fails both. Read live node positions off cytoscape.
-    const bb = cy.nodes().boundingBox();
-    const xOf = (id) => cy.getElementById(id).position("x");
-    const xs = nodes.map(xOf);
-    const minX = Math.min(...xs), maxX = Math.max(...xs);
-    // Tolerance 5px (not 1): dagre can inset the source/sink node a hair from
-    // the exact bounding-box edge without changing that the layout reads L->R.
-    // A radial fallback would miss by far more than 5px, so this still catches it.
-    const srcLeftmost = sourceIds.length === 1 && Math.abs(xOf(sourceIds[0]) - minX) < 5;
-    const sinkRightmost = sinkIds.length === 1 && Math.abs(xOf(sinkIds[0]) - maxX) < 5;
-    return {
-      rendered: true, nodes: nodes.length, edges: edges.length, components,
-      sources: sourceIds.length, sinks: sinkIds.length, sourceIds, sinkIds,
-      runEndings: cy.nodes().filter((n) => n.data("role") === "end").map((n) => n.id()),
-      runEdges: (() => {
-        const s = require("./state.js").getSession();
-        const runs = require("./runs-model.js").buildRuns(s.stats, (s.annotations || {}).steps || []).runs;
-        return require("./process-map-levels.js").buildAnnotationDfg(runs.map((r) => r.visible)).edges.length;
-      })(),
-      // Every edge, those of the Start and End events included (C17).
-      allDrawn: cy.edges().length,
-      allEdges: (() => {
-        const s = require("./state.js").getSession();
-        const L = require("./process-map-levels.js");
-        const runs = require("./runs-model.js").buildRuns(s.stats, (s.annotations || {}).steps || []).runs;
-        return L.flowEdges(L.buildAnnotationDfg(runs.map((r) => r.visible))).length;
-      })(),
-      filterControls: document.querySelectorAll("#session-rng-rare, #session-hide-rare-wrap, #session-map-zoom-pct").length,
-      leftToRight: srcLeftmost && sinkRightmost && bb.w >= bb.h,
-      aspect: Math.round((bb.w / Math.max(1, bb.h)) * 10) / 10,
-    };
-  }).catch((e) => ({ err: e.message }));
-  if (connProbe && connProbe.err) {
-    record("the process map is one connected graph", false, "probe error: " + connProbe.err);
-  } else if (!connProbe.rendered) {
-    record("the process map is one connected graph (1 component, 1 entry step, 1 final step)", false,
-      "no map drawn: " + JSON.stringify(connProbe));
-    await shot(page, "fail-map-connectivity.png");
-  } else {
-    const ok = connProbe.components === 1 && connProbe.sources === 1 && connProbe.sinks === 1 &&
-      connProbe.edges === connProbe.runEdges && connProbe.allDrawn === connProbe.allEdges && connProbe.filterControls === 0;
-    record("the process map is one connected graph (1 component, 1 entry step, 1 final step), every path drawn", ok,
-      "nodes=" + connProbe.nodes + " edges=" + connProbe.edges + "/" + connProbe.runEdges +
-      " all=" + connProbe.allDrawn + "/" + connProbe.allEdges + " components=" + connProbe.components +
-      " filterControls=" + connProbe.filterControls +
-      " sources=" + JSON.stringify(connProbe.sourceIds) + " sinks=" + JSON.stringify(connProbe.sinkIds) +
-      " runEndings=" + JSON.stringify(connProbe.runEndings) + " (a value in the node key would split the runs into islands)");
-    if (!ok) await shot(page, "fail-map-connectivity.png");
-
-    // Layout readability: dagre LR (source leftmost, sink rightmost, wider-than-tall),
-    // NOT the radial breadthfirst hub that appears when dagre isn't wired up.
-    record("the process map reads left-to-right (dagre LR, not a radial hub)",
-      connProbe.leftToRight,
-      "leftToRight=" + connProbe.leftToRight + " aspect(w/h)=" + connProbe.aspect +
-      " (radial fallback would put aspect ~1 and break source-leftmost/sink-rightmost)");
-    if (!connProbe.leftToRight) await shot(page, "fail-map-radial.png");
-  }
+  // --- The map: the connectivity pin ---------------------------------------
+  // One box per step of the process, and a way between two of them wherever a
+  // transaction went from one to the other. The headline regression this pins:
+  // steps keyed by case values (an order number, a record id) put every
+  // transaction on an island of its own. On the test project (4 transactions)
+  // the map must be one connected graph with one entry step (what the start
+  // leads to) and one final step (what leads to the end), read from the
+  // drawing itself (bpmn-js), its gateways walked through; and every pair of
+  // steps the transactions did one after the other is joined.
+  let conn = {};
+  try {
+    await P.map("all");
+    const d = await P.drawing();
+    const kind = Object.fromEntries(d.nodes.map((n) => [n.id, n]));
+    const isStep = (id) => /Task$|SubProcess$/.test((kind[id] || {}).type || "");
+    const out = {};
+    for (const f of d.flows) if (kind[f.from] && kind[f.to] && kind[f.from].type !== "TextAnnotation" && kind[f.to].type !== "TextAnnotation") (out[f.from] = out[f.from] || []).push(f.to);
+    const next = (id) => { const seen = new Set(), got = new Set(), todo = (out[id] || []).slice();
+      while (todo.length) { const n = todo.pop(); if (seen.has(n)) continue; seen.add(n); if (/Gateway$/.test(kind[n].type)) todo.push(...(out[n] || [])); else got.add(n); }
+      return [...got]; };
+    const boxes = d.nodes.filter((n) => isStep(n.id));
+    const parent = Object.fromEntries(boxes.map((n) => [n.id, n.id]));
+    const find = (x) => { while (parent[x] !== x) x = parent[x]; return x; };
+    const pairs = new Set();
+    for (const n of boxes) for (const t of next(n.id)) if (isStep(t)) { parent[find(n.id)] = find(t); pairs.add(n.name + " > " + kind[t].name); }
+    const start = d.nodes.find((n) => n.type === "StartEvent");
+    const sources = start ? next(start.id).map((id) => kind[id].name) : [];
+    // (A transaction may end earlier: the final step is the one no other follows.)
+    const sinks = boxes.filter((n) => !next(n.id).some(isStep)).map((n) => n.name);
+    const went = await page.evaluate(() => {
+      const s = require("./state.js").getSession(), L = require("./process-map-levels.js");
+      const runs = require("./runs-model.js").buildRuns(s.stats, (s.annotations || {}).steps || []).runs;
+      const nm = (x) => L.mapNodeLabel(x).replace(/\s+/g, " ").trim(), order = require("./step-order.js").processOrder;
+      const names = new Set(), steps = [];
+      for (const r of runs) { const v = order(r.visible); v.forEach((x, i) => { names.add(nm(x)); if (i) steps.push(nm(v[i - 1]) + " > " + nm(x)); }); }
+      return { names: [...names], steps: [...new Set(steps)] };
+    });
+    const xs = boxes.map((n) => n.x), at = (name) => (boxes.find((n) => n.name === name) || {}).x;
+    const box = { w: Math.max(...boxes.map((n) => n.x + n.w)) - Math.min(...xs), h: Math.max(...boxes.map((n) => n.y + n.h)) - Math.min(...boxes.map((n) => n.y)) };
+    conn = { boxes: boxes.map((n) => n.name), steps: went.names.length, components: new Set(boxes.map((n) => find(n.id))).size, sources, sinks,
+      missing: went.steps.filter((x) => !pairs.has(x)), box,
+      leftToRight: sources.length === 1 && sinks.length >= 1 && at(sources[0]) === Math.min(...xs) && sinks.some((n) => at(n) === Math.max(...xs)) && box.w > box.h };
+  } catch (e) { logActionError("connectivity pin", e); conn.err = String(e.message).split("\n")[0]; }
+  const connOk = !conn.err && conn.boxes.length === conn.steps && conn.components === 1 && conn.sources.length === 1 && conn.sinks.length === 1 && conn.missing.length === 0;
+  record("the process map is one connected graph (1 component, 1 entry step, 1 final step), each step one box, and every way a transaction went drawn", connOk, JSON.stringify(conn));
+  record("the process map reads left to right: the entry step first, the final step last, wider than tall", !!conn.leftToRight, JSON.stringify(conn.box));
+  if (!(connOk && conn.leftToRight)) await shot(page, "fail-map-connectivity.png");
 
   // --- AD-11: the map exports live in the Session Export menu -----------------
   // Pin the VERB: open the menu, click the item, and assert the written file
@@ -1561,18 +1486,17 @@ async function unreadableAnnotationsPin() {
     // End or Run tiles; the step's own screenshots, stamped on the one clock.
     const detail = {};
     try {
-      await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: STATE_TIMEOUT });
-      await page.waitForSelector("#step-list .run-group.open .step-row", { timeout: STATE_TIMEOUT });
+      await P.list("first");
       detail.stepId = await page.evaluate(() => {
         const s = require("./state.js").getSession();
         const byId = Object.fromEntries(((s.annotations || {}).steps || []).map((x) => [x.step_id, x]));
-        const rows = [...document.querySelectorAll("#step-list .run-group.open .step-row")].map((r) => r.dataset.stepId);
+        const rows = [...document.querySelectorAll("#step-list .step-row[data-step-id]")].map((r) => r.dataset.stepId);
         return rows.find((id) => (((byId[id] || {}).evidence || {}).screenshot_refs || []).length > 0) || null;
       });
       if (!detail.stepId) throw new Error("no step with screenshots in the open run");
       await page.locator('#step-list .step-row[data-step-id="' + detail.stepId + '"]').click({ timeout: STATE_TIMEOUT });
-      await page.waitForSelector("#step-detail .step-shot img", { timeout: STATE_TIMEOUT });
-      await page.waitForFunction(() => [...document.querySelectorAll("#step-detail .step-shot img")].every((i) => i.complete),
+      await page.waitForSelector("#step-seen-shots .step-shot img", { timeout: STATE_TIMEOUT });
+      await page.waitForFunction(() => [...document.querySelectorAll("#step-seen-shots .step-shot img")].every((i) => i.complete),
         null, { timeout: STATE_TIMEOUT });
       Object.assign(detail, await page.evaluate((sid) => {
         const s = require("./state.js").getSession();
@@ -1584,15 +1508,16 @@ async function unreadableAnnotationsPin() {
         for (const e of s.events || []) if (e.type === "system" && e.data && e.data.path) at[e.data.path] = e.timestamp;
         const desc = document.getElementById("step-desc");
         const sys = document.getElementById("step-system");
-        const parts = ["step-doc", "step-shots-sect", "step-recorded"].map((id) => document.getElementById(id));
+        const parts = ["step-doc", "step-recorded", "step-seen"].map((id) => document.getElementById(id));
         return {
           recorded: ((document.querySelector("#step-recorded > summary .step-part-hint") || {}).textContent || "").trim(),
+          at: ((document.querySelector('#step-seen-in .sp-occ[aria-pressed="true"]') || {}).title || ""),
           facts: ((document.querySelector("#step-facts .step-facts-rest") || {}).textContent || "").trim(),
           // Where the step is: its run's number and its start on the one clock.
           wantWhere: (() => {
             const runs = ((s.stats && s.stats.case_stats) || []).filter((c) => !c.parent_case_id)
               .sort((a, b) => Date.parse(a.start_ts) - Date.parse(b.start_ts));
-            return "Transaction " + (runs.findIndex((c) => c.case_id === step.case_id) + 1) + " at " + local(step.time_range.start);
+            return "Transaction " + (runs.findIndex((c) => c.case_id === step.case_id) + 1) + " \u00b7 " + local(step.time_range.start);
           })(),
           system: sys ? (sys.value || sys.placeholder) : "",
           parts: parts.every(Boolean) && parts.every((el, i) => !i || !!(parts[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)),
@@ -1601,7 +1526,7 @@ async function unreadableAnnotationsPin() {
           tiles: document.querySelectorAll("#step-detail .stat-tile, #step-detail .step-suggestion-reason").length,
           descResident: !!(desc && getComputedStyle(desc).display !== "none"),
           refs: (step.evidence.screenshot_refs || []).length,
-          shots: [...document.querySelectorAll("#step-detail .step-shot")].map((b) => ({
+          shots: [...document.querySelectorAll("#step-seen-shots .step-shot")].map((b) => ({
             ref: b.dataset.ref, loaded: (b.querySelector("img") || {}).naturalWidth > 0,
             stamp: ((b.querySelector(".stamp") || {}).textContent || "").trim() })),
           wantStamps: (step.evidence.screenshot_refs || []).map((r) => (at[r] ? local(at[r]) : "")),
@@ -1623,7 +1548,7 @@ async function unreadableAnnotationsPin() {
     } catch (e) { logActionError("P1.7 + P2.16 step detail", e); detail.err = String(e.message).split("\n")[0]; }
     const detailOk = !!(!detail.err && /^(Salesforce|SAP|Excel|Outlook|Notepad)$/.test(detail.system || "") &&
       detail.wantEnds && detail.recorded === detail.actions + " action" + (detail.actions === 1 ? "" : "s") + " \u00b7 " + detail.wantEnds &&
-      (detail.facts || "").includes(detail.wantWhere + " \u00b7 took ") &&
+      (detail.at || "").includes(detail.wantWhere) && / \u00b7 took /.test(detail.facts || "") &&
       detail.parts && detail.gone === 0 &&
       detail.tiles === 0 && detail.descResident && !detail.saveButton &&
       detail.shots && detail.shots.length === detail.refs && detail.refs > 0 && detail.shots.every((x) => x.loaded) &&
@@ -1634,32 +1559,24 @@ async function unreadableAnnotationsPin() {
 
     const PROBE = "RT_PIN_EDIT"; // a label no mined node carries
     const stepBpmn = path.join(SESSION, "process_map_step.bpmn");
-    // F1 + AD-19: the Map's one act makes the As-Is map from the step names as
-    // they are now. A pattern-run draft is renamed in Steps first (the
-    // analyst's verb, the detail form), so the steps are newer than the map's
-    // BPMN file: the act analyzes first (busy meanwhile), and the editor opens
-    // on the process map with the new name, not the draft's. Lane MV: the
-    // copy is kept at its first change.
+    // F1: Draw the To-Be map copies the process map as the steps draw it now.
+    // A step is renamed in its card first, so the steps are newer than the
+    // map's file: the act analyzes first (busy meanwhile), and the editor
+    // opens on the process map with the new name, not the draft's. The copy
+    // is kept at its first change.
     const RENAMED = "Look up the customer";
     const OLD = "Search by Customer ID";
     const f1 = {};
     try {
-      await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: STATE_TIMEOUT });
-      await page.waitForSelector("#step-list .run-group.pattern", { timeout: STATE_TIMEOUT });
-      // "Open in Steps" above left run 4 open: open the pattern run.
-      if (!(await page.$("#step-list .run-group.pattern.open"))) {
-        await page.locator("#step-list .run-group.pattern > .run-row").click({ timeout: STATE_TIMEOUT });
-      }
-      await page.waitForSelector("#step-list .run-group.pattern.open .step-row", { timeout: STATE_TIMEOUT });
-      await page.locator("#step-list .run-group.pattern.open .step-row", { hasText: OLD }).first().click({ timeout: STATE_TIMEOUT });
+      await P.list("all");
+      await page.locator("#step-list .step-row", { hasText: OLD }).first().click({ timeout: STATE_TIMEOUT });
       await page.locator("#step-name").fill(RENAMED, { timeout: STATE_TIMEOUT });
       await page.locator("#step-name").press("Enter");   // no Save button: Enter saves the name
       await page.waitForFunction((n) => [...document.querySelectorAll("#step-list .step-row .step-name")]
         .some((e) => e.textContent.trim() === n), RENAMED, { timeout: STATE_TIMEOUT });
       f1.bpmnHadOld = fs.readFileSync(stepBpmn, "utf-8").includes(OLD);
       f1.annoNewer = fs.statSync(path.join(SESSION, "annotations.json")).mtimeMs > fs.statSync(stepBpmn).mtimeMs;
-      await page.locator('.view-mode-btn[data-level="map"]').click({ timeout: STATE_TIMEOUT });
-      f1.mapBusy = await page.evaluate(() => require("./refmap-ui.js").mapBusy());
+      await P.map("all");
       f1.button = await page.evaluate(() => {
         const b = document.getElementById("btn-fork-refmap");
         return { text: (b.textContent || "").trim(), primary: b.classList.contains("primary") };
@@ -1700,19 +1617,14 @@ async function unreadableAnnotationsPin() {
     }, { renamed: RENAMED, old: OLD }).catch((e) => ({ err: e.message }));
     opened.files = derivedCount();
     const openOk = !!(opened && !opened.err && opened.editorOpen && opened.editorSvg && opened.paletteVisible &&
-      opened.editorName === "As-Is map" && opened.editorPdd === "as_is" && opened.editorControls.length === 0 &&
-      opened.count === 0 && opened.files === 0 && f1.button && f1.button.text === "Edit as the As-Is map" && f1.button.primary);
-    record("AD-19 + P1.12 + lane MV: the Map's one act, Edit as the As-Is map, opens the process map in the editor as the PDD's As-Is map (one role control); nothing is kept before a change",
+      opened.editorName === "To-Be map" && opened.editorPdd === "to_be" && opened.editorControls.length === 0 &&
+      opened.count === 0 && opened.files === 0 && f1.button && f1.button.text === "Draw the To-Be map" && !f1.button.primary);
+    record("ADR-0031: Draw the To-Be map opens the process map in the editor as the PDD's To-Be map (one role control); nothing is kept before a change",
       openOk, JSON.stringify({ button: f1.button, opened }));
-    // The Map shows how the transactions ran here (the connectivity pin chose
-    // that view), which needs no analysis: the act analyzes itself. On the
-    // process map the Map analyzes as it opens and the act waits for it
-    // (map-slim-smoke.js (m2)); busy either way.
     const f1Ok = !!(!f1.err && f1.bpmnHadOld && f1.annoNewer && f1.busy &&
       opened && opened.newName && !opened.oldName && !!stepXml && stepXml.includes(RENAMED));
-    record("F1 + lane MV: after a rename the act analyzes first (busy meanwhile; or waits for the Map's own update), and the editor opens on the process map with the new step name, not the draft's",
-      f1Ok, JSON.stringify({ err: f1.err, bpmnHadOld: f1.bpmnHadOld, annoNewer: f1.annoNewer, mapBusy: f1.mapBusy,
-        busy: f1.busy, newName: opened && opened.newName, oldName: opened && opened.oldName }));
+    record("F1 + lane MV: after a rename the act analyzes first (busy meanwhile), and the editor opens on the process map with the new step name, not the draft's",
+      f1Ok, JSON.stringify({ err: f1.err, bpmnHadOld: f1.bpmnHadOld, annoNewer: f1.annoNewer, busy: f1.busy, newName: opened && opened.newName, oldName: opened && opened.oldName }));
     if (!(openOk && f1Ok)) await shot(page, "fail-refmap-fork.png");
 
     // Edit: a real, undoable bpmn-js label change keeps the copy and fires
@@ -1739,7 +1651,7 @@ async function unreadableAnnotationsPin() {
       return !!(xml && xml.indexOf(probe) !== -1);
     }, PROBE).catch(() => false);
     // Lane MV: the first change kept the copy, made from the step map as it
-    // is now (its provenance), as the PDD's As-Is map.
+    // is now (its provenance), as the PDD's To-Be map.
     const kept = await page.evaluate((src) => {
       const State = require("./state.js"), RM = require("./reference-maps.js");
       const s = State.getSession(), e = RM.list(s.annotations)[0] || null;
@@ -1753,9 +1665,9 @@ async function unreadableAnnotationsPin() {
     }, stepBpmn).catch((e) => ({ err: e.message }));
     kept.onDisk = (JSON.parse(fs.readFileSync(path.join(SESSION, "annotations.json"), "utf-8")).reference_maps || []).length;
     kept.files = derivedCount();
-    record("lane MV: the first change keeps the copy: one entry, on disk too (As-Is map, the PDD's As-Is map, made from the step map as it is now), its one file carrying the change",
+    record("lane MV: the first change keeps the copy: one entry, on disk too (To-Be map, the PDD's To-Be map, made from the step map as it is now), its one file carrying the change",
       !!(edited.ok && kept && !kept.err && kept.count === 1 && kept.onDisk === 1 && kept.files === 1 && kept.fileOnDisk &&
-        kept.sourceLevel === "step" && kept.fromStepMap && kept.name === "As-Is map" && kept.pddRole === "as_is" && savedToDisk),
+        kept.sourceLevel === "step" && kept.fromStepMap && kept.name === "To-Be map" && kept.pddRole === "to_be" && savedToDisk),
       JSON.stringify({ edited: edited.ok, kept, savedToDisk }));
 
     // Reload: close + reopen the editor from the gallery row (re-reads the
@@ -1789,8 +1701,8 @@ async function unreadableAnnotationsPin() {
       const b = document.getElementById("btn-fork-refmap");
       return { text: (b.textContent || "").trim(), primary: b.classList.contains("primary") };
     }).catch((e) => ({ err: e.message }));
-    record("P1.12: once the As-Is map exists the act reads Edit a new copy and is no longer the orange next act",
-      !!(actAfter && actAfter.text === "Edit a new copy" && actAfter.primary === false), JSON.stringify(actAfter));
+    record("ADR-0031: once the To-Be map exists the act reads Edit the To-Be map and opens it",
+      !!(actAfter && actAfter.text === "Edit the To-Be map" && actAfter.primary === false), JSON.stringify(actAfter));
     record("reference map: Edit -> Save -> reload round-trips the edit", rtOk,
       "edit=" + edited.ok + " savedToDisk=" + savedToDisk + " closed=" + closedAfterEdit +
       " reopenedFromGallery=" + reopened + " reloadedHasEdit=" + reloadedHasEdit +
@@ -1804,12 +1716,11 @@ async function unreadableAnnotationsPin() {
     // its box (scrollWidth > clientWidth). Pin zero-clipped so it can't regress.
     // Lane FX3: they are text tools now (.tool-btn), in the text face.
     const clipped = await page.evaluate(() => {
-      const sels = [".refmap-row-actions button", "#btn-fork-refmap", "#btn-toggle-refmaps",
-        "#btn-session-map-zoom-fit"];
+      const sels = [".refmap-row-actions button", "#btn-fork-refmap", "#btn-toggle-refmaps", "#btn-process-view"];
       const bad = [];
       const rows = document.querySelectorAll(".refmap-row-actions button");
       if (!rows.length) bad.push("no row button to check");
-      document.querySelectorAll(".refmap-row-actions button, #btn-toggle-refmaps, #btn-session-map-zoom-fit, #btn-session-map-reset-layout")
+      document.querySelectorAll(".refmap-row-actions button, #btn-toggle-refmaps")
         .forEach((b) => {
           if (b.classList.contains("icon-btn")) bad.push((b.textContent || "").trim() + " is in an icon square");
           if (/mono/i.test(getComputedStyle(b).fontFamily)) bad.push((b.textContent || "").trim() + " in the monospace face");
@@ -1849,12 +1760,12 @@ async function unreadableAnnotationsPin() {
     // events used to freeze the Map layout at a fixed height, so the gallery
     // opened later was squeezed and its buttons sat under the drawer's summary,
     // which took the clicks. P2.10: the drawer is Flow's only, so here it is
-    // left open on Flow (the P2.10 check above opened it) and hidden on the
-    // Map. A trial click runs Playwright's full actionability check (visible,
+    // left open on Flow (the P2.10 check above opened it) and hidden on
+    // Process. A trial click runs Playwright's full actionability check (visible,
     // stable, and the button itself receives the pointer) without clicking.
     const galleryReach = await page.evaluate(() => {
       const d = document.querySelector(".event-table-host");
-      return { drawerOpen: !!(d && d.open), drawerHiddenOnMap: !!(d && getComputedStyle(d).display === "none") };
+      return { drawerOpen: !!(d && d.open), drawerHiddenOnProcess: !!(d && getComputedStyle(d).display === "none") };
     });
     {
       const btns = page.locator("#refmap-list [data-rm-act]");
@@ -1868,9 +1779,9 @@ async function unreadableAnnotationsPin() {
       }
       Object.assign(galleryReach, { buttons: n, blocked });
     }
-    const reachOk = galleryReach.drawerOpen && galleryReach.drawerHiddenOnMap && galleryReach.buttons > 0 &&
+    const reachOk = galleryReach.drawerOpen && galleryReach.drawerHiddenOnProcess && galleryReach.buttons > 0 &&
       galleryReach.blocked.length === 0;
-    record("CI-3 + P2.10: with Raw events left open on Flow (hidden on the Map), every gallery button is clickable",
+    record("CI-3 + P2.10: with Raw events left open on Flow (hidden on Process), every gallery button is clickable",
       reachOk, JSON.stringify(galleryReach));
     if (!reachOk) await shot(page, "fail-refmap-gallery-reach.png");
 
@@ -2004,7 +1915,7 @@ async function unreadableAnnotationsPin() {
       analyzed: ((require("./state.js").getSession().analysis || {}).case_quality || {}).case_count,
       bands: document.querySelectorAll("#timeline .tl-case-band").length,
       runsLine: ((document.querySelector('#ov-summary [data-summary="runs"]') || {}).textContent || "").trim(),
-      stepsRuns: document.querySelectorAll("#step-list .run-group").length,
+      stepsRuns: require("./runs-model.js").buildRuns(require("./state.js").getSession().stats, (require("./state.js").getSession().annotations || {}).steps || []).runs.length,
     }));
     // Lane PANE: the Markers list is gone; the insert opens the pane's Steps
     // tab, and once applied the new transaction has its header there.
@@ -2117,7 +2028,7 @@ async function unreadableAnnotationsPin() {
     const appliedOk = !!(applied && before && applied.row &&
       applied.bars === 0 && !applied.update &&
       applied.cases.analyzed === before.analyzed + 1 && applied.cases.bands === before.bands + 1 &&
-      // The Overview names the runs the Steps level lists; both follow the new
+      // The Overview counts the transactions Process has chips for; both follow the new
       // analysis.
       applied.cases.runsLine === applied.cases.stepsRuns + " transactions" &&
       before.runsLine === before.stepsRuns + " transactions");
@@ -2500,7 +2411,7 @@ async function unreadableAnnotationsPin() {
       await page.waitForSelector("#timeline .tl-left-out", { timeout: T });
       lo.left = await probe();
       await shot(page, "cc-left-out-band.png");
-      // Transaction 2 in Steps: the one line first, no Skipped for the steps inside.
+      // Transaction 2 on Process: the one line first, no Skipped for the steps inside.
       await page.evaluate((cid) => {
         const s = require("./state.js").getSession();
         const runs = require("./runs-model.js").buildRuns(s.stats, (s.annotations || {}).steps || []).runs;
@@ -2508,21 +2419,20 @@ async function unreadableAnnotationsPin() {
         const first = r && r.visible[0];
         require("./state.js").setSelectedStepId(first ? first.step_id : null);
       }, RUN.caseId);
-      await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: T });
-      // Lane FX1: the left-out line is said above the steps, in its own
-      // list, so the head counts only the differences (2.0.1: those are on
-      // the rows, each titled with its line).
-      await page.waitForSelector("#step-list .run-group.open .run-notes li", { timeout: T });
-      lo.diffs = await page.evaluate(() => [...document.querySelectorAll("#step-list .run-group.open .run-notes li")]
-        .map((li) => ({ kind: li.dataset.kind, text: li.textContent, list: "run-notes" }))
-        .concat([...document.querySelectorAll("#step-list .run-group.open .step-row:not(.step-ghost) .step-diff")]
+      await P.list(RUN.caseId);
+      // The left-out line is said over the steps, first; its other
+      // differences stand on the rows, each titled with its line.
+      await page.waitForFunction(() => /left out of the analysis/.test((document.getElementById("process-line") || {}).textContent || ""), null, { timeout: T });
+      lo.diffs = await page.evaluate(() => [...document.querySelectorAll("#process-line .process-diffs li")]
+        .map((li, i) => ({ kind: i === 0 && /left out of the analysis/.test(li.textContent) ? "left_out" : "said", text: li.textContent, list: "line" }))
+        .concat([...document.querySelectorAll("#step-list .step-row:not(.step-ghost) .step-diff")]
           .map((el) => ({ kind: (/step-diff-(\w+)/.exec(el.className) || [])[1], text: el.getAttribute("title") || "", list: "row" })))
-        .concat([...document.querySelectorAll("#step-list .run-group.open .step-ghost")]
+        .concat([...document.querySelectorAll("#step-list .step-ghost")]
           .map((el) => ({ kind: el.dataset.ghost, text: el.getAttribute("title") || "", list: "row" }))));
-      lo.openRun = await page.evaluate(() => (document.querySelector("#step-list .run-group.open .run-title") || {}).textContent);
-      lo.head = await page.evaluate(() => ((document.querySelector("#step-list .run-group.open .run-meta") || {}).textContent || "").trim());
+      lo.openRun = await page.evaluate(() => { const c = document.querySelector('#tx-chips .tx-chip[aria-pressed="true"]'); return c && (c.getAttribute("aria-label") || c.textContent); });
+      lo.head = await page.evaluate(() => (document.querySelector('#tx-chips .tx-chip[aria-pressed="true"]') || {}).title || "");
       // Lane FX1 (report 2, item 3): the stretch opens transaction 2, so its
-      // trace is cut there: neither the live map nor the step BPMN draws a
+      // trace is cut there: neither the map on screen nor the step BPMN draws a
       // path from the start straight into the step after the stretch.
       lo.after = await page.evaluate((cid) => {
         const s = require("./state.js").getSession();
@@ -2532,14 +2442,19 @@ async function unreadableAnnotationsPin() {
         const firsts = runs.filter((x) => x !== r && x.visible.length).map((x) => PML.mapNodeLabel(x.visible[0]));
         return { first: r && r.visible.length ? PML.mapNodeLabel(r.visible[0]) : null, others: firsts };
       }, RUN.caseId);
-      await page.locator('.view-mode-btn[data-level="map"]').click({ timeout: T });
-      await showRuns(page);
-      lo.liveStarts = await page.evaluate(() => {
-        const cy = (document.getElementById("session-map-dfg-host") || {}).__cy;
-        return cy ? cy.edges().filter((e) => e.source().data("role") === "start-event").map((e) => e.target().id()) : null;
-      });
+      await P.map("all");
+      const dr = await P.drawing();
+      const kinds = Object.fromEntries(dr.nodes.map((n) => [n.id, n]));
+      const todo = dr.nodes.filter((n) => n.type === "StartEvent").map((n) => n.id), been = new Set();
+      lo.liveStarts = [];
+      while (todo.length) {
+        const at = todo.pop();
+        if (been.has(at)) continue;
+        been.add(at);
+        for (const f of dr.flows) if (f.from === at && kinds[f.to]) { if (/Gateway$/.test(kinds[f.to].type)) todo.push(f.to); else lo.liveStarts.push(kinds[f.to].name); }
+      }
       lo.bpmnStarts = bpmnFirstTasks(path.join(SESSION, "process_map_step.bpmn"));
-      await shot(page, "fx1-left-out-live-map.png");
+      await shot(page, "fx1-left-out-map.png");
       // Include again, from the band's own menu (lane LANES: the hatch runs
       // through every lane under the marks; a click where no mark is).
       await page.locator('.view-mode-btn[data-level="flow"]').click({ timeout: T });
@@ -2594,13 +2509,13 @@ async function unreadableAnnotationsPin() {
     const A = lo.after || {};
     const cutOk = !!(!lo.err && A.first && !A.others.includes(A.first) && Array.isArray(lo.liveStarts) && lo.liveStarts.length &&
       !lo.liveStarts.includes(A.first) && Array.isArray(lo.bpmnStarts) && lo.bpmnStarts.length && !lo.bpmnStarts.includes(A.first));
-    record("lane FX1: a stretch left out at a transaction's start cuts its trace: neither the live map nor the step BPMN draws a path from the start into the step after the stretch",
+    record("lane FX1: a stretch left out at a transaction's start cuts its trace: neither the map on Process nor the step BPMN draws a path from the start into the step after the stretch",
       cutOk, JSON.stringify({ after: A, liveStarts: lo.liveStarts, bpmnStarts: lo.bpmnStarts }));
-    const notes = (lo.diffs || []).filter((d) => d.list === "run-notes");
-    const counted = [...new Set((lo.diffs || []).filter((d) => d.list === "row" && d.kind !== "not_done").map((d) => d.text))];
+    const said = (lo.diffs || []).filter((d) => d.list === "line" && d.kind !== "left_out").map((d) => d.text);
+    const counted = [...new Set((lo.diffs || []).filter((d) => d.list === "row" && d.kind !== "not_done").map((d) => d.text))].sort();
     const headN = /· (\d+) differences?$/.exec(lo.head || "");
-    record("lane FX1: the transaction's head counts exactly its differences (2.0.1: marked on its rows); the left-out line is said apart, above them",
-      !!(!lo.err && notes.length === 1 && notes[0].kind === "left_out" &&
+    record("lane FX1: the transaction's chip counts exactly its differences, each said once over the steps and marked on its rows; the left-out line comes before them and is not counted",
+      !!(!lo.err && JSON.stringify(said.slice().sort()) === JSON.stringify(counted) &&
         (headN ? Number(headN[1]) === counted.length : / · no differences$/.test(lo.head || "") && counted.length === 0)),
       JSON.stringify({ head: lo.head, diffs: lo.diffs }));
     record("lane CC: a click on the band offers Include again, which takes the stretch out of excluded_ranges and drafts its steps again; Ctrl+Z leaves it out again and Ctrl+Y includes it again, each analyzed",
@@ -2612,7 +2527,7 @@ async function unreadableAnnotationsPin() {
   }
 
   // --- Lane FX2 (validation pass 2, F10): an app outside the process ------
-  // Steps, Apps outside the process...: the dialog names each app by the
+  // Process, Apps outside the process...: the dialog names each app by the
   // business systems it stands for (Salesforce, the browser beside it); with
   // Notepad ticked and saved (the analysis runs), the Timeline draws
   // Notepad's bands hatched like a stretch left out, with the tooltip and
@@ -2662,7 +2577,7 @@ async function unreadableAnnotationsPin() {
       JSON.stringify({ err: ap.err, rows: ap.rows }));
     record("lane FX2: an app left out of the analysis (Notepad) is drawn hatched on the Timeline, with the tooltip and the legend's entry of a stretch left out; included again, it is plain",
       !!(!ap.err && ap.out && ap.out.notepad > 0 && ap.out.hatched === ap.out.notepad && ap.out.others === 0 &&
-        /^Left out of the analysis: Notepad is among the apps outside the process, set in Steps\./.test(ap.out.title || "") &&
+        /^Left out of the analysis: Notepad is among the apps outside the process, set in Process\./.test(ap.out.title || "") &&
         ap.out.legend && ap.back && ap.back.hatched === 0 && ap.back.notepad === ap.out.notepad && !ap.back.legend),
       JSON.stringify({ out: ap.out, back: ap.back }));
   }

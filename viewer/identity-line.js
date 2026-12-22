@@ -16,7 +16,7 @@ function _asData(x) {
 }
 
 /* THE one composed human identity line for a control, shown under each
-   interaction in the step pane's More: which control an action was on.
+   interaction in the step card's More: which control an action was on.
 
    Shape: `<ControlType> · "<best identity>" · <window/screen context>`
      - best identity = name || automation_id || class_name (in THAT order: the

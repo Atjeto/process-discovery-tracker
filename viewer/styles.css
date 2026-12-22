@@ -211,8 +211,8 @@ textarea { width: 100%; min-height: 70px; resize: vertical; }
 /* Lane A-1: a text action is easier to hit. Its hit area is at least 24 px
    high, centred on the text, drawn by a pseudo-element that takes no room:
    no row grows or shifts. */
-.link-btn, .tr-add, .editor-toolbar .link-help, .step-row .step-sub-open { position: relative; }
-.link-btn::after, .tr-add::after, .editor-toolbar .link-help::after, .step-row .step-sub-open::after {
+.link-btn, .tr-add, .step-row .step-sub-open { position: relative; }
+.link-btn::after, .tr-add::after, .step-row .step-sub-open::after {
   content: ""; position: absolute; left: 0; right: 0; top: 50%;
   height: max(24px, 100%); transform: translateY(-50%); }
 
@@ -290,98 +290,11 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: row; overflow: hid
 .view { display: none; padding: 18px 20px 28px; }
 .view.active { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; overflow: auto; }
 /* A level that scrolls keeps the room of its scrollbar, so its panes do not
-   change width when its content grows past the window (the Steps editor's
+   change width when its content grows past the window (the step card's
    Information section, a long step). The Timeline does not scroll. */
 .view.active:not(.on-timeline) { scrollbar-gutter: stable; }
-
-/* The step panel (V2 item 4): beside the content, which keeps its place. */
-.step-panel {
-  flex: 0 0 clamp(290px, 26vw, 380px); min-width: 0; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 16px;
-  background: var(--bg-2); border-left: 1px solid var(--rule); box-shadow: var(--shadow);
-}
-.step-panel[hidden] { display: none; }
-.sp-top { display: flex; align-items: flex-start; gap: 8px; }
-.sp-name {
-  flex: 1 1 auto; min-width: 0; margin: 0; font-family: var(--font-ui); font-size: 15px; font-weight: 600;
-  letter-spacing: 0; text-transform: none; color: var(--fg); overflow-wrap: anywhere;
-}
-/* At the right, also on Steps, where the name is the editor's title and the
-   panel's heading is for a screen reader only (plan D2). */
-.sp-close { flex: none; margin-left: auto; }
-.sp-about p { margin: 0 0 4px; font-size: 12px; color: var(--fg-2); overflow-wrap: anywhere; }
-.sp-about .sp-system { color: var(--fg); font-weight: 600; }
-.sp-about .sp-count { color: var(--fg-3); }
-/* C17: the step's condition and links, whole: it wraps in a narrow panel
-   rather than being cut. */
-.sp-about .sp-flow { color: var(--fg); overflow-wrap: anywhere; }
-.sp-video { width: 100%; max-height: 240px; background: #000; border-radius: var(--radius-sm); }
-.sp-video[hidden] { display: none; }
-/* Lane FX2: the video has no moment of the highlighted row (not covered, or
-   no time): one line; and the row whose moment it does not cover. */
-.sp-video-note { margin: 0; font-size: 12px; color: var(--fg-2); overflow-wrap: anywhere; }
-.sp-video-note[hidden] { display: none; }
-.sp-nocover { margin: 2px 0 0; font-size: 12px; color: var(--fg-3); }
-/* The waste flag, as the Steps row shows it. */
-.sp-about .sp-waste { color: var(--fg-2); }
-.sp-occ-head .sp-waste-tag { margin-left: auto; }
-/* The line above the rows that says what they are (the owner's review). */
-.sp-explain { margin: 0 0 6px; font-size: 12px; color: var(--fg-2); overflow-wrap: anywhere; }
-.sp-occs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.sp-occ { padding: 6px 8px; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--bg-1); }
-/* The row the panel's video is at (cued on open, or played). */
-.sp-occ.focus { border-color: var(--accent); background: var(--accent-muted); box-shadow: inset 3px 0 0 var(--accent); }
-.sp-occ-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fg); }
-.sp-at { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.sp-play { flex: none; padding: 1px 8px; font-size: 12px; }
-/* A row's screenshots, what was said and its notes, each under a small lead. */
-.sp-sec { margin-top: 6px; }
-.sp-lead { margin-bottom: 2px; font-size: 12px; font-weight: 600; color: var(--fg-3); }
-/* On the highlighted row's fill, muted text takes --fg-2 (4.5:1 in both themes). */
-.sp-occ.focus .sp-lead, .sp-occ.focus .tr-time { color: var(--fg-2); }
-.sp-shots { display: flex; flex-wrap: wrap; gap: 4px; }
-.sp-shot { padding: 0; width: 84px; height: 52px; overflow: hidden; cursor: zoom-in; background: var(--bg-3);
-  border: 1px solid var(--rule); border-radius: 3px; }
-.sp-shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.sp-said { list-style: none; margin: 0; padding: 0; }
-.sp-said .tr-row { font-size: 12px; }
-.sp-foot { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
-/* Lane E-1: on the Timeline and the Map the panel's head is the step's name,
-   system and description as fields (step-panel.js _drawHead), drawn as the
-   editor's are (.editor-detail-pane) at the panel's size: the name and the
-   system read as text until hovered or focused, the description is a box. */
-.sp-name-edit { flex: 1 1 auto; min-width: 0; }
-.sp-name-edit[hidden], .sp-fields[hidden] { display: none; }
-.step-panel input.step-title-input {
-  display: block; width: 100%; margin: 0; padding: 2px 5px;
-  font-family: var(--font-ui); font-size: 15px; font-weight: 600; color: var(--fg);
-  background: transparent; border: 1px solid transparent; border-radius: 3px;
-}
-.step-panel input.step-title-input:hover { border-color: var(--field-border); }
-.step-panel input.step-title-input:focus { background: var(--bg-1); border-color: var(--field-border); outline: 2px solid var(--accent-2); outline-offset: 1px; }
-.sp-fields { display: flex; flex-direction: column; gap: 6px; }
-.sp-fields .sp-system { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; margin: 0; font-size: 12px; color: var(--fg-2); }
-.sp-fields .sp-screen { overflow-wrap: anywhere; }
-.sp-fields .sp-screen::before { content: "\00B7\00A0"; }
-.step-panel input.step-system-inline {
-  position: relative; field-sizing: content; min-width: 9ch; max-width: 100%; margin: 0 0 0 -6px; padding: 1px 22px 1px 5px;
-  font-family: inherit; font-size: 12px; font-weight: 600; color: var(--fg);
-  background: transparent; border: 1px solid transparent; border-radius: 3px;
-}
-.step-panel input.step-system-inline::-webkit-calendar-picker-indicator { position: absolute; right: 4px; top: 0; bottom: 0; margin: auto 0; }
-.step-panel input.step-system-inline::placeholder { color: var(--fg-2); opacity: 1; }
-.step-panel input.step-system-inline:hover { border-color: var(--field-border); }
-.step-panel input.step-system-inline:focus { background: var(--bg-1); border-color: var(--field-border); outline: 2px solid var(--accent-2); outline-offset: 1px; }
-.sp-fields label.sp-field { display: block; margin: 0; font-size: 12px; font-weight: 600; color: var(--fg-2); }
-.sp-fields label.sp-field textarea {
-  display: block; width: 100%; margin-top: 4px; padding: 6px 8px; background: var(--bg-1);
-  border: 1px solid var(--field-border); border-radius: 3px;
-  color: var(--fg); font-family: inherit; font-size: 13px; font-weight: 400; line-height: 1.45;
-  field-sizing: content; min-height: 52px; max-height: 200px; resize: vertical;
-}
-.sp-fields label.sp-field textarea:focus { outline: 2px solid var(--accent-2); outline-offset: 1px; }
-/* "Use the video at 0:11": the highlighted row's one link to its frame. */
-.step-panel .step-use-video, .step-shots-part .step-use-video { font-size: 12px; padding: 2px 0; }
+/* The project's page fills the view, so each level's panes take the window's
+   height (the Timeline to its bottom, Process its map and card). */
 .view.active > .loaded { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 
 /* ===== Empty states ===== */
@@ -961,34 +874,6 @@ body.tl-edge-dragging .tl-case-label { visibility: hidden; }
   font-family: var(--font-mono); font-size: 12px; max-height: 240px; overflow: auto;
   border: 1px solid var(--rule); color: var(--fg-2); margin: 8px 0 2px; white-space: pre-wrap; }
 
-/* ===== Panels + process map ===== */
-.panel { background: var(--bg-2); border-radius: var(--radius); padding: 14px 18px;
-  min-height: 220px; box-shadow: var(--shadow); display: flex; flex-direction: column; }
-.panel-wide { grid-column: 1 / -1; }
-.panel-header { display: flex; gap: 10px; align-items: center; margin-bottom: 10px;
-  flex-wrap: wrap; }
-.panel-header h3 { margin: 0; }
-/* DFG zoom controls */
-.map-zoom { display: flex; align-items: center; gap: 4px; margin-left: auto;
-  color: var(--fg-3); font-size: 12px; flex-shrink: 0; white-space: nowrap; }
-.map-zoom .tool-btn { padding: 2px 8px; }
-/* Reset layout (lane CC) shows beside Fit only once a box was dragged. */
-.map-zoom .tool-btn[hidden] { display: none; }
-
-.map-host { position: relative; background: var(--bg-3); border-radius: var(--radius-sm);
-  border: 1px solid var(--rule); height: 420px; min-height: 180px;
-  flex: 0 0 auto; overflow: hidden; }
-.map-pane { position: absolute; inset: 0; overflow: auto; }
-.map-pane.active { display: block; }
-/* §B2: edge hover tooltip on the live Flow diagram — keeps the traversal
-   count readable while the line itself encodes accumulated time. */
-.dfg-edge-tip {
-  position: absolute; z-index: 5; pointer-events: none;
-  padding: 3px 8px; border-radius: var(--radius-sm);
-  background: var(--bg); border: 1px solid var(--rule);
-  color: var(--fg-2); font-family: var(--font-ui); font-size: 12px;
-  box-shadow: var(--shadow); max-width: 320px; line-height: 1.4;
-}
 /* Lane A-2: dark text on the card, the warning colour as its edge (the
    light text on --warn it had read at 3.30:1). */
 .bpmn-warning { position: absolute; bottom: 8px; right: 8px; padding: 4px 10px;
@@ -1170,115 +1055,70 @@ body.tl-edge-dragging .tl-case-label { visibility: hidden; }
 }
 .view-mode-btn .view-mode-icon { font-size: 13px; }
 
-/* ===== Full-width Steps layout (tight, no waste) ===== */
-.session-layout-stepsphases {
-  display: flex; flex-direction: column; gap: 8px;
-  flex: 1;
-  /* DO NOT add min-height:0 here. It lets this flex child shrink below its
-     content, so when the Raw Events panel opens the column overflows and
-     PAINTS OVER the editor instead of scrolling -- the overlap fixed in
-     commit 1833fb5 and re-broken when B1 re-added min-height:0 to bound the
-     editor-split. Content-height + the view's own overflow:auto is the fix.
-     The editor-split stays bounded by its panes' internal overflow-y:auto and
-     the 240px interaction-list cap, so a tall step detail scrolls inside its
-     pane rather than dragging the layout taller. */
+/* ===== The Process page (ADR-0031) =====
+   The map card over the selected step's card (the map), or the steps as rows
+   beside the card (the list, #session-layout-steps[data-view]). Each part
+   scrolls inside itself; where the window is low the page scrolls, never one
+   part over another (the floors below). */
+.session-layout-process { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.proc-map {
+  flex: none; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 12px 10px;
+  background: var(--bg-2); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: var(--shadow);
 }
-
-/* ===== Map level (Session view) =====
-   The Session view's "Map" level mounts the same .panel.panel-wide.map-panel
-   shape as Compare-Sessions, but it takes the full main-view area (no
-   stats sidebar, no resize handle). We override .map-host's fixed 420px
-   height so the map fills the level area on tall monitors. */
-.session-layout-map {
-  display: flex; flex-direction: column;
-  flex: 1; margin-top: 12px;
-  /* NO min-height:0 here -- same trap documented on .session-layout-stepsphases
-     above (commit 1833fb5). min-height:0 lets this flex child shrink below its
-     content, so the 360px .map-host paints DOWN over the Raw Events / Analysis
-     <details> that follow it in the Session view (the process-map overlay bug).
-     A content-height floor + the view's own overflow:auto makes the details
-     flow below the map and the session view scroll instead. flex:1 still lets
-     the map grow to fill the area on tall monitors. */
-}
-.session-layout-map .panel.map-panel {
-  display: flex; flex-direction: column;
-  flex: 1;
-}
-.session-layout-map .map-host {
-  flex: 1; min-height: 360px; height: auto;
-}
-/* Lane MV: the Map's one header line, which map shows (the process map or
-   the As-Is map, each printed by the PDD, or how the transactions ran) and
-   the way to the other view. */
-.map-view-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 6px; font-size: 12px; }
+.proc-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.proc-bar > button { font-size: 12px; padding: 4px 10px; }
+/* The whole process, or one transaction's way through it. */
+.tx-chips { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.tx-chips:empty { display: none; }
+.tx-lead { margin: 0 2px 0 8px; font-size: 12px; color: var(--fg-2); }
+.tx-chip { padding: 3px 11px; border-radius: 13px; font-size: 12px; color: var(--fg); background: transparent; border: 1px solid var(--field-border); }
+.tx-chip:hover:not(:disabled) { background: var(--bg-3); }
+.tx-chip[aria-pressed="true"] { background: var(--accent-muted); border-color: var(--accent); font-weight: 600; }
+/* What is shown, in one line: the transaction's facts, times and differences
+   on the left, how many steps nobody checked on the right. */
+.proc-line { display: flex; align-items: baseline; gap: 4px 20px; flex-wrap: wrap; font-size: 12px; color: var(--fg-2); }
+.process-line[hidden] { display: none; }
+.process-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 16px; flex: 1 1 380px; min-width: 0; }
+.process-diffs { list-style: none; flex: 1 1 100%; margin: 0; padding: 0; max-height: 5.2em; overflow-y: auto; color: var(--fg); }
+.process-diffs li { padding-left: 12px; position: relative; overflow-wrap: anywhere; line-height: 1.4; }
+.process-diffs li::before { content: "\2022"; position: absolute; left: 1px; color: var(--accent); }
+/* What the PDD prints when that is not the map on screen. */
+.map-view-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 4px 8px; font-size: 12px; color: var(--fg);
+  border-left: 3px solid var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
 .map-view-bar[hidden] { display: none; }
-.map-view-title { font-weight: 600; color: var(--fg); }
-/* Lane FX2: the As-Is copy shown was made before the steps changed; its
-   Copy again follows the words. */
-.map-view-stale { color: var(--fg); padding: 1px 6px; border-radius: 4px;
-  background: color-mix(in srgb, var(--warn) 18%, transparent); border-left: 3px solid var(--warn); }
-.map-view-stale[hidden] { display: none; }
-.map-view-stale + #btn-map-asis-recopy { margin-left: -8px; }
-/* The map the PDD prints, first, read only (lane MV; C18): drawn by bpmn-js
-   (asis-view.js) in the document colours, on the editor's page in both
-   themes and with no frame around it, so it reads as the editor shows it; a
-   task, a file and a note take a click. */
-.map-asis { flex: 1; display: flex; flex-direction: column; min-height: 360px; }
-.map-asis[hidden] { display: none; }
-.map-asis-canvas {
-  position: relative; flex: 1; min-height: 320px; overflow: hidden;
-  background: #f4f1eb; border-radius: var(--radius-sm);
-}
+.map-message { margin: 6px 2px; font-size: 13px; color: var(--fg-2); }
+.map-message[hidden] { display: none; }
+/* The map, drawn by bpmn-js (map-canvas.js) in the document's colours, on the
+   same light page in both themes, as the PDD prints it. Its height is the
+   map's own, up to a share of the window (map-canvas.js). */
+.map-box { position: relative; min-width: 0; }
+.map-asis-canvas { position: relative; overflow: hidden; min-height: 120px; background: #f4f1eb; border-radius: var(--radius-sm); }
+.map-asis-canvas[hidden] { display: none; }
 .map-asis-mount { position: absolute; inset: 0; }
-/* A map that could not be drawn says why, on the light page in both themes. */
-.map-asis-canvas .map-empty-inline { color: #635848; }
-/* C19: bpmn-js's crumbs above a sub-process's plane: the plane shown reads in
-   the text colour it inherits, the page's, so it takes the document's dark
-   text on the light page in both themes. */
-.map-asis-canvas .bjs-breadcrumbs { color: #2c2418; }
+#btn-map-whole { position: absolute; right: 78px; bottom: 8px; z-index: 4; color: var(--fg); background: var(--bg-2); }
+#btn-map-whole[hidden] { display: none; }
 .map-asis-canvas .pdt-link > .djs-hit { cursor: pointer; }
-/* The legend is part of the picture: a click goes through it to the canvas. */
 .map-asis-canvas .pdt-inert > .djs-hit { pointer-events: none; }
-/* A note's whole text, beside the click. */
-.map-asis-pop {
-  position: absolute; z-index: 5; display: flex; align-items: flex-start; gap: 6px;
-  max-width: min(360px, calc(100% - 16px)); padding: 8px 8px 8px 12px;
-  background: var(--bg-2); border: 1px solid var(--rule); border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-lg); color: var(--fg); font-family: var(--font-ui); font-size: 12px; line-height: 1.45;
+.map-asis-canvas .pdt-inert > .djs-visual > path { display: none; }
+.map-asis-canvas .bjs-drilldown,
+.map-asis-canvas .bjs-breadcrumbs { display: none !important; }   /* the page's own ways into and out of a sub-process */
+.map-asis-canvas .pdt-untaken > .djs-visual > path { stroke-dasharray: 5 4 !important; }
+/* The box selected, and the way of the transaction chosen: the rest steps back. */
+.map-asis-canvas .pdt-selected > .djs-visual > :is(rect, circle, polygon):first-child { stroke: #a8431f !important; stroke-width: 3px !important; fill: #fdeee4 !important; }
+.map-asis-canvas .pdt-dim > .djs-visual { opacity: 0.22; }
+.map-asis-canvas .djs-element.selected > .djs-outline,
+.map-asis-canvas .djs-element.hover > .djs-outline { visibility: hidden; }
+.map-name-input {
+  position: absolute; z-index: 6; box-sizing: border-box; padding: 4px 6px; text-align: center;
+  font-family: var(--font-ui); font-size: 13px; font-weight: 600; color: #2c2418; background: #fff;
+  border: 2px solid #a8431f; border-radius: 6px;
 }
-.map-asis-pop-text { flex: 1 1 auto; min-width: 0; margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
-.map-asis-pop-close { flex: none; }
-/* C19: the Map's picker, beside the title when the project has a
-   sub-process: the top bar's dropdown (.project-btn, .project-menu-popup),
-   opening under its left edge; the list indented by depth, each sub-process
-   with its number. */
-.map-picker[hidden] { display: none; }
-.map-picker .project-btn { max-width: min(360px, 60vw); font-size: 12px; }
-.map-picker-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.map-picker-name { color: var(--fg); font-weight: 600; }
-.map-picker .map-picker-popup {
-  left: 0; right: auto; width: max-content; min-width: 240px; max-width: min(460px, 80vw);
-  max-height: 360px; overflow-y: auto;
-}
-.map-picker-popup .map-pick {
-  display: flex; align-items: baseline; gap: 8px;
-  padding-left: calc(10px + var(--map-depth, 0) * 16px);
-}
-.map-pick-num { flex: none; min-width: 2.2em; font-family: var(--font-mono); font-size: 12px; color: var(--fg-3); }
-.map-pick-name { min-width: 0; overflow-wrap: anywhere; }
-.map-picker-popup .map-pick.current { color: var(--fg); font-weight: 600; background: var(--bg-3); }
-/* Why the map the PDD prints does not show (not drawn yet, being drawn, or
-   C19: no map for the sub-process chosen): one line over what shows
-   instead (map-view.js WHY). */
-.map-level-note { margin: 0 0 6px; font-size: 12px; color: var(--fg-2); }
-.map-level-note[hidden] { display: none; }
-
 /* ===== Overview view (lab-phase §A5 — the honesty redesign's landing) ===== */
 .session-layout-overview {
   display: flex; flex-direction: column;
   flex: 1;
   /* NO min-height:0 and no scroll box of its own (L5b): the same trap as
-     .session-layout-stepsphases above. With them the Overview was the one
+     .session-layout-process above. With them the Overview was the one
      flex child that absorbed all the shrinking, so on a 768 px tall window
      the open Session summary and the Raw events bar squeezed it to 24 px
      (1366x768) or 0 px (1024x768): the Overview's content could not be
@@ -1412,36 +1252,20 @@ details.analysis-module { padding: 0; }
   font-family: var(--font-ui); font-size: 13px;
 }
 
-.editor-toolbar {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 0;
-}
-.editor-toolbar .hint { font-size: 12px; color: var(--fg-3); margin: 0; }
-/* 2.0.1: the verbs on the selected step, beside + Add step. */
-.editor-toolbar .step-verbs { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.editor-toolbar .step-verbs[hidden] { display: none; }
-.editor-toolbar .step-verbs > [hidden] { display: none; }
-.editor-toolbar .danger { background: transparent; border-color: var(--bad); color: var(--bad); }
-.editor-toolbar .danger:hover:not(:disabled) { background: var(--bad); color: #fff; }
-/* A quiet text tool beside the main work (the Steps level's tool, the apps
-   outside the process; lane FX3: the Map's Fit, Reset layout and Edited
-   maps, and the edited maps' row acts):
+/* A quiet text tool beside the main work (the apps outside the process, the
+   edited maps and their row acts):
    a smaller word in --fg-2, in the text face, on no fill inside the --rule
    border, the card's fill and the text colour under the mouse. Text never
    goes in an .icon-btn, a glyph's square. */
 button.tool-btn { padding: 4px 10px; font-size: 12px; color: var(--fg-2); background: transparent; }
 button.tool-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2); }
-.editor-toolbar .link-help {
-  color: var(--link); text-decoration: none; border-bottom: 1px dotted var(--link);
-}
-.editor-toolbar .link-help:hover { color: var(--fg); border-color: var(--fg); }
 .editor-split {
   /* The runs list is where the analyst reads and fixes step names, so it
      gets the wider share (it was a 340px step list). The divider between the
      panes (pane-splitter.js) moves the boundary: --split-share is the list's
      share of the width, 0.45 until the analyst moves it, and the clamp keeps
      each pane at its minimum at any window width. The list's minimum keeps a
-     transaction's row whole (its name, badges and counts); the step pane's
+     transaction's row whole (its name, badges and counts); the step card's
      keeps its fields usable. */
   --split-min-list: 360px; --split-min-detail: 280px; --split-handle: 10px;
   display: grid; gap: 10px 0;
@@ -1451,7 +1275,7 @@ button.tool-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2)
   flex: 1; min-height: 340px;
   /* B1: pin the single row to the available height (minmax(0,1fr)) instead
      of letting it grow to whichever pane is taller. The list pane then keeps
-     a stable full height, and the selected-step pane scrolls internally as
+     a stable full height, and the selected-step card scrolls internally as
      its interaction list expands rather than dragging both panes taller. */
   grid-template-rows: minmax(0, 1fr);
 }
@@ -1462,68 +1286,62 @@ button.tool-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2)
 .editor-split > .pane-splitter { width: auto; touch-action: none; }
 .editor-split > .pane-splitter:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -2px; }
 .editor-split > .pane-splitter:focus-visible::after { background: var(--accent-2); }
+/* The map over the card: the rows and the divider step back. */
+#session-layout-steps[data-view="map"] .editor-list-pane,
+#session-layout-steps[data-view="map"] .pane-splitter,
+#session-layout-steps.no-steps .editor-split { display: none; }
+#session-layout-steps[data-view="map"] .editor-split { grid-template-columns: minmax(0, 1fr); }
+#session-layout-steps[data-view="list"] .map-box,
+#session-layout-steps[data-view="list"]:not(.no-map) .map-message { display: none; }
+.session-layout-process .editor-split { flex: 1 1 260px; min-height: 260px; }
 @media (max-width: 1100px) {
-  /* One column: the list over the selected step, each pinned to half the
-     height (B1's rule for both rows). With the detail row left at its content
-     height, selecting a row grew it and shrank the list under the pointer, so
-     the second click of a double-click (rename) landed on the detail pane. */
-  .editor-split { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
-  /* Stacked, each pane takes the whole width: no divider, and the list's
-     share does not apply. */
+  /* The list over the selected step, each half of the height, so the second
+     click of a double-click (rename) lands on the row it began on. */
+  #session-layout-steps[data-view="list"] .editor-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
   .editor-split > .pane-splitter { display: none; }
-  /* Lane FX3 (validation pass 3, F24): the two halves share the window's
-     height, so the selected step's pane is on screen beside the list (at
-     1024 px it sat below the fold, and selecting a step showed nothing).
-     The level takes the height it is given (the Raw events drawer that once
-     followed it shows on the Timeline only), and each pane scrolls inside. */
-  .session-layout-stepsphases { min-height: 0; }
   #step-list { min-height: 0; }
 }
 
-/* Plan D2: below 1440 px of window width the step panel opens on Play in
-   the place of the step list (step-panel.js _place), so the selected step's
-   editor keeps the width it has beside the list; the list and the divider
-   come back when it closes. */
-#session-layout-steps .editor-split.sp-in-list > .editor-list-pane,
-.editor-split.sp-in-list > .pane-splitter { display: none; }
-.editor-split > .step-panel {
-  grid-column: 1; grid-row: 1; min-height: 0; max-height: 100%;
-  border: 1px solid var(--rule); border-radius: var(--radius);
+/* The selected step's card: what it is on the left, where it was seen on the
+   right; one column where the card is narrow (a container query: the list
+   beside it takes its share). */
+.editor-detail-pane.step-card { container-type: inline-size; padding: 12px 16px; }
+.step-card { display: block; }
+.step-card > #step-detail { min-width: 0; }
+.step-seen { min-width: 0; display: flex; flex-direction: column; gap: 8px; outline: none; }
+.step-seen[hidden] { display: none; }
+@container (min-width: 760px) {
+  .step-card > #step-detail { float: left; width: calc(66% - 24px); }
+  .step-card > .step-seen { float: right; width: 34%; }
+  .step-card > #step-detail:has(+ .step-seen[hidden]) { float: none; width: auto; }
 }
-.editor-split.sp-in-list > .editor-detail-pane { grid-column: 3; grid-row: 1; }
-@media (max-width: 1100px) {
-  /* Stacked: the panel over the selected step, each half the height. The
-     half is wide and low, so the video takes the left of it at its whole
-     height and the rows the right, scrolling there: nothing is cut. */
-  .editor-split.sp-in-list > .editor-detail-pane { grid-column: 1; grid-row: 2; }
-  .editor-split > .step-panel:not([hidden]) {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr); gap: 6px 14px; overflow: hidden;
-  }
-  .editor-split > .step-panel > .sp-video { grid-column: 1; grid-row: 1 / -1; height: 100%; max-height: none; min-height: 0; }
-  .editor-split > .step-panel > .sp-top { grid-column: 2; grid-row: 1; }
-  .editor-split > .step-panel > .sp-video-note { grid-column: 2; grid-row: 2; }
-  .editor-split > .step-panel > .sp-body { grid-column: 2; grid-row: 3; min-height: 0; overflow-y: auto; }
-  /* No video shown (the moment is past its end): the rest takes the width. */
-  .editor-split > .step-panel:has(> .sp-video[hidden]) > * { grid-column: 1 / -1; }
-}
+@container (max-width: 759px) { .step-card > .step-seen { margin-top: 16px; } }
+.step-seen .sp-video { width: 100%; max-height: 260px; background: #000; border-radius: var(--radius-sm); }
+.step-seen .sp-video[hidden] { display: none; }
+.sp-video-note { margin: 0; font-size: 12px; color: var(--fg-2); overflow-wrap: anywhere; }
+.sp-video-note[hidden] { display: none; }
+.step-seen-acts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.step-seen-acts:not(:has(> :not([hidden]))) { display: none; }
+.step-seen-acts .link-btn { font-size: 12px; }
+.step-seen-in { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; }
+.step-seen-in[hidden] { display: none; }
+.step-seen-lead { color: var(--fg-2); }
+.sp-occ { padding: 2px 8px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--fg); background: transparent; border: 1px solid var(--field-border); border-radius: 11px; }
+.sp-occ:hover:not(:disabled) { background: var(--bg-3); }
+.sp-occ.focus { background: var(--accent-muted); border-color: var(--accent); font-weight: 600; }
+.step-seen .step-shots { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); margin-top: 0; }
+.step-seen .step-shots > :first-child { grid-column: 1 / -1; }
+.step-shots-part .step-use-video, .step-seen .step-use-video { font-size: 12px; padding: 2px 0; }
 
 .editor-list-pane, .editor-detail-pane {
   background: var(--bg-2); border: 1px solid var(--rule);
   border-radius: var(--radius); padding: 10px 12px; overflow: auto;
   box-shadow: var(--shadow); min-height: 0;
 }
-/* Steps view: the list pane is a flex column so the step list fills
-   the remaining height of the pane (the grid row stretches to whichever
-   column has more content, so the list pane gets the detail pane's
-   height when the detail is tall). A min-height floor keeps the list
-   tall enough to navigate when the detail pane is short, and prevents
-   any collapse (min-height >> 0). */
-#session-layout-steps .editor-list-pane {
-  display: flex; flex-direction: column;
-}
+/* The rows fill their pane and scroll inside it. */
+#session-layout-steps .editor-list-pane { display: flex; flex-direction: column; }
 #step-list {
-  flex: 1 1 0; min-height: 350px; overflow-y: auto;
+  flex: 1 1 0; min-height: 0; overflow-y: auto;
 }
 /* The selected-step editor fills its column and scrolls internally;
    the step list scrolls inside its own pane, so the editor stays in
@@ -1531,12 +1349,6 @@ button.tool-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2)
 .editor-detail-pane {
   min-height: 0;
 }
-.editor-pane-title {
-  font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase;
-  color: var(--fg-3); font-family: var(--font-mono);
-  margin: 0 0 6px; padding: 2px 4px;
-}
-.editor-pane-title span { color: var(--fg-2); }
 /* C19: inside a sub-process, the way down from the main process (each crumb
    goes up) and Dissolve sub-process beside it. */
 .steps-crumbs {
@@ -1553,7 +1365,7 @@ button.tool-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2)
 .steps-crumbs button.crumb:hover:not(:disabled) { color: var(--fg); background: transparent; }
 .crumb-here { font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
 .crumb-sep { color: var(--fg-4); }
-/* 2.0.1: a button, as the step pane's Dissolve sub-process: an act on the
+/* 2.0.1: a button, as the step card's Dissolve sub-process: an act on the
    steps is a button, a link is a small act inside text. */
 .crumb-dissolve { flex: none; margin-left: auto; padding: 2px 10px; }
 .empty-pane {
@@ -1632,57 +1444,20 @@ button.tool-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2)
 }
 .step-chip-hidden { border-style: dashed; }
 
-/* ===== Steps: the runs and their steps (BA helper, contracts C1 to C4) =====
-   One group per run; the open one lists its steps. The pattern run carries
-   a badge, and once confirmed the probe line (a copyable monospace line). */
-.runs-none {
-  padding: 8px 10px; margin-bottom: 8px; font-size: 12px; color: var(--fg-2);
-  border: 1px dashed var(--rule); border-radius: var(--radius-sm);
-}
-.runs-none p { margin: 0 0 8px; }
-.run-group {
-  border: 1px solid transparent; border-radius: var(--radius-sm); margin-bottom: 3px;
-}
-.run-group.open { border-color: var(--rule); background: var(--bg-1); }
-.run-row {
-  display: flex; align-items: center; gap: 8px; min-width: 0;
-  /* Where the head is too narrow for one line, the counts go under it. */
-  flex-wrap: wrap; row-gap: 2px;
-  padding: 6px 8px; min-height: 30px; border-radius: var(--radius-sm);
-  cursor: pointer; font-size: 12px; color: var(--fg);
-}
-.run-row:hover { background: var(--bg-3); }
-.run-row:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -2px; }
-.run-caret { flex: 0 0 10px; color: var(--fg-3); font-size: 12px; }
-.run-title { flex: none; font-weight: 600; white-space: nowrap; }
-.run-label {
-  flex: 1 1 0; min-width: 0; color: var(--fg-3);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-/* A label keeps room for a short one (Order #10900): where the head is too
-   narrow for it, the badges and then the counts go under it. */
-.run-label:not(:empty) { min-width: 72px; }
+/* ===== The rows of the steps ===== */
+.run-group { border-radius: var(--radius-sm); }
 /* The number of a step, the one the document gives it. */
 .step-num { flex: none; min-width: 20px; text-align: right; font-size: 12px; color: var(--fg-3); font-variant-numeric: tabular-nums; }
 /* The line over the transactions while steps are not checked. */
 .steps-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 8px 8px; font-size: 12px; color: var(--fg-2); }
+.steps-check[hidden] { display: none; }
 .steps-check [data-act="check-all"] { margin-left: auto; }
-.run-meta { flex: none; margin-left: auto; font-size: 12px; font-family: var(--font-mono); color: var(--fg-3); white-space: nowrap; }
-.run-body { padding: 2px 8px 8px 26px; }
-.run-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 6px; }
-.run-actions:empty { display: none; }
 .run-show-hidden {
   display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--fg-3); cursor: pointer;
 }
 .run-steps-empty { margin: 4px 0; font-size: 12px; color: var(--fg-3); }
-/* One line per run: how many of its names are remembered names (names given
-   to the same drafted step elsewhere in the project). */
-.run-names-note { flex: 1 1 100%; margin: 0; font-size: 12px; color: var(--fg-3); }
 .run-guide p { margin: 0 0 10px; }
 
-/* L12b: the open run's differences from its reference (one plain line each). */
-.run-diffs { margin: 0 0 6px; padding: 0 0 0 16px; font-size: 12px; color: var(--fg-2); }
-.run-diffs li { margin: 1px 0; overflow-wrap: anywhere; }
 /* The lines said about the comparison that are no differences (lane CC: a
    stretch left out of the analysis; lane FX1: a step that happens only under
    a condition and was not done): above the differences, without bullets, so
@@ -1691,7 +1466,7 @@ button.tool-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2)
 .run-notes li { margin: 1px 0; overflow-wrap: anywhere; }
 
 /* ===== Step detail editor ===== */
-/* 2.0.1 (the owner's review of the Steps page): an editor in the order the
+/* 2.0.1 (the owner's review of the step editor): an editor in the order the
    work goes (step-editor.js _renderStepDetail): the head (the name as the
    title, the state, the library code, one line of facts), what you write,
    the screenshots, what the step is made of and what is attached, in one
@@ -1701,11 +1476,13 @@ button.tool-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2)
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
-#step-detail .step-head, #step-detail .step-body { max-width: 860px; }
+.step-write { max-width: 860px; }
 .step-head { margin-bottom: 14px; }
 .step-title-row { display: flex; align-items: center; gap: 10px; }
 .step-title-row .step-name-field { flex: 0 1 auto; min-width: 0; }
 .step-title-row .step-state { flex: none; }
+.step-title-row > button:not(.link-btn) { flex: none; font-size: 12px; padding: 4px 10px; }
+.step-title-row > button:not(.link-btn, button:not(.link-btn) ~ button) { margin-left: auto; }
 /* C21: the name field and its picker (step-editor.js nameFieldHtml): the one
    quiet line under the title while the field has the focus, and the list of
    the library's activities under the field, over what follows it. */
@@ -1743,7 +1520,7 @@ button.tool-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2)
 .editor-detail-pane input.step-system-inline:hover { border-color: var(--field-border); }
 .editor-detail-pane input.step-system-inline:focus { background: var(--bg-2); border-color: var(--field-border); outline: 2px solid var(--accent-2); outline-offset: 1px; }
 .step-facts-rest { overflow-wrap: anywhere; }
-/* 2.0.3: a time typed in Steps (a step's start and end on its line of facts,
+/* 2.0.3: a time typed in Process (a step's start and end on its line of facts,
    an open transaction's Starts at and Ends at): a field that shows it is one,
    sized to its time, its digits in columns. */
 input.time-field {
@@ -1763,12 +1540,6 @@ input.time-field:disabled { border-style: dotted; background: transparent; curso
 input[aria-invalid="true"], input.time-field[aria-invalid="true"] { border-color: var(--bad); }
 .run-times { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--fg-2); }
 .run-times label { display: inline-flex; align-items: center; gap: 5px; }
-.step-facts .step-system-inline + datalist + .step-facts-rest::before,
-.step-facts .step-system-inline + datalist + .step-doneby::before,
-.step-facts .step-doneby + .step-facts-rest::before,
-.step-facts > * + .step-facts-occ::before { content: "\00B7\00A0"; }
-/* Lane D6: "in N of M transactions" as a link to the step panel's rows. */
-.step-facts-occ { display: inline-flex; align-items: baseline; }
 .step-facts .link-btn { font-size: 12px; }
 /* The body: one column, its groups parted by space. */
 .step-body { display: flex; flex-direction: column; gap: 18px; }
@@ -1825,7 +1596,7 @@ input[aria-invalid="true"], input.time-field[aria-invalid="true"] { border-color
 }
 .editor-detail-pane label textarea:focus { outline: 2px solid var(--accent-2); outline-offset: 1px; }
 /* The description grows with its text. */
-.editor-detail-pane textarea { field-sizing: content; min-height: 72px; max-height: 320px; resize: vertical; }
+.editor-detail-pane textarea { field-sizing: content; min-height: 52px; max-height: 320px; resize: vertical; }
 /* C25: No longer needed, the last line of what you write; read only, its
    words when ticked. */
 .editor-detail-pane label.step-waste {
@@ -1876,8 +1647,6 @@ input[aria-invalid="true"], input.time-field[aria-invalid="true"] { border-color
 .editor-detail-pane .actions {
   display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap;
 }
-/* C19: why a sub-process has no Split or Merge, in one line. */
-.step-sub-note { flex: 1 1 100%; margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: var(--fg-3); }
 .editor-detail-pane .danger {
   background: transparent; border-color: var(--bad); color: var(--bad);
 }
@@ -1924,16 +1693,14 @@ input[aria-invalid="true"], input.time-field[aria-invalid="true"] { border-color
 .anno-error-banner .anno-error-restore { display: block; margin-top: 8px; }
 /* Lane FX2: while annotations.json cannot be read, the banner is all the page
    shows (flow-view.js renderAnnotationsErrorBanner): the levels, the status
-   line, the save state, Export, the step panel and the Raw events drawer
+   line, the save state, Export and the Raw events drawer
    wait until the file can be read. (The levels' own display is set inline
    by renderer.js applyLevel, hence !important.) */
 .app.annotations-unreadable .session-only,
 .app.annotations-unreadable .session-layout-overview,
 .app.annotations-unreadable .session-layout,
-.app.annotations-unreadable .session-layout-stepsphases,
-.app.annotations-unreadable .session-layout-map,
-.app.annotations-unreadable .event-table-host,
-.app.annotations-unreadable .step-panel { display: none !important; }
+.app.annotations-unreadable .session-layout-process,
+.app.annotations-unreadable .event-table-host { display: none !important; }
 /* Lane HV (contract C20): a hand-off opened read only (read-only.js). The
    same way as above: one class on the page, here hiding every control that
    changes the project, on every level; what shows can be looked at and
@@ -1991,11 +1758,6 @@ input[aria-invalid="true"], input.time-field[aria-invalid="true"] { border-color
 .app.read-only .info-remove,
 .app.read-only #btn-exc-add,
 .app.read-only .exc-remove,
-.app.read-only #step-verbs,
-.app.read-only #btn-step-split,
-.app.read-only #btn-step-hide,
-.app.read-only #btn-step-make-sub,
-.app.read-only #btn-step-dissolve,
 .app.read-only #btn-step-add-shot,
 .app.read-only [data-shot-act],
 .app.read-only #btn-step-add-note,
@@ -2004,17 +1766,9 @@ input[aria-invalid="true"], input.time-field[aria-invalid="true"] { border-color
 .app.read-only #step-shots-sect:not(:has(.step-shot-card)),
 .app.read-only #step-notes-sect:not(:has(.step-note)),
 .app.read-only #step-atts-sect:not(:has(.att-row)),
-.app.read-only #btn-step-merge,
-.app.read-only #btn-step-merge-selected,
-.app.read-only #btn-step-delete,
-.app.read-only #step-sub-note,
 .app.read-only .si-split-btn,
 .app.read-only #btn-fork-refmap,
-.app.read-only #btn-toggle-refmaps,
-.app.read-only #refmap-panel,
-.app.read-only #btn-map-asis-edit,
-.app.read-only #map-view-stale,
-.app.read-only #btn-map-asis-recopy,
+.app.read-only #btn-map-print-process,
 .app.read-only .help-action,
 .app.read-only #btn-restore-annotations { display: none !important; }
 /* A field that is read, not typed in: no fill, a dashed edge. */
@@ -2612,14 +2366,12 @@ button.danger:disabled {
 /* ===== ADR-0019: Reference Maps (fork / gallery / editor) =================
    Colours come from design tokens (--accent-2 cool, --va value-add green,
    --warn amber, --bad red) via color-mix, so light + dark read in parity. */
-.refmap-tools { display: inline-flex; gap: 6px; align-items: center; margin-left: 8px; padding-left: 10px; border-left: 1px solid var(--rule); }
 .refmap-count { color: var(--fg-3); font-size: 12px; }
 
 .refmap-panel {
   border-top: 1px solid var(--rule);
   padding: 10px 12px; max-height: 40%; overflow: auto; background: var(--bg-2);
 }
-.refmap-empty { color: var(--fg-3); font-size: 12px; padding: 6px 0; }
 .refmap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 /* One row, one line (P2.5): the name and the date on the left, the role
    control and the verbs on the right; it wraps only when the panel is narrow. */
@@ -2632,8 +2384,6 @@ button.danger:disabled {
 .refmap-row-name { font-weight: 600; font-size: 13px; color: var(--fg); }
 .refmap-row-date { color: var(--fg-3); font-size: 12px; }
 .refmap-row-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-/* C18: under a copy the process map changed after, what Copy again gives. */
-.refmap-row-note { flex: 1 0 100%; margin: 0; font-size: 12px; color: var(--fg-2); }
 .refmap-drift-chip, .refmap-missing-chip { font-size: 12px; padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .refmap-bar-lbl { font-size: 12px; color: var(--fg-2); display: inline-flex; align-items: center; gap: 4px; }
 /* F3: a destructive text button is outlined in the error colour, so its label
@@ -2706,7 +2456,7 @@ button.danger:disabled {
 .step-note, .att-row { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--fg); min-width: 0; }
 .step-note-text { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .step-note-at, .att-file, .att-step { flex: none; font-size: 12px; color: var(--fg-3); }
-/* C17: the step pane's Flow line (step-editor.js flowSectionHtml): one line
+/* C17: the step card's Flow line (step-editor.js flowSectionHtml): one line
    when nothing is set; a condition row and link rows (the sentence each
    reads, then its dropdown and "when" field) when something is. */
 .step-flow-head { flex-wrap: wrap; row-gap: 2px; }
@@ -2754,7 +2504,7 @@ button.danger:disabled {
 }
 .step-info input.info-input:focus { border-color: var(--accent); outline: 2px solid var(--accent-2); outline-offset: 1px; }
 .step-info .info-remove { justify-self: start; font-size: 12px; }
-.step-info #btn-info-add { margin-top: 6px; font-size: 12px; }
+.step-info #btn-info-add { font-size: 12px; }
 /* C27: the Exceptions section (step-editor.js exceptionsHtml), the
    Information section's grid with two fields: When, What is done, Remove. */
 .step-exc .exc-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -2825,11 +2575,6 @@ button.danger:disabled {
 .tl-activity.tl-app-left-out .tl-act-dur { color: var(--fg); background: var(--bg-2); }
 .lg-left-out::before { border: 1px dashed var(--fg-3); box-sizing: border-box;
   background: repeating-linear-gradient(135deg, var(--bg-2) 0 2px, color-mix(in srgb, var(--fg-3) 45%, var(--bg-2)) 2px 3px); }
-/* The step panel's notes of an occurrence. */
-.sp-notes { list-style: none; margin: 0; padding: 0; }
-.sp-note { font-size: 12px; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
-.sp-note-at { font-family: var(--font-mono); font-size: 11px; color: var(--fg-3); }
-
 /* ===== A step's place in the process (contract C22, 2.0.5) =========
    The owner's report: a correction the SME shows late in a video belongs
    early in the process. A step placed elsewhere in the process than its
@@ -2844,6 +2589,10 @@ button.danger:disabled {
 .flow-placed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 6px 0 0;
   font-size: 12px; color: var(--fg-2); overflow-wrap: anywhere; }
 .flow-placed .link-btn { font-size: 12px; }
+/* What happens next: the steps that follow, one line each. */
+.flow-next { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; color: var(--fg); }
+.flow-next li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; padding: 1px 0; }
+.flow-next-lead { color: var(--fg-2); }
 .tl-step-band.placed { box-shadow: inset 4px 0 0 var(--accent); }
 .tl-step-band.placed::after { content: ""; position: absolute; left: 4px; right: 0; bottom: 1px;
   border-bottom: 2px dotted var(--accent); pointer-events: none; }
@@ -3005,9 +2754,6 @@ button.danger:disabled {
 #timeline-pane .tp-also { margin: 6px 0 0; font-size: 12px; }
 #timeline-pane .tp-also-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 #timeline-pane .tp-also-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; color: var(--fg-2); }
-#timeline-pane .tp-verbs { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; border-top: 1px solid var(--rule); }
-#timeline-pane .tp-verbs button { font-size: 12px; padding: 4px 10px; }
-#timeline-pane .tp-verbs[hidden] { display: none; }
 #timeline-pane .tp-note-row, #timeline-pane .tp-file-row { display: flex; align-items: flex-start; gap: 8px; padding: 6px 4px;
   border-bottom: 1px solid var(--rule-soft, var(--rule)); font-size: 13px; }
 #timeline-pane .tp-at, #timeline-pane .tp-at-none { flex: 0 0 auto; min-width: 44px; font-size: 12px; font-variant-numeric: tabular-nums; }

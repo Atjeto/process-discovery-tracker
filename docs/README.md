@@ -60,7 +60,7 @@ The index has two parts:
 | [architecture/NORMALIZATION.md](architecture/NORMALIZATION.md) | The pipeline: CLI, stages, modules, outputs |
 | [interaction-recorder.md](interaction-recorder.md) | Design of the C# UI Automation recorder |
 | [architecture/DESIGN-SYSTEM.md](architecture/DESIGN-SYSTEM.md) | CSS tokens, the two themes, contrast rules, the UI copy style guide |
-| [architecture/VIEWER.md](architecture/VIEWER.md) | The viewer: its modules, the four levels, the step panel, state, IPC, the automatic analysis, the exports, a hand-off opened read only |
+| [architecture/VIEWER.md](architecture/VIEWER.md) | The viewer: its modules, the three levels, state, IPC, the automatic analysis, the exports, a hand-off opened read only |
 | [architecture/VIEWER-TIMELINE.md](architecture/VIEWER-TIMELINE.md) | The timeline: its lanes, the one clock, a video project's timeline, the video beside it |
 
 ### Principles that still bind

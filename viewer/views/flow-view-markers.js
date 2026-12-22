@@ -117,7 +117,7 @@ function sinceStartToIso(originMs, text) {
 
 /* Move one marker (a row of the marker view) to `newTs`, an ISO time: the
    2.0.3, a transaction's side dragged on the
-   timeline or typed in Steps. An inserted marker IS its insert edit, which
+   timeline or typed in Process. An inserted marker IS its insert edit, which
    moves itself; a captured marker gets a timestamp edit, or, while an earlier
    move of it still waits for the analysis, that edit takes the new time (a
    marker dragged three times is one change to apply). One undoable
@@ -152,7 +152,7 @@ async function moveMarker(m, newTs, topics) {
   return true;
 }
 
-/* Markers added (2.0.3: an End or a Start typed in Steps, an end dragged
+/* Markers added (2.0.3: an End or a Start typed in Process, an end dragged
    on the Timeline), with no question asked: `adds` [{ type, ts, label }],
    insert edits the next analysis applies. One undoable edit. Resolves
    true when saved. */
@@ -178,7 +178,7 @@ function insertMarker(markerType, ts, label, topics) {
 /* Take one marker out (a row of the marker view): an added one's insert edit
    goes (with a delete of its id when the last analysis already applied it),
    a captured one gets a delete edit. Delete transaction, after its
-   question, and (2.0.3) an End cleared in Steps. One undoable edit. Resolves
+   question, and (2.0.3) an End cleared in Process. One undoable edit. Resolves
    true when saved. */
 async function removeMarker(m, topics) {
   if (!State.getSession() || !m) return false;

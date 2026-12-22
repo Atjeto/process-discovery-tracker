@@ -50,7 +50,7 @@ function stepTimeMovable(step) {
   return Number.isFinite(a) && Number.isFinite(b) && b >= a;
 }
 
-/* Whether a step without a time can be given one (2.0.3, typed in Steps): a
+/* Whether a step without a time can be given one (2.0.3, typed in Process): a
    step added by hand with no time yet, no recorded actions and no sub-steps,
    not hidden. */
 function stepTimePlaceable(step) {

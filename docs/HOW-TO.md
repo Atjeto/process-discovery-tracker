@@ -49,9 +49,9 @@ on this computer, in every window.
   you save it, with a copy of the videos and the transcripts attached.
   It opens on the Timeline, where you mark the steps as you watch (*Mark a
   video as you watch it*, below).
-- **From nothing.** Choose *New*, *New empty project...* and name the
-  project. You add the steps by hand, or paste your notes: in Steps, click
-  *Paste notes...* and paste them, and each line becomes a step.
+- **From nothing.** Choose *New*, *New empty project...* and name the project.
+  You add the steps by hand, or paste your notes: in Process, click *Paste
+  notes...* and paste them, and each line becomes a step.
 - **The demo.** Choose *Open*, *Open the demo project*. A finished project
   opens: four orders entered in the Order Desk web app and an Excel
   tracking sheet, with its video, transcript, flow, sub-process, notes,
@@ -62,14 +62,14 @@ Help, *Recording keys*, lists what to tell the SME before they record.
 
 ## Your first hour
 
-The Overview's *Checklist* lists the main acts below and ticks each one when it
-is done; its button takes you to the next. For a recording the acts are *Mark
-the transactions*, *Check the steps*, *Review the other transactions*, *Write
-the document* and *Hand off*. For a project made from a video or from nothing
-they are *Add the steps*, *Write the steps* (a name of its own and a
+The Overview's *Checklist* lists the main acts below and ticks each one when
+it is done; its button takes you to the next. For a recording the acts are
+*Mark the transactions*, *Check the steps*, *Review the other transactions*,
+*Write the document* and *Hand off*. For a project made from a video or from
+nothing they are *Add the steps*, *Write the steps* (a name of its own and a
 description for each step), *Review the other transactions* when it has two or
-more, *Write the document* and *Hand off*. On the Timeline, Steps and the Map,
-the top bar shows the next act, such as *Next: write the steps (1 of 7)*, and a
+more, *Write the document* and *Hand off*. On the Timeline and in Process, the
+top bar shows the next act, such as *Next: write the steps (1 of 7)*, and a
 click on it opens the Checklist.
 
 1. **Attach the video and the transcript.** On the Overview, click *Attach a
@@ -84,78 +84,78 @@ click on it opens the Checklist.
 2. **Check the transactions.** On the Timeline, each transaction is a band,
    from *Transaction 1* to *Transaction 4*. If one is missing, right-click the
    timeline where it starts and choose *Start a transaction here...*. If one
-   starts or ends in the wrong place, type its times in Steps or drag its
+   starts or ends in the wrong place, type its times in Process or drag its
    band on the Timeline (see *Everyday tasks*). Without a video, the
-   screenshots show the screen where the video would be: click the
-   timeline, or press Left or Right, and the screenshot of that moment
-   shows.
-3. **Name the steps, or pick them from the library.** In Steps, open
-   transaction 1. Where the recorder cut a step wrongly, split or merge it
-   first (see *Everyday tasks*). Then click each step and type its name, the
-   title of the selected step: the step that ends at *Save order* becomes
-   *Enter the order*. A step is written once: its name, its description and the
-   rest are the same in every transaction it was done in, and its number is the
-   one the PDD gives it. Where the library has activities for the step's
-   system, the *Name* field lists them: pick one instead of typing.
-4. **Write short descriptions.** *Description*, under the step's name, is
-   the text the PDD prints under the step. One or two sentences are enough,
-   for example on *Add the order to the tracking sheet*: *Type the new order
-   as a row of the order tracking sheet (order, customer, item, quantity,
-   unit price) and save the sheet.* With a
-   transcript, what the SME said during the step is right under it: *Add*
-   copies a sentence into the description. *Play*, on the step's line, plays
-   the step in the step panel, which lists every time it happened. In a
-   window narrower than 1440 pixels the panel opens only with *Play*, or
-   with the step's *in 3 of 4 transactions* on its line when it happened in
-   two or more, in place of the list; Escape gives the list back. A project
-   without a video has no *Play*: there *in 3 of 4 transactions* opens the
-   panel. What the recorder saw is under *Recorded*. *Information*, under
-   the description, lists what the step uses or enters: first the fields the
-   recorder saw, marked *Recorded*, then your own lines. *Add information*
-   adds a line: the information, an example and where it goes, such as
-   *Customer number*, *10482*, *SAP, Sold-to party*. The PDD names the
-   information, never an example; the Technical details give the developers
-   the examples too. *Add exception*, under *Exceptions*, adds what happens
-   when something goes wrong at the step and what is done then, such as
-   *The customer number is not found* and *Search the customer by name*.
-   The PDD prints each exception under its step and in its *Exceptions*
-   section, and the map shows it under the step's task. Tick *No longer
-   needed*, under the Flow line, on a
-   step that should not be needed (rework, duplicate effort): Steps and the
-   step panel tag it *No longer needed*. *Done by*, after
-   the system on the step's line, names who does the step, a role or a
+   screenshots show the screen where the video would be: click the timeline,
+   or press Left or Right, and the screenshot of that moment shows.
+3. **Name the steps, or pick them from the library.** *Process* shows the
+   process map: a box for each step, the application above it and who does it
+   below. Click a box, and the step opens under the map. Where the recorder
+   cut a step wrongly, split or merge it first (see *Everyday tasks*). Then
+   type the step's name, the title: the step that ends at *Save order* becomes
+   *Enter the order*, and its box says so at once. A double-click on a box
+   renames it on the map. A step is written once: its name, its description
+   and the rest are the same in every transaction it was done in, and its
+   number is the one the PDD gives it. Where the library has activities for
+   the step's system, the *Name* field lists them: pick one instead of typing.
+   *Show as a list* shows the same steps as rows.
+4. **Write short descriptions.** *What the person does*, under the step's
+   name, is the text the PDD prints under the step. One or two sentences are
+   enough, for example on *Add the order to the tracking sheet*: *Type the new
+   order as a row of the order tracking sheet (order, customer, item,
+   quantity, unit price) and save the sheet.* On the right is where the step
+   was seen: the video at its moment, its screenshots, and each time it was
+   done, by transaction; *Play* plays it there. With a transcript, what the
+   SME said during the step is under them: *Add* copies a sentence into the
+   description. What the recorder saw is under *Recorded*. *What is entered or
+   used* lists what the step uses or enters: first the fields the recorder
+   saw, marked *Recorded*, then your own lines. The *Add* line under the step
+   adds what it does not have yet. *Information* adds a line: the information,
+   an example and where it goes, such as *Customer number*, *10482*, *SAP,
+   Sold-to party*. The PDD names the information, never an example; the
+   Technical details give the developers the examples too. *Exception* adds
+   what happens when something goes wrong at the step and what is done then,
+   such as *The customer number is not found* and *Search the customer by
+   name*. The PDD prints each exception under its step and in its *Exceptions*
+   section. On a step that should not be needed (rework, duplicate effort),
+   click *Change this step* and choose *Mark as no longer needed*. *Done by*,
+   after the system on the step's line, names who does the step, a role or a
    person; left empty, it is the role the recording was made under.
 5. **Set the flow where it branches or loops.** In transaction 2 the SME
-   printed a confirmation: that customer wants one with every order. On
-   that step, *Print the order confirmation*, click *Only when...* and type
-   *the customer asks for a printed confirmation*. In transaction 4 the SME
-   started on the wrong customer, cancelled and searched again. On *Enter
-   the order*, click *Decision...*, pick *Find the customer* under *Back to*
-   and type when: *the wrong customer was selected*. The demo's flow also
+   printed a confirmation: that customer wants one with every order. On that
+   step, *Print the order confirmation*, click *Condition* on its *Add* line
+   and type *the customer asks for a printed confirmation*. In transaction 4
+   the SME started on the wrong customer, cancelled and searched again. On
+   *Enter the order*, click *Decision*, pick *Find the customer* under *Back
+   to* and type when: *the wrong customer was selected*. The demo's flow also
    goes from *Find the customer* to *Create the new customer*, a step
-   transaction 3 did, when *the search finds no account*, and ends early
-   after *Enter the order* when *the customer's credit is blocked*. The map
-   draws them all.
+   transaction 3 did, when *the search finds no account*, and ends early after
+   *Enter the order* when *the customer's credit is blocked*. The map draws
+   them at once: what happens only sometimes stands above the usual way, and a
+   way back or an early end runs under it.
 6. **Check the steps.** A step the recorder wrote says *Not checked* until you
    change it or click *Mark as checked* beside its name. *Show the next one*,
-   above the transactions, takes you to the next step not checked. *Mark all as
-   checked* (Ctrl+Enter), above the transactions, accepts the ones that are left
-   as they are. When no step is left, the Checklist ticks the act. To take a mark
-   back, right-click the step and choose *Mark as not checked*.
-7. **Look at how the other transactions differ.** Open transactions 2, 3 and 4
-   in Steps. Their rows show how each differs from transaction 1: *Extra*,
-   *Again* or *Moved* on a step, and a greyed *Skipped* row where a step of
-   transaction 1 is missing (point at one to read it whole). A missing step
-   that has a condition reads *Not done* instead, which is no difference. The
-   Checklist asks you to open only the transactions that differ. Transaction 2
-   has two extra steps: the printed confirmation and the Notepad lookup.
-   Transaction 3 has one: *Create the new customer*. The PDD describes an extra
-   step in the place it was done, so write its description too. Transaction 4
-   has no differences, and a line says that part of it was left out of the
-   analysis (the stretch where the SME started on the wrong customer). Where
-   the recorder wrote the same work as another step, give it the name of the
-   first one: the two are then one step, and a text that differed is kept as a
-   note. Where it took two different steps for one, right-click the wrong one,
+   above the map, takes you to the next step not checked. *Mark all as
+   checked* (Ctrl+Enter), beside it, accepts the ones that are left as they
+   are. When no step is left, the Checklist ticks the act. To take a mark
+   back, click *Change this step* and choose *Mark as not checked*.
+7. **Look at how the other transactions differ.** Click *Transaction 2* above
+   the map: the map shows the way it took, the steps it did not do fade, and
+   the line above the map says what it did differently from transaction 1.
+   Click *Transaction 3* and *Transaction 4* the same way. With *Show as a
+   list* the rows say it too: *Extra*, *Again* or *Moved* on a step, and a
+   greyed *Skipped* row where a step of transaction 1 is missing. A missing
+   step that has a condition reads *Not done* instead, which is no difference.
+   The Checklist asks you to open only the transactions that differ.
+   Transaction 2 has two extra steps: the printed confirmation and the Notepad
+   lookup. Transaction 3 has one: *Create the new customer*. The PDD describes
+   an extra step in the place it was done, so write its description too.
+   Transaction 4 has no differences, and the line says that part of it was
+   left out of the analysis (the stretch where the SME started on the wrong
+   customer). Where the recorder wrote the same work as another step, give it
+   the name of the first one: the two are then one step, and a text that
+   differed is kept as a note. Where it took two different steps for one, open
+   the transaction with the wrong one, select it, click *Change this step*,
    choose *This is a different step...* and name it.
 8. **Fill the document fields on the Overview.** Open *Document* and write
    each field: title, purpose, scope, trigger, result, key contacts,
@@ -169,14 +169,13 @@ click on it opens the Checklist.
    sentence into a field. Where a value is typed again in another system
    (here, the product from Order Desk in the tracking sheet in Excel), the
    PDD says so under the improvement scope.
-9. **Check the Map.** The Map shows the map the PDD prints: a box per step
-   with the system it is done in above it and who does it under it, and the
-   decisions from the flow you set. The demo's map starts at the trigger and ends at the result you
-   wrote, with a decision before each step only some orders need, such as
-   *Create the new customer*. Click a
-   box to see each time the step happened, with its moment in the video and
-   its screenshots. *Show how the transactions ran* shows the paths the
-   transactions took; point at a line to see how often.
+9. **Check the map.** In Process, click *The process*: this is the map the PDD
+   prints, there in rows that fit a page. The usual way runs straight, what
+   happens only sometimes stands above it, and a dashed line is a way you set
+   that no transaction took. The demo's map starts at the trigger and ends at
+   the result you wrote, with a decision before each step only some orders
+   need, such as *Create the new customer*. Click a box to see each time the
+   step happened, with its moment in the video and its screenshots.
 10. **Hand off.** Click *Hand off...* on the Checklist, or choose *Export*,
     *Hand off...*. PDT makes one zip with the whole project, the PDD and the
     process map (see *Hand over to the developers*). The PDD is written
@@ -214,12 +213,12 @@ click on it opens the Checklist.
    Right-clicking the timeline offers the same acts at the moment you click.
    A message about what you did reads in the same row.
 4. Each step you add opens beside the video, in the *Steps* tab, its
-   screenshot taken from the video at that moment. Pause the video before
-   you press S, and the cursor is in the step's name: type the name, press
-   Enter, and play on. Its system and its description are right under the
-   name. While the video plays, S only marks the steps: name them in the
-   *Steps* tab or in Steps afterwards. *All steps* goes back to the list.
-   Ctrl+Z takes back a mark put in the wrong place, with its screenshot.
+   screenshot taken from the video at that moment. Pause the video before you
+   press S, and the cursor is in the step's name: type the name, press Enter,
+   and play on. Its system and its description are right under the name. While
+   the video plays, S only marks the steps: name them in the *Steps* tab or in
+   Process afterwards. *All steps* goes back to the list. Ctrl+Z takes back a
+   mark put in the wrong place, with its screenshot.
 5. The *Transcript* tab beside the video lists what was said, with its time
    and who said it. Type in its search to find a word, for example
    *invoice*: it shows how many sentences hold it. With several speakers,
@@ -244,14 +243,14 @@ click on it opens the Checklist.
 1. Late in the video the SME corrects a step shown earlier, or adds a
    condition or a step that belongs before: mark it where it is said, as
    any other step (press S, or right-click and choose *Add a step here*).
-2. Right-click its band on the Timeline, or its row in Steps, and choose
+2. Right-click its band on the Timeline, or its box in Process, and choose
    *Place after a step...*, then pick the step it comes after, in its
-   transaction or in another one. In Steps, Alt+Up and Alt+Down move it one
+   transaction or in another one. In Process, Alt+Up and Alt+Down move it one
    step at a time.
-3. In the process, on the map and in the PDD it now comes after that step.
-   On the Timeline its band stays where it was said, with its video, and is
-   marked as placed elsewhere in the process; its row in Steps reads
-   *Placed*.
+3. In the process, on the map and in the PDD it now comes after that step. On
+   the Timeline its band stays where it was said, with its video, and is
+   marked as placed elsewhere in the process; the step reads *Placed* in
+   Process.
 4. *Back to its time*, in its menu, puts it where its time puts it again.
    Ctrl+Z undoes a move.
 
@@ -282,32 +281,32 @@ click on it opens the Checklist.
 
 ### Add a step the recorder missed
 
-1. In Steps, select the step it comes after.
-2. Click *+ Add step* (or press N), type its name and click *Add step*.
+1. In Process, select the step it comes after.
+2. Click *Add step* (or press N), type its name and click *Add step*. While
+   *The process* is chosen above the map, the step is added to every
+   transaction; choose a transaction first to add it only there.
 3. Set its system: type it first on the line under the step's name.
    Alt+Up and Alt+Down move the step.
 4. With a video, you can instead pause the video at that moment on the
    Timeline and click *Add step* (or press S), or right-click the timeline
-   there and choose *Add a step here*: the step gets that time. In the
-   demo, *Look up the SAP material* in transaction 2 was added at its
-   moment: the recorder saw no action there.
-   Right-clicking a step on the Timeline also offers to open it in Steps, or
-   to delete it (a recorded step is hidden).
-5. To add many steps at once, click *Paste notes...* in Steps and paste
-   your notes from Notepad or Teams: each line becomes a step, the text
-   after its first colon its description, and a line that starts with a
-   document field's name and a colon (*Trigger:*, *Volume:*) goes to that
-   field. The line under the box says what it will make. One
-   Ctrl+Z takes it all back.
+   there and choose *Add a step here*: the step gets that time. In the demo,
+   *Look up the SAP material* in transaction 2 was added at its moment: the
+   recorder saw no action there. Right-clicking a step on the Timeline also
+   offers to open it in Process, or to delete it (a recorded step is hidden).
+5. To add many steps at once, click *Paste notes...* in Process and paste your
+   notes from Notepad or Teams: each line becomes a step, the text after its
+   first colon its description, and a line that starts with a document field's
+   name and a colon (*Trigger:*, *Volume:*) goes to that field. The line under
+   the box says what it will make. One Ctrl+Z takes it all back.
 
 ### Change when a transaction or a step starts or ends
 
-1. In Steps, open the transaction: *Starts at* and *Ends at* are under its
-   name. Type a time the way the timeline shows it, for example *0:09* or
-   *1:05.5*, and press Enter. Up and Down change it by a second. An empty
-   *Ends at* runs until the next transaction starts, or to the end. A time
-   that cannot be taken is refused: the field shows its time again, and why
-   stays under it until you change the field.
+1. In Process, click the transaction above the map: *Starts at* and *Ends at*
+   are on the line under it. Type a time the way the timeline shows it, for
+   example *0:09* or *1:05.5*, and press Enter. Up and Down change it by a
+   second. An empty *Ends at* runs until the next transaction starts, or to
+   the end. A time that cannot be taken is refused: the field shows its time
+   again, and why stays under it until you change the field.
 2. What you marked together moves together: a step that starts or ends
    where the transaction does moves with its *Starts at* or *Ends at*. A
    step you delete gives its time back to the step before it.
@@ -327,39 +326,41 @@ click on it opens the Checklist.
 
 ### Split or merge steps
 
-1. Select the step in Steps. The toolbar above the list acts on it:
-   *Split...*, *Merge with next*, *Hide step*, *Open as a sub-process*, and
-   *Delete* on a step you added.
-2. To split it, click *Split...* (or press S): *Recorded*, under the step,
-   lists its actions, and you click the scissors after the action where the
-   first part ends. *Recorded* stays open or closed as you last left it.
-3. To merge it with the next step, click *Merge with next* (or press M). To merge
-   several, tick them in the list and click *Merge selected*. To move the
-   line between two steps, merge them, then click the scissors where the
-   first should end: the place where they met is marked.
-4. A merge is made in the other transactions too, and a name you then give
-   the merged step reaches them, so the map keeps one box.
+1. Click the step's box in Process, then *Change this step* (or right-click
+   the box): *Split at a recorded action...*, *Merge with next*, *Hide step*,
+   *Open as a sub-process*, and *Delete step* on a step you added.
+2. To split it, choose *Split at a recorded action...* (or press S):
+   *Recorded*, under the step, lists its actions, and you click the scissors
+   after the action where the first part ends. *Recorded* stays open or closed
+   as you last left it.
+3. To merge it with the next step, choose *Merge with next* (or press M). To
+   merge several, click *Show as a list*, tick them and click *Merge
+   selected*. To move the line between two steps, merge them, then click the
+   scissors where the first should end: the place where they met is marked.
+4. While *The process* is chosen above the map, a merge, a split, a move or a
+   step hidden is made in every transaction. Choose a transaction first to
+   change only that one.
 
 ### Add a screenshot, a note or a file
 
-1. Select the step in Steps.
-2. *Add screenshot*: a frame of the video, a pasted image (Ctrl+V) or an
-   image file. *Use in PDD* picks the one the PDD prints under the step.
-3. *Add note*: notes stay in the app, beside the step on the Map; the PDD
-   does not print them. In the demo, *Add the order to the tracking sheet*
-   has one: *Finance asked to keep the sheet until the weekly report can
-   read Order Desk directly.*
-4. *Attach file...*: for example the material mapping file, on the demo's
-   *Look up the SAP material*. It is copied into the project folder, the
-   PDD lists it, and the PDD's export carries it. For a file of the whole
-   project, such as the demo's order tracking sheet, use *Add file...* under
-   the document fields on the Overview.
+1. Select the step in Process. *Screenshot*, *Note* and *File* are on its
+   *Add* line.
+2. *Screenshot*: a frame of the video, a pasted image (Ctrl+V) or an image
+   file. *Use in PDD* picks the one the PDD prints under the step.
+3. *Note*: notes stay in the app, under the step; the PDD does not print them.
+   In the demo, *Add the order to the tracking sheet* has one: *Finance asked
+   to keep the sheet until the weekly report can read Order Desk directly.*
+4. *File*: for example the material mapping file, on the demo's *Look up the
+   SAP material*. It is copied into the project folder, the PDD lists it, and
+   the PDD's export carries it. For a file of the whole project, such as the
+   demo's order tracking sheet, use *Add file...* under the document fields on
+   the Overview.
 
 ### Leave out an app or a stretch of the recording
 
-1. An app, for example Calculator, where the SME checks a total out of
-   habit: in Steps, click *Apps outside the process...*, tick the app and
-   click *Save*.
+1. An app, for example Calculator, where the SME checks a total out of habit:
+   in Process, click *Apps outside the process...*, tick the app and click
+   *Save*.
 2. A stretch, for example where the SME started on the wrong customer: on
    the Timeline, hold Shift and drag across it, click *Leave out of the
    analysis* in the row above the timeline, then *Leave out*.
@@ -378,23 +379,26 @@ click on it opens the Checklist.
 
 ### Make a sub-process
 
-1. To give a step its own steps, select it and click *Open as a
-   sub-process* in the toolbar: *Enter the order* gets one step per field and
-   click, from *Enter Quantity* to *Click Save order*.
-2. To group steps, tick steps that follow one another, click *Group into a
-   sub-process...* and name it, for example *Find or create the customer*.
-3. Click *▸ 5 sub-steps* on its row to open it; the line above the list goes
-   back up. *Dissolve sub-process* undoes it.
+1. To give a step its own steps, select it, click *Change this step* and
+   choose *Open as a sub-process*: *Enter the order* gets one step per field
+   and click, from *Enter Quantity* to *Click Save order*.
+2. To group steps, click *Show as a list*, tick steps that follow one another,
+   click *Group into a sub-process...* and name it, for example *Find or
+   create the customer*.
+3. Double-click its box to open it; the line above the map goes back up.
+   *Dissolve sub-process*, under *Change this step*, undoes it.
 4. In the PDD, each sub-process gets a chapter with its own map.
 
-### Edit the map as your As-Is map, and make a To-Be copy
+### Draw the To-Be map
 
-1. On the Map, click *Edit as the As-Is map*. The editor opens on a copy of
-   the process map. Change it: the copy is kept once you change something.
-2. Close the editor. The PDD now prints your As-Is map in place of the
-   process map, and an analysis never changes it.
-3. For the To-Be map, click *Edit a new copy*, set *Use in PDD as* to *To-Be
-   map* and change the copy. The PDD prints it under the improvement scope.
+1. In Process, click *Draw the To-Be map*. The editor opens on a copy of the
+   process map. Change it to show the process as it should be: the copy is
+   kept once you change something.
+2. Close the editor. *Edit the To-Be map* opens it again, and the PDD prints
+   it under the improvement scope.
+3. The process map itself is the As-Is map: it changes when you change its
+   steps, so it is not edited apart from them. An As-Is map edited in an
+   earlier version of PDT stays in the project and opens to be read.
 4. *Edited maps* lists your copies, with *Edit*, *Duplicate* and *Delete*.
 
 ### Open a second project in a new window
@@ -423,14 +427,14 @@ click on it opens the Checklist.
 3. PDT makes *Order to cash enter a customer order v1.zip* next to the
    project folder and opens its folder. Send that zip to the developers.
 
-**What a reader will miss.** When the PDD of this version leaves something out,
-the dialog says so above the note: steps nobody has checked, steps with no name
-of their own, no description, no picture or no system, a decision that does not
-say when, empty document fields, or an As-Is map made before the steps changed.
-Click a line to go where it is fixed (nothing is handed off), or click *Hand
-off anyway*. Once everything before the hand-off is done, or after a version
-was handed off, the same list shows under the Checklist on the Overview: click
-*A reader of the next version will miss* to open it.
+**What a reader will miss.** When the PDD of this version leaves something
+out, the dialog says so above the note: steps nobody has checked, steps with
+no name of their own, no description, no picture or no system, a decision that
+does not say when, empty document fields, or an edited As-Is map made before
+the steps changed. Click a line to go where it is fixed (nothing is handed
+off), or click *Hand off anyway*. Once everything before the hand-off is done,
+or after a version was handed off, the same list shows under the Checklist on
+the Overview: click *A reader of the next version will miss* to open it.
 
 **What the zip holds.** The whole project folder, without the backup copies of
 the working file and the analysis log. At its top: *Start here.txt*, which says
@@ -498,15 +502,16 @@ app.
   transaction key. On the Timeline, right-click where each transaction
   starts and choose *Start a transaction here...*.
 - **A step is listed under Outside the transactions.** It starts before or
-  after every transaction. In Steps, open the transaction and type an
+  after every transaction. In Process, choose the transaction and type an
   earlier *Starts at*. A step you added can instead be given a start inside
   the transaction.
 - **"The analysis failed, so the steps and the map are not drafted."** The
   log at the top says why. Choose Help, *Troubleshooting*, *Re-analyze*:
   the steps you checked, changed, added or hid are kept.
-- **"The As-Is map was made before the steps changed: check it, or Copy
-  again."** On the Map, edit your As-Is map to match the steps, or click
-  *Copy again* for a new copy of the process map as it is now.
+- **"The PDD prints your edited map, not this one."** The project has an As-Is
+  map edited in an earlier version of PDT. In Process, click *Print the
+  process map instead*: the PDD prints the map your steps draw, and the edited
+  one stays in *Edited maps*.
 
 ## Glossary
 
@@ -520,8 +525,8 @@ app.
 | Not checked | A step as the recorder wrote it, which nobody has changed or marked as checked yet. |
 | Sub-process | A step with steps of its own. |
 | Placed | A step you put elsewhere in the process than its time on the Timeline, for example a correction the SME gave later in the video. |
-| Process map | The map PDT draws from the steps. |
-| As-Is map | Your edited copy of the process map; the PDD prints it in its place. |
+| Process map | The map PDT draws from the steps, again after every change. |
+| As-Is map | The process as it is done today: the process map, or a copy of it edited in an earlier version of PDT. |
 | To-Be map | A copy you change to show the process as it should be. |
 | PDD | The Process Definition Document: the Word document PDT writes. |
 | Technical details | The spreadsheet for the developers that comes with a hand-off. |

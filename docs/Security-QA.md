@@ -91,7 +91,7 @@ Documented in [`SECURITY.md`](../SECURITY.md#electron-hardening). Summary:
 - `setWindowOpenHandler` denies on every window.
 - `will-navigate` is cancelled on every window.
 - Help window runs fully sandboxed (`nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`).
-- Interactive renderers use `nodeIntegration: true` to load `bpmn-js` and `cytoscape` via `require()`. CSP + deny handlers above provide defense in depth. A preload + contextBridge refactor is on the roadmap.
+- Interactive renderers use `nodeIntegration: true` to load `bpmn-js` via `require()`. CSP + deny handlers above provide defense in depth. A preload + contextBridge refactor is on the roadmap.
 
 ## 18. How are filesystem paths validated?
 

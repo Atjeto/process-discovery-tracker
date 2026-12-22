@@ -104,15 +104,15 @@ test("AD-18: one marked run is enough for the map, and so is any coverage", () =
     .includes(NO_RUNS_MARKED), "no run counted is still no runs marked");
 });
 
-test("a project with no steps yet: the Map says to add steps, never that the transactions are not marked", () => {
+test("a project with no steps yet: Process says to add steps, never that the transactions are not marked", () => {
   // A blank project (C16) has its one implicit transaction, so the lock is
-  // off and the Map's empty text is what shows.
+  // off and its message is what shows.
   assert.equal(mapLockHtml({ case_quality: { mode: "implicit", case_count: 1, coverage: null, tier2_unlocked: false } }), null);
-  assert.equal(NO_STEPS_YET, "No steps yet: add steps in Steps to build the map.");
+  assert.equal(NO_STEPS_YET, "No steps yet. Add step adds one, and Paste notes... one for each line of your notes.");
   assert.equal(mapEmptyText([]), NO_STEPS_YET);
   assert.equal(mapEmptyText(undefined), NO_STEPS_YET);
   assert.ok(!/marked/i.test(mapEmptyText([])));
   // Steps that exist but cannot be drawn (all hidden) are named as such.
   const hidden = mapEmptyText([{ step_id: "a", state: "hidden" }]);
-  assert.ok(hidden.includes("the transactions have no visible steps") && hidden !== NO_STEPS_YET, hidden);
+  assert.ok(hidden.includes("The transactions have no visible steps") && hidden !== NO_STEPS_YET, hidden);
 });

@@ -32,7 +32,6 @@ video/                  an attached video, copied into the folder         viewer
 stats.json              statistics, the runs, draft_summary               pipeline
 analysis.json           the transaction check, the capture detail          pipeline
 process_map_step.bpmn   the step-level map (--mine)                       pipeline
-process_map_screen.bpmn the same map in one row, for the Map level        pipeline
 library.json            the project's activity library (C21)              pipeline
 normalize.log           the pipeline's log                                pipeline
 transcript/             an imported transcript file, byte for byte        transcript_import.py
@@ -108,7 +107,7 @@ survives every re-analysis.
 | `process_steps[]` | both, by one rule | The steps of the process, each once: name, description, system, who does it, flow, information, exceptions (contract C28, [ADR-0030](../adr/0030-process-steps-stored-once.md)) |
 | `steps[]` | pipeline (drafts), viewer (analyst edits) | The times the steps were done, each with its entry (`process_step`) and a copy of its fields (below) |
 | `pattern_run` | viewer | The transaction that gives the order (absent: the first with a step), and the draft-fix counts (contract C3) |
-| `opened_runs[]` | viewer | The case ids of the other runs opened in Steps once every step was checked; the Checklist ticks *Review the other transactions* when every one is there |
+| `opened_runs[]` | viewer | The case ids of the other runs opened in Process once every step was checked; the Checklist ticks *Review the other transactions* when every one is there |
 | `document` | viewer | The PDD's document fields: title, request (optional, 2.0.1: Document control's Request, which falls back to the capture's), purpose, scope, trigger, result, contacts, business rules, exceptions, effort (the volume and effort), improvement, notes (C6) |
 | `marker_edits[]` | viewer | Rename, re-time, delete or insert a run marker; replayed on a derived stream, the raw marker stays |
 | `reference_maps[]` | viewer | The editable map copies and which one the PDD uses as As-Is or To-Be; the `.bpmn` files live in `derived_maps/`. Each row keeps the signature of the maps its steps drew (`forked_from_steps`, lane FX2), so the app says when the steps changed after the copy was made |
@@ -165,7 +164,7 @@ with the same `draft_key`, then by the drafting rule; a run of drafts whose
 screens are an activity's in the project's library (`library.json`, contract
 C21) is one draft named from it. The names travel with the folder: the same
 session drafts the same names on another machine. A step named from the
-library (a draft, or a pick in the step pane) carries `library_activity`,
+library (a draft, or a pick in the step card) carries `library_activity`,
 the activity's id.
 
 Contract C16 adds keys a step may carry: `system` (set by the analyst; wins
@@ -237,7 +236,7 @@ renderer keeps it in `viewer/state.js` (`State.getSession()`):
 | `integrity` | `session-integrity.json` | `{ missing: [...] }`: files that did not survive the copy |
 | `transcript`, `transcriptError` | `transcript.json` | The parsed transcript, or `null`; a file that exists but cannot be used is reported in one line and otherwise ignored |
 | `readOnly` | | A hand-off opened read only (contract C20): a folder under `<userData>/handoffs`, or a hand-off unzipped by hand; nothing in it is written |
-| `library` | `library.json`, else the app's `library/activities.json` | Contract C21 (`library.js` `projectLibrary`): `{ source, status, path, library, error }`; a missing or invalid file is an empty library. The step pane's picker and the code beside the name read it |
+| `library` | `library.json`, else the app's `library/activities.json` | Contract C21 (`library.js` `projectLibrary`): `{ source, status, path, library, error }`; a missing or invalid file is an empty library. The step card's picker and the code beside the name read it |
 
 Every surface places transcript sentences through `viewer/transcript-model.js`,
 the one implementation of the time rule in SCHEMA.md (contract C8).

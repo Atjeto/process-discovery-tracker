@@ -738,8 +738,8 @@ async function _addToDescription(s) {
   const hit = _selectedHit();
   const id = hit && hit.step.step_id;
   if (!sess || RO.isReadOnly(sess) || !hit || TM.isAdded(hit.step.description, s.text)) return;
-  const cb = require("./steps-view.js").panelFieldCallbacks(hit.step);
-  await cb.onDescription(id, TM.appendText(hit.step.description, s.text));
+  const { describeStepAction } = require("./steps-view.js");
+  await describeStepAction(id, TM.appendText(hit.step.description, s.text));
   toast("Added to the description of " + (String(hit.step.name || "").trim() || "the selected step") + ".", "success");
 }
 

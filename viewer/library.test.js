@@ -3,7 +3,7 @@
  * The activity library in the viewer (contract C21, library.js): where the
  * app's library is, reading a file (a missing or invalid one is an empty
  * library), the project's copy before the app's, the checks the pipeline
- * makes (normalization/library.py, mirrored), and what the step pane's
+ * makes (normalization/library.py, mirrored), and what the step card's
  * picker needs: the activities of a step's system, a pick, the code on the
  * fact line.
  */

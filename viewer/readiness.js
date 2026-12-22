@@ -79,7 +79,7 @@ function uncheckedSteps(annotations, runs, reference) {
  *   reference: the reference transaction (one of `runs`); when absent it is
  *     read from the annotations (RunsModel.patternRun).
  * @param {object} lookups
- *   shotCount(step): how many screenshots the step shows (the step pane's
+ *   shotCount(step): how many screenshots the step shows (the step card's
  *     count, analyst-ui.js shotsOf);
  *   systemOf(step): the system the step is done in, "" when none is known
  *     (system-names.js whereOfStep);
@@ -138,7 +138,7 @@ function missing(project, lookups) {
       lead: { kind: "document", field: doc.firstEmpty || null } });
   }
   if (look.asIsStale) {
-    out.push({ key: "asis", count: 1, text: "The As-Is map was made before the steps changed.", lead: { kind: "map" } });
+    out.push({ key: "asis", count: 1, text: "The PDD prints an edited map made before the steps changed.", lead: { kind: "map" } });
   }
   return out;
 }

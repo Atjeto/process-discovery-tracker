@@ -11,9 +11,9 @@
  * the layout changes, not the floor; see docs/architecture/DESIGN-SYSTEM.md,
  * "Type scale".
  *
- * What it cannot see: a size set from a number in code (the map of how the
- * transactions ran, dfg-viewer.js, sizes its canvas text in cytoscape's
- * style object), a size in em or rem, and the vendored bpmn-js styles.
+ * What it cannot see: a size set from a number in code (the map's names,
+ * map-canvas.js TEXT, which READABLE_SCALE keeps at 12 px or more), a size in
+ * em or rem, and the vendored bpmn-js styles.
  */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -25,10 +25,9 @@ const MONO_TIME_PX = 11;
 
 /* selector -> the clock time it shows (11 px, mono). */
 const MONO_TIMES = {
-  ".step-row .step-time": "when a step starts, on its row in Steps",
+  ".step-row .step-time": "when a step starts, on its row in the list",
   ".editor-detail-pane .si-time": "the moment of a recorded action under Recorded",
   ".tr-time": "the moment of a sentence of the transcript",
-  ".sp-note-at": "the moment of a note in the step panel",
   ".step-shot .stamp": "the moment of a screenshot on its card",
   ".screens-grid .thumb .stamp": "the moment of a screenshot in the Screenshots tab",
   ".tl-drag-time": "the time a dragged side is at",

@@ -277,14 +277,6 @@ function isStale(entry, currentSourceHash, currentSourceSig) {
             entry.forked_from_hash !== currentSourceHash);
 }
 
-/* A copy made before the step map had its systems, notes and attachments
-   (contract C18): it has none of what process_map_step.bpmn has had since,
-   a user or a manual task (the two kinds of every task until lane CL made a
-   task done in a system a plain task), the legend (TextAnnotation_legend, on
-   any plane) or a task's colour (bioc:fill) before 2.0.1, a system label
-   (TextAnnotation_system, or TextAnnotation_system_<k>) since. Such a copy
-   offers Copy again in those words once the process map changes
-   (refmap-ui.js). */
 /* A copy drawn before the system labels (2.0.1): a colour or the legend,
    and no system label. The Map and the Checklist treat it as made before
    the steps changed, so Copy again gives the labels. */
@@ -292,17 +284,6 @@ function predatesLabels(xml) {
   const s = String(xml || "");
   return (/\s[\w.-]+:fill="/.test(s) || /\sid="(?:Sub\d+_)?TextAnnotation_legend"/.test(s)) &&
     !/\sid="(?:Sub\d+_)?TextAnnotation_system(?:_\d+)?"/.test(s);
-}
-
-/* C25 adds its marks: a Done by label (TextAnnotation_doneby,
-   TextAnnotation_doneby_<k>), and a service task (the gear), which the step
-   map drew only while the Automation choice existed (2026-11-12 to 13): a
-   copy made then is no copy from before the rich map. */
-function predatesRichMap(xml) {
-  const s = String(xml || "");
-  return !/<(?:[\w.-]+:)?(?:userTask|manualTask|serviceTask)[\s/>]/.test(s) &&
-    !/\sid="(?:Sub\d+_)?TextAnnotation_(?:legend|system(?:_\d+)?|doneby(?:_\d+)?)"/.test(s) &&
-    !/\s[\w.-]+:fill="/.test(s);
 }
 
 /* ---- fs-backed ops -------------------------------------------------------- */
@@ -343,7 +324,7 @@ function deleteBpmn(sessionFolder, entry) {
 
 /* The row of a new copy of `xml`, with its provenance (the source's hash and
    process signature, and `stepsSig`, the signature of the maps the steps
-   drew then), and nothing written: the Map's Edit opens a new copy this way
+   drew then), and nothing written: Draw the To-Be map opens a new copy this way
    and keeps it (writeBpmn, upsert) only once the analyst changes it
    (refmap-ui.js). */
 function forkEntry({ xml, source, sourceBpmnPath, name, kind, nowIso, stepsSig }) {
@@ -402,7 +383,7 @@ function destroy({ sessionFolder, anno, id }) {
 module.exports = {
   KINDS, PDD_ROLES, DERIVED_DIR,
   hashContent, fileHash, processSignature, sourceMarks, genId,
-  ensure, list, find, buildEntry, upsert, remove, rename, setPddRole, setRole, pddPick, isStale, predatesRichMap, predatesLabels,
+  ensure, list, find, buildEntry, upsert, remove, rename, setPddRole, setRole, pddPick, isStale, predatesLabels,
   derivedDir, absPath, fileExists, writeBpmn, readBpmn, deleteBpmn,
   forkEntry, fork, duplicate, destroy,
 };

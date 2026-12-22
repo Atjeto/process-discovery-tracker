@@ -125,16 +125,3 @@ test("appColors returns the expected { map, palette, fallback } shape", () => {
   assert.ok(Array.isArray(c.palette) && c.palette.length > 0);
   assert.equal(typeof c.fallback, "string");
 });
-
-test("dfgStyleTokens carry the mirrored keys and differ between themes", () => {
-  Theme.setTheme("light");
-  const lt = Theme.dfgStyleTokens();
-  Theme.setTheme("dark");
-  const dt = Theme.dfgStyleTokens();
-  for (const k of ["fg", "fg2", "fg3", "bg", "bg2", "rule", "accent", "accent3", "bad"]) {
-    assert.equal(typeof lt[k], "string");
-    assert.equal(typeof dt[k], "string");
-  }
-  assert.notEqual(lt.bg, dt.bg);
-  assert.notEqual(lt.accent, dt.accent);
-});

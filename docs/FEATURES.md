@@ -124,7 +124,7 @@ The Python pipeline the viewer runs by itself; see
   process goes after it besides the next step), each step headed "Step 2: <name>" so its number never
   reads as a section's, under a line saying how many the analyst has not
   yet confirmed while any is a draft; variations in plain
-  sentences (the lines the Steps level lists: extra, reordered, skipped and
+  sentences (the lines the Process page lists: extra, reordered, skipped and
   repeated steps, a conditional step not done, and a stretch left out of
   the analysis), business rules and exceptions; the systems used, each with
   the information entered in it (a workbook's cells as one entry) and the
@@ -314,7 +314,7 @@ The viewer says *transaction* for one pass through the process and
   of a band dragged trims it, and its right-click trims the start or the end
   at that moment, gives a side back, syncs (in a recording), replaces or
   removes it, or adds a video. The player plays the video that shows the
-  playhead and goes on into the next one; the step panel plays each step
+  playhead and goes on into the next one; the Process page plays each step
   from its own video. A transcript belongs to a video (Attach asks which)
   and moves with it; each has its own row with Sync, Replace and Remove.
   The PDD places each step on the timeline's clock, never in a video.
@@ -334,7 +334,7 @@ The viewer says *transaction* for one pass through the process and
   actions' time. A side dragged, and a transaction or a step started from a
   right-click, snaps to a step's start or the playhead a few pixels away
   (a step's side to the other sides too). Esc puts a side back; Ctrl+Z
-  undoes a move. The same times are typed in Steps (see there).
+  undoes a move. The same times are typed in Process (see there).
 - **A step's place in the process is its own** (2.0.5, contract C22; the
   owner's report: a correction the SME shows late in a video came after
   every step in between). A step band's right-click offers *Place after a
@@ -348,7 +348,7 @@ The viewer says *transaction* for one pass through the process and
   drafts no step and counts no time. The timeline shows it hatched through
   every lane (under the marks, which stay clickable), and a click on it
   where no mark is offers *Include again*; Ctrl+Z undoes either. A transaction
-  with a stretch left out says so, in Steps and in the PDD, and the steps
+  with a stretch left out says so, on Process and in the PDD, and the steps
   done in it are not read as skipped.
 - **Not part of the process** (lane E): in a project made from a video or
   from nothing the same selected stretch (its card shows its duration only)
@@ -367,7 +367,7 @@ The viewer says *transaction* for one pass through the process and
   goes to the moment; after each sentence *Add step here* and *Copy to...*
   (one menu: the selected step's description, then the document's fields),
   shown on the row under the pointer, the focused row and the current row.
-  A marked stretch is one row with *Include again*, and the step panel's
+  A marked stretch is one row with *Include again*, and the step card's
   *Said* leaves it out. Read only: read and searched only.
 - **Starts here** (lane E, lane PANE), on the row of each step without a
   time in the pane's Steps tab, with a video: sets the start of that step to
@@ -382,8 +382,8 @@ The viewer says *transaction* for one pass through the process and
   its number, name, system or *No system yet* with *no name yet* and *no
   description yet*, *Draft*, and when it starts; the row at the clock's
   moment says *now*. A row or a step's band opens the step in place with
-  the Steps editor's own fields, *All steps*, *Previous*, *Next*, *Open in
-  Steps*, in a recording *Also happens in* with *Go there*, and *Split...*,
+  the step card's own fields, *All steps*, *Previous*, *Next*, *Open in
+  Process*, in a recording *Also happens in* with *Go there*, and *Split...*,
   *Merge with next*, *Hide step*, *Delete*; Escape goes back to the list.
   *Paste notes...* above the list, *Add step* with no video and no
   recording, *Mark all as checked* while steps are not checked. Notes
@@ -392,7 +392,7 @@ The viewer says *transaction* for one pass through the process and
   on the timeline opens its tab at it.
 - **Notes at a moment**, and the screenshots in the pane and a gallery.
 
-**Steps**
+**Process**
 
 - **Times typed** (2.0.3): an open transaction shows *Starts at* and *Ends
   at* under its name, fields on the one clock to a tenth of a second where
@@ -423,52 +423,50 @@ The viewer says *transaction* for one pass through the process and
   merge or a group joining a placed step with steps apart from it on the
   timeline is refused, and a step hidden or deleted leaves the steps placed
   after it where they were.
-- **The transactions and their steps**, under one line that says what a
-  transaction is; a row shows when its step starts, a transaction's head
-  its time ("under 1s", "42s", "2m 07s"). A step is written
-  once: its name, description, system, flow and the rest are the same in
-  every transaction, and it has the number it has in the PDD. A step the
-  recorder wrote reads *Not checked* until it is changed or marked as
-  checked (*Mark as checked*, *Mark all as checked*). A rename to another
-  step's name makes them one step, and *This is a different step...* takes
-  one time out again. A merge carries to
-  the same drafts of the other transactions; a hidden draft can be hidden
-  in every transaction.
-- **The other transactions are reviewed**: each lists its
-  extra, skipped, reordered and repeated steps against the first
-  transaction, and its head counts them; a step that happens only under a
-  condition and was not done is said apart, as no difference (the PDD's
-  4.1 lists the same lines). A step named like a step of the reference
-  transaction is that step, whatever the recorder drafted (the map already
-  draws them as one box).
-- **The Steps page is an editor**: the toolbar acts on the selected step
-  (*+ Add step*, *Split...*, *Merge with next*, *Hide step*, *Open as a
-  sub-process* or *Open sub-process* and *Dissolve sub-process*, *Delete*
-  on a step you added), or on the ticked steps once two or more are
-  ticked. The list marks each transaction's differences from the reference
-  on its rows (*Extra*, *Again*, *Moved*, a greyed *Skipped* or *Not done*
-  row).
-- **The selected step**, one column in the order of the work, each fact
-  once: its name as the title, its state and its library code; one line of
-  facts (the system, a field, then *Done by*, a field whose placeholder is
-  the recording's role, then the screen, where the step is, how long
-  it took, in how many transactions: from two up a link that opens the step
-  panel's rows, lane D6) with *Play* and *Show on timeline*;
-  what you write (Description with what was said under it, each sentence
-  under one step, with *Add*; *Information* (C26): the fields recorded in
-  the step, marked *Recorded*, then the analyst's lines, each
-  *Information*, *Example* and *Where it goes* with *Remove*, and *Add
-  information*; *Exceptions* (C27): the analyst's entries, each *When* and
-  *What is done* with *Remove*, and *Add exception*; the Flow line; the tick *No longer needed* (the waste flag;
-  in a project opened read only its words when ticked)); the screenshots, the
-  one the PDD prints marked; *Recorded* (the actions with the control each
-  acted on, the scissors to split), open or closed as you last left it; the
-  attachments and notes, and one row of adds. The step panel adds what the
-  editor lacks (plan D2): from 1440 px of window width it stands beside it;
-  below, *Play* or the facts' *in 3 of 4 transactions* (the door of a
-  project without a video) opens it in place of the list, so the editor
-  keeps its width. Everything saves as you go, and Ctrl+Z undoes it. A hand-off opened
+- **The map and the step under it**: the map on top, the selected step below
+  (the divider moves on the list). A click on a box selects its step, a
+  double-click renames it, a right-click opens the step's menu; a change is on
+  the map at once, with no analysis. The map reads along one row: the usual
+  way straight, what happens only sometimes above it, an early end just under
+  it, a way back under everything; the system stands above each box and who
+  does it below, a condition on its line, and a way no transaction took is
+  dashed. Drag moves the map, Ctrl and the wheel zoom, *Show the whole map*
+  makes a wide one fit.
+- **The transactions**, with two or more, as chips over the map. *The
+  process* shows every step once, and what is done to a step there reaches
+  every transaction. A transaction's chip lights its way through the map,
+  shows its *Starts at* and *Ends at* and says what it did differently from
+  the first (extra, skipped, moved and repeated steps; a step that happens
+  only under a condition and was not done is said apart, as no difference:
+  the PDD's 4.1 lists the same lines), and what is done to a step there stays
+  in it.
+- **A step is written once**: its name, description, system, flow and the
+  rest are the same in every transaction, and it has the number it has in the
+  PDD. A step the recorder wrote reads *Not checked* until it is changed or
+  marked as checked; one line counts them, with *Show the next one* and *Mark
+  all as checked*. A rename to another step's name makes them one step, and
+  *This is a different step...* takes one time out again.
+- **Show as a list** shows the same steps as rows (kept on this computer):
+  ticks for *Merge selected*, *Hide selected* and *Group into a
+  sub-process...*, a transaction's differences on its rows (*Extra*, *Again*,
+  *Moved*, a greyed *Skipped* or *Not done* row), and *Show hidden steps*.
+- **The selected step**, in the order a reader needs it, each fact once: its
+  name as the title, its state and its library code; the system, who does it
+  (its placeholder the recording's role), the screen; *What the person does*
+  with what was said, each sentence with *Add*; *What is entered or used* (C26: the
+  fields recorded, marked *Recorded*, then the analyst's lines with an example
+  and where it goes); *When something goes wrong* (C27); *What happens next*; *No longer
+  needed*; the attachments, the notes and *Recorded* (the actions, the
+  scissors to split). A part with nothing in it is not shown: *Add* names what
+  the step can still hold. *Change this step* holds what is done to the step
+  (split, merge, hide, place, sub-process, delete), with the mouse or the
+  keys. Everything saves as you go, and Ctrl+Z undoes it. A hand-off opened
   read only reads it as a record.
+- **Where the step was seen**, beside it: the video at the step's moment with
+  *Play* (it stops at the step's end; a moment the video does not cover says
+  so), its screenshots, the one the PDD prints marked, *Use the video at
+  m:ss* where it has none, *Show on timeline*, and *Seen in*: one chip for
+  every time it was done, a click showing that time.
 - **Step flow**: the Flow line reads "Always · then the next step" until
   the analyst sets *Only when...* (a condition: the map draws a decision
   with an "otherwise" path around the step) or *Go to...* (after the step,
@@ -480,18 +478,17 @@ The viewer says *transaction* for one pass through the process and
   field typed, a click; named without the values typed; the cells of a
   sheet filled one after another are one step, "Fill in columns A to F"),
   in every transaction where it happens; a step with only one recorded
-  action has none to open, and the step pane says so. *Group into a
-  sub-process...* moves ticked steps, one after the other, into a new
+  action has none to open, and its menu leaves the verb out. *Group into a
+  sub-process...* (in the list) moves ticked steps, one after the other, into a new
   sub-process, and the same steps in every transaction too (it says first
   what it will group, and where). Its
   row's *▸ N sub-steps* opens it: a breadcrumb
-  names the way down and goes back up, and the list shows one block per
-  transaction that goes through it, compared with the reference
-  transaction's. Every step verb works inside it (*Add step* at the video's
-  playhead gives a sub-step its time), the flow stays inside it, Confirm
-  transaction reaches every level, and *Dissolve sub-process* undoes it,
-  each link back on the step it came from. The step panel, the Timeline's
-  steps lane and the Map follow the level shown.
+  names the way down and goes back up, and a chip stands for each time a
+  transaction goes through it, compared with the first. Every step verb works inside it (*Add step* at the video's
+  playhead gives a sub-step its time), the flow stays inside it, *Mark all
+  as checked* reaches every level, and *Dissolve sub-process* undoes it,
+  each link back on the step it came from. The map and the Timeline's
+  steps lane follow the level shown.
 - **Steps by hand**: *+ Add step* without a time (moved with Alt+Up and
   Alt+Down), or *Add step* at the video's playhead. *Paste notes...* makes
   many at once: a line of the notes is a step (the text after its first
@@ -501,7 +498,7 @@ The viewer says *transaction* for one pass through the process and
   step (the same screen and button) in the project's other transactions at
   once. *Apps outside the process...* drops an application used during the
   call (Teams, Outlook) from the drafts.
-- **The activity library** (contract C21): the step pane's name offers the
+- **The activity library** (contract C21): the step's name offers the
   activities of the step's system from the project's library (a step added
   by hand picks its system first); a pick sets the name, the system and,
   when the step has none, the description, and the title shows the
@@ -512,86 +509,30 @@ The viewer says *transaction* for one pass through the process and
   found, shows the same screens named differently side by side, and saves
   the ticked ones as a new version of the library file.
 
-**Map**
-
-- **The map the PDD prints, first**: the process map drawn from the
-  transactions' steps as BPMN (each task's system in a label above it, or
-  said once when every task is done in one system; the decisions as
-  gateways whose paths part at their corners; the notes and files under
-  their steps), or the edited As-Is map once there is one, under one line
-  that says which ("Process map", or the As-Is map's name). It is linked: a task opens the step
-  panel on its step, a file opens its attachment, a note shows its whole
-  text; a system label is part of the picture and takes no click. After a
-  change to the steps the Map updates the process map first, once, keeping
-  the picture meanwhile; one line says why when it cannot be drawn.
-- **How the transactions ran**, one click away (and back): the same steps
-  left to right from a Start to an End circle, each box naming its system,
-  the arrows weighted by the time along them (hover one for how often the
-  transactions took it and its times, in words). The flow set in Steps shows
-  too: the conditions on their lines, and a dashed line for a path no
-  transaction took.
-- **Edit as the As-Is map**: an editable BPMN copy for the PDD (and a To-Be
-  copy), kept once something is changed in it: leaving the editor without a
-  change keeps nothing. An analysis never changes a copy. When the steps
-  change after the As-Is copy was made, the Map's line and the Checklist say
-  so, with *Copy again*: a new copy of the process map as it is now, kept at
-  its first change, which then takes the old one's place in the PDD (a copy
-  made before the step map had its systems, notes and attachments offers
-  the same for them). *Delete* takes a copy out with its file, and Ctrl+Z
-  brings both back.
-- **One row on the screen**: the Map draws the process map in one row, its
-  names readable, and it is dragged along when it is wider than the window;
-  *Fit* shows all of it (`process_map_screen.bpmn`). The PDD, the exported map and an edited copy
-  keep the rows made for a page.
-- **Boxes moved by hand**: on how the transactions ran, a dragged box stays
-  where it was put (per map, on this computer), and *Reset layout*, beside
-  *Fit*, puts the boxes back.
-- **A map per sub-process**: with a sub-process in the project, *Map:
-  <name>* picks the map shown, the main process or any sub-process (each
-  with its number, as the PDD numbers its chapter), and Steps shows the same
-  level. The picture shows that sub-process's map (the As-Is map's when it
-  has one, else the process map's, as the PDD prints it), and its own drill
-  down moves the picker too. On how the transactions ran, a sub-process's
-  box carries a +: a click opens the step panel, a double-click its map.
+- **What the PDD prints**: the same map from the same steps, laid out in rows
+  for a page, with the notes and files under their steps. An As-Is map edited
+  in an earlier version is what the PDD prints until *Print the process map
+  instead* is clicked; the page says so, and the map opens to be read.
+- **Draw the To-Be map**: an editable BPMN copy of the process map for the
+  PDD, kept once something is changed in it: leaving the editor without a
+  change keeps nothing. No analysis changes a copy. *Edited maps* lists the
+  copies; *Delete* takes one out with its file, and Ctrl+Z brings both back.
+- **A map per sub-process**: a double-click on its box (it carries a +) opens
+  its own map, the breadcrumb goes back up, and the list, the Timeline's steps
+  lane and Export's image follow the level shown.
 
 **Everywhere**
 
-- **The step panel**: from a task of the map (or a box of how the
-  transactions ran) or a Steps row (lane PANE: never on the Timeline, where
-  a step opens in the pane beside the video), every occurrence
-  of the step with its moment in a small video (a moment the video does not
-  cover says so; a time under a second reads "under 1s"), its screenshots,
-  what was said and its notes, its flow in one line when one is set, and
-  the tag *No longer needed* (C25, the waste flag); its foot goes to the step in Steps. On the Map its head
-  is the step's name, system and description as fields, saved as the
-  editor saves them (lane E-1); in a project open read only, it is text.
-  On Steps (plan D2) it shows only what the editor beside it lacks: the
-  video and one row per occurrence (its transaction, its moment, its play);
-  from 1440 px of window width (the app's zoom counts) it stands beside the
-  editor and follows the selected step, and below it opens only with the
-  editor's *Play*, its *in 3 of 4 transactions* (lane D6: a link on the
-  line of facts when the step happened in two transactions or more, which
-  opens the rows without playing) or for a frame of the video of a step
-  without a time, in place of the step list, the focus in it; its close or
-  Escape gives the list back and the focus to the control that opened it. A step marked on the
-  Timeline (S, *Add step*, *Add a step here*) opens in the pane beside the
-  video:
-  with the video paused the cursor is in its name, while it plays nothing
-  takes the keys. A step marked where a video shows takes that frame as its
-  screenshot, in the same undoable edit; a step a video covers that shows
-  no screenshot offers *Use the video at m:ss*, here and in the editor.
-  How the transactions ran fits again when the panel opens or closes
-  beside it.
 - **Saved as you go**: every change saves itself to the project folder, and
   the top bar says *Saved* (the time and the folder on hover), *Saving...*
   or *Not saved* with the reason.
 - **Readable and keyboard safe**: labels at 4.5:1 in both themes, one focus ring, dialogs that keep Tab inside and give the focus back (Apps outside the process, the screenshot gallery and the map editor too), messages a screen reader hears, and an error that stays until it is dismissed.
-- **Larger text, short tooltips, one name per act** (lane A-2): Ctrl+Plus, Ctrl+Minus and Ctrl+0 (and Ctrl with the mouse wheel) make the whole app larger, smaller or the usual size, in every window, kept on this computer; nothing a person reads is under 12 px; a tooltip is one short sentence, what a PM needs beyond it in Help; *Play*, *Show on timeline* and *Open in Steps* are the only names of their acts; a refused time or an emptied step name says why under its field until the field is edited again.
+- **Larger text, short tooltips, one name per act** (lane A-2): Ctrl+Plus, Ctrl+Minus and Ctrl+0 (and Ctrl with the mouse wheel) make the whole app larger, smaller or the usual size, in every window, kept on this computer; nothing a person reads is under 12 px; a tooltip is one short sentence, what a PM needs beyond it in Help; *Play*, *Show on timeline* and *Open in Process* are the only names of their acts; a refused time or an emptied step name says why under its field until the field is edited again.
 - **Export**: the PDD (with a picture of each sub-process's map in its
   chapter; its pictures leave the steps' notes out; with attached files,
   one zip holding the PDD and an *Attachments* folder its attachment names
   link to, so the files go with the document), the process map as an
-  image (SVG, the map the Map shows first, of the level it shows, with the
+  image (SVG, the PDD's map, of the level Process shows, with the
   steps' notes) and as BPMN (one file with every map), the *Technical
   details (.xlsx)*, and the
   *Whole project (.zip)*: one zip of the whole folder, next to it, to hand
@@ -631,7 +572,7 @@ The viewer says *transaction* for one pass through the process and
 - **Undo and redo** for every edit (Ctrl+Z and Ctrl+Y, or *Undo* and *Redo*
   in the top bar, shown greyed with nothing to undo or redo), a Help guide
   with Re-analyze, and a light and a dark theme.
-- **The next act in the top bar**: on the Timeline, Steps and the Map, the
+- **The next act in the top bar**: on the Timeline and Process, the
   Checklist's next act ("Next: write the steps (1 of 7)", with the
   Checklist's own count), which opens the Checklist with the keyboard on
   its button. Not in a read-only project.

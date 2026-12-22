@@ -1212,3 +1212,15 @@ Why: one step done in four transactions was four steps, each with its own text, 
 - One name on one level is one step. Never join by draft key alone: the halves of a split share it.
 - *Checked* replaces confirmed: any occurrence `confirmed`, `edited` or `manually_authored`. No verb picks a reference; texts name the transaction ("Transaction 1").
 - One number per step, the document's: `sub-process-maps.js` `stepNumbers`.
+
+## C29. The Process page and its map, drawn from the steps at every change (piece 3 of the whole-app design, approved by the owner, 2026-12-22)
+
+Why: the steps were listed and edited in three places, and the map followed them only after an analysis or not at all (the As-Is copy). The decision is ADR-0031.
+
+- `draw_map.py <folder>` reads `{ annotations, case_stats, app_names, manifest }` as JSON on standard input, writes the map as BPMN on standard output and nothing in the folder. IPC `viewer:drawMap`; the viewer asks through `map-draw.js` `request(session)`, which runs one drawing at a time and keeps only the newest waiting. `busy()` is true meanwhile.
+- One writer: `bpmn_observed.py` makes the elements for both `process_map_step.bpmn` (laid out for a page, `mining.py`) and the screen (one row, `screen_map.py`). A rule about what the map holds goes there, never into the viewer.
+- The layout's order: the usual way straight, what happens only sometimes above it, an early end just under it, a loop back under everything. No box is drawn over another and no line through a box (`test_screen_map.py`).
+- The level's key stays `steps` (`State.getLevel()`, `data-level`), shown as *Process*. There is no `map` level.
+- Scope: with the block `all:` (*The process*) on screen an act on a step reaches its time in every transaction; under a transaction's chip, and on the Timeline, only the one shown (`steps-view.js` `_inAll`).
+- A copy of kind or role `as_is` opens read only; only the To-Be map is edited.
+- `process_map_screen.bpmn` is retired (`session_io._RETIRED`): an analysis that ends takes an old one out.

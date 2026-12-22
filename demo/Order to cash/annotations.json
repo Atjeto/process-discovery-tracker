@@ -4,24 +4,6 @@
   "marker_edits": [],
   "reference_maps": [
     {
-      "map_id": "rm_044f421b-9c3d-4fbf-a3f4-689e317d370c",
-      "name": "As-Is map",
-      "kind": "as_is",
-      "file": "derived_maps/rm_044f421b-9c3d-4fbf-a3f4-689e317d370c.bpmn",
-      "source": {
-        "notation": "bpmn",
-        "level": "step",
-        "scope": null
-      },
-      "forked_from_hash": "5671b0e287f1c1bc",
-      "forked_from_sig": "d25b591af61ece9d",
-      "forked_from_steps": "179dd0ab7fa539c7a17b38c4c4a66fb9cb50e2fd8593e9615880c160d3af23ac",
-      "forked_at": "2026-09-27T18:24:21.539Z",
-      "edited_at": "2026-09-27T18:24:21.539Z",
-      "pdd_role": "as_is",
-      "notes": ""
-    },
-    {
       "map_id": "rm_bd7b7f47-ff4c-43ea-afad-109ee58b3583",
       "name": "To-Be map",
       "kind": "to_be",

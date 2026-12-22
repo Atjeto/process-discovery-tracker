@@ -6,7 +6,7 @@
  *
  * main.js extracts a hand-off zip under <userData>/handoffs (handoff-open.js)
  * and loads its project with `readOnly: true`. Everything can be looked at
- * and played (every level, the step panel, the video, the transcript, the
+ * and played (every level, the video, the transcript, the
  * maps, the PDD it came with); nothing can change: no editing control, no
  * save, no analysis, no Undo entry. The way the unreadable annotations.json
  * page hides its controls (lane FX2) is the way here: one class on the page,
@@ -15,7 +15,7 @@
  *   - the verbs that are reachable without a control (a shortcut, a
  *     right-click, a double-click, opening a transaction, a paste) check
  *     isReadOnly first;
- *   - lockInputs makes the text fields, lists and ticks of the step pane and
+ *   - lockInputs makes the text fields, lists and ticks of the step card and
  *     the document readable only;
  *   - session.js refuses every annotations.json write for a read-only
  *     project, and main.js refuses every write into the folder, so a

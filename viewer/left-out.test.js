@@ -68,7 +68,7 @@ test("omitSentences: what was said in a stretch is left out, one gap in its plac
   assert.deepEqual(LO.omitSentences([say("a", 10)], []).map((x) => x.sentence.id), ["a"]);
 });
 
-test("saidOutside: the step panel's Said list leaves out what was said in a stretch", () => {
+test("saidOutside: the Said list leaves out what was said in a stretch", () => {
   const anno = { excluded_ranges: [range(60, 120)] };
   const say = (id, sec) => ({ id, startMs: T0 + sec * 1000 });
   assert.deepEqual(LO.saidOutside([say("a", 50), say("b", 60), say("c", 119), say("d", 120)], anno).map((x) => x.id), ["a", "d"]);

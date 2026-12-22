@@ -25,7 +25,7 @@ function escapeAttr(s) {
 /* One clock (AD-26): a moment is shown as the time since the recording
    started, "0:19", "12:05", "1:02:03" (the PDD's pointers, step_context.clock);
    a moment before the start reads "-0:30". The timeline, the markers, the
-   screenshots, the transcript, the step pane and the step panel all use it;
+   screenshots, the transcript, the step card and where it was seen all use it;
    the time of day shows only with the recording's date. "" when the value
    cannot be read. */
 function clock(ms) {

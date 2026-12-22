@@ -1,5 +1,5 @@
 /*
- * pane-splitter.js: the divider between the Steps level's two panes, the
+ * pane-splitter.js: the divider between the Process page's two panes, the
  * transactions and the selected step (#steps-splitter, role="separator").
  *
  * A drag moves the boundary (the pointer capture and the document's listeners
@@ -145,7 +145,7 @@ function wire(handle) {
     document.body.style.userSelect = "none";
   });
   handle.addEventListener("dblclick", () => reset());
-  // The divider's own keys; the Steps level's shortcuts (Enter renames the
+  // The divider's own keys; the Process page's shortcuts (Enter renames the
   // selected step) do not see them.
   handle.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !shown()) return;
@@ -161,7 +161,7 @@ function wire(handle) {
     e.preventDefault();
     e.stopPropagation();
   });
-  // A window resize, the step panel opening or closing, the level shown.
+  // A window resize, the level shown.
   new ResizeObserver(() => sync()).observe(split);
 }
 

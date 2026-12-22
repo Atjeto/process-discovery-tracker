@@ -1,6 +1,6 @@
 /*
  * analyst-ui.js: what the analyst adds to a session, on screen (contract C16;
- * the owner: "This just adds more context at one place"). In the step pane:
+ * the owner: "This just adds more context at one place"). In the step card:
  * the System field, the screenshots (Add screenshot from a frame of the
  * video, a pasted image or a file; Use in PDD; Remove), the notes and the
  * attachments. On the Overview: the Attachments list. On the Timeline: a
@@ -77,7 +77,7 @@ function notesOf(step) {
   return AC.notesForStep(((s && s.annotations) || {}).analyst_notes, step);
 }
 
-/* ---- The step pane ----------------------------------------------------------- */
+/* ---- The step card ----------------------------------------------------------- */
 
 /* The systems this session's steps are in (the one vocabulary, C14, and the
    systems set by hand). */
@@ -92,18 +92,15 @@ function _sessionSystems() {
 /* The System field, first on the step editor's line of facts (2.0.1): the
    system this step is done in, read as the line's first fact. Pick a system
    of this session or the shared list, or type one; `derived` is the system
-   the recording gives, shown while the step has none of its own. `ids`
-   ({ input, list }): the step panel's field, which can be on the page beside
-   the editor's. */
-function systemFieldHtml(step, derived, ids) {
-  const id = Object.assign({ input: "step-system", list: "step-system-list" }, ids || {});
+   the recording gives, shown while the step has none of its own. */
+function systemFieldHtml(step, derived) {
   const own = typeof step.system === "string" ? step.system : "";
   const choices = AC.systemChoices(_sessionSystems(), SystemNames.knownSystems());
-  return '<input type="text" class="step-system-inline" id="' + escapeAttr(id.input) + '" list="' + escapeAttr(id.list) + '" value="' + escapeAttr(own) + '"' +
+  return '<input type="text" class="step-system-inline" id="step-system" list="step-system-list" value="' + escapeAttr(own) + '"' +
     ' placeholder="' + escapeAttr(derived && !own ? derived : "Set the system") + '" aria-label="System"' +
     ' title="' + escapeAttr("The system this step is done in" + (derived ? " (recorded: " + derived + ")" : "") +
       ". Empty gives back the recorded one.") + '">' +
-    '<datalist id="' + escapeAttr(id.list) + '">' + choices.map((c) => '<option value="' + escapeAttr(c) + '"></option>').join("") + "</datalist>";
+    '<datalist id="step-system-list">' + choices.map((c) => '<option value="' + escapeAttr(c) + '"></option>').join("") + "</datalist>";
 }
 
 /* A small lead over a list of the step editor (2.0.1). */
@@ -178,8 +175,8 @@ function useVideoButtonHtml(text, id) {
 }
 
 /* What is attached to the step (C16): its attachments and its notes, each
-   list only when it has some, then one row of the adds (a screenshot, a
-   note, a file). */
+   list only when it has some; the card's Add row adds more (step-editor.js
+   addsHtml). */
 function stepAttachedHtml(step) {
   const s = _sess();
   const anno = (s && s.annotations) || {};
@@ -196,14 +193,10 @@ function stepAttachedHtml(step) {
     '<button type="button" class="link-btn" data-att-act="remove">Remove</button></li>').join("");
   return (atts ? '<div class="step-sect" id="step-atts-sect">' + _lead("Attachments") + '<ul class="att-list">' + atts + "</ul></div>" : "") +
     (notes ? '<div class="step-sect" id="step-notes-sect">' + _lead("Notes") + '<ul class="step-notes">' + notes + "</ul></div>" : "") +
-    '<div class="step-adds">' +
-      '<button type="button" class="link-btn" id="btn-step-add-shot" title="Add a screenshot to this step: a frame of the video, a pasted image or a file">Add screenshot ▾</button>' +
-      '<button type="button" class="link-btn" id="btn-step-add-note" title="Add a note to this step.">Add note</button>' +
-      '<button type="button" class="link-btn" id="btn-step-attach" title="Attach a file to this step.">Attach file…</button>' +
-    "</div>";
+    "";
 }
 
-/* Wire the System field of the step pane just drawn (`isRendering`: the
+/* Wire the System field of the step card just drawn (`isRendering`: the
    pane is being drawn again, so a blur then saves nothing). */
 function wireStepPane(host, step, isRendering) {
   wireSystemField(host.querySelector("#step-system"), step, isRendering);
@@ -240,9 +233,10 @@ function wireSystemField(sys, step, isRendering) {
   sys.addEventListener("blur", commit);
 }
 
-/* The hosts of the step editor: the Steps pane, and (lane PANE) the step
-   opened in the Timeline's pane (views/timeline-pane.js). */
-const EDITOR_HOSTS = "#step-detail, #tp-editor";
+/* The hosts of the step card: the Process page's, with the column where the
+   step was seen (its screenshots are there), and (lane PANE) the step opened
+   in the Timeline's pane (views/timeline-pane.js). */
+const EDITOR_HOSTS = "#step-detail, #step-seen, #tp-editor";
 
 /* The step editor's host that holds `el`, or null. */
 function _editorHost(el) {
@@ -303,14 +297,14 @@ function _hasVideo() {
 }
 
 /* Lane FX2 (validation pass 3, F14): a frame of the video for step
-   `stepId` is never another step's. The step panel says where it comes from
-   (step-panel.js frameSource): its video when it shows the step at its
+   `stepId` is never another step's. The step's own column says where it comes
+   from (step-seen.js frameSource): its video when it shows the step at its
    moment, else the step's start read from a copy of the video off screen;
-   a step without a time takes one only once the analyst played the panel's
+   a step without a time takes one only once the analyst played that
    video to its moment. Returns { data, secs } (a base64 PNG, the seconds
    into the video), or { why }. */
 async function _frameFor(stepId) {
-  const src = require("./step-panel.js").frameSource(stepId);   // lazy: the panel requires this module
+  const src = require("./step-seen.js").frameSource(stepId);
   if (src.why) return { why: src.why };
   if (src.video) {
     const data = await _grabFrame(src.video);
@@ -509,7 +503,7 @@ function _shotMenu(btn, stepId) {
   menu.className = "project-menu-popup shot-src-menu";
   menu.setAttribute("role", "menu");
   menu.innerHTML = (_hasVideo() ? '<button type="button" class="project-menu-item" data-src="video_frame">A frame of the video</button>' : "") +
-    '<button type="button" class="project-menu-item" data-src="paste" title="Or press Ctrl+V in the step pane">Paste an image</button>' +
+    '<button type="button" class="project-menu-item" data-src="paste" title="Or press Ctrl+V with the step selected">Paste an image</button>' +
     '<button type="button" class="project-menu-item" data-src="file">From a file...</button>';
   document.body.appendChild(menu);
   const r = btn.getBoundingClientRect();
@@ -576,7 +570,7 @@ async function showHiddenShots(stepId) {
   if (await _save(anno, "show hidden screenshots")) toast("The hidden screenshots are back on the step.", "success");
 }
 
-/* Ctrl+V in the step pane: an image on the clipboard becomes a screenshot of
+/* Ctrl+V in the step card: an image on the clipboard becomes a screenshot of
    the selected step (text pasted into a field stays text). */
 if (typeof document !== "undefined") document.addEventListener("paste", (e) => {
   // Lane PANE: the Steps pane on Steps, the step opened in the Timeline's

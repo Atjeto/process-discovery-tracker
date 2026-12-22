@@ -339,45 +339,6 @@ test("the stored shape of a map keeps its keys (the Export menu reads it) and ad
     ["edited_at", "file", "forked_at", "forked_from_hash", "forked_from_sig", "forked_from_steps", "kind", "map_id", "name", "notes", "pdd_role", "source"]);
 });
 
-test("C18: a copy made before the step map had its colours, notes and attachments is told apart (no user or manual task, no legend, no colour in it)", () => {
-  const before = '<bpmn:process id="P"><bpmn:task id="t1" name="Save order" /><bpmn:startEvent id="s" /></bpmn:process>';
-  const after = '<bpmn:process id="P"><bpmn:userTask id="t1" name="Save order">\n</bpmn:userTask></bpmn:process>';
-  assert.equal(RM.predatesRichMap(before), true);
-  assert.equal(RM.predatesRichMap(after), false);
-  assert.equal(RM.predatesRichMap('<manualTask id="t2"/>'), false, "a manual task, any prefix");
-  assert.equal(RM.predatesRichMap('<bpmn:userTaskish id="x"/>'), true, "only the element names count");
-  assert.equal(RM.predatesRichMap(null), true);
-  // Lane CL: a task done in a system is a plain task now; the legend or a
-  // task's colour tells the map apart, on any plane.
-  const plain = '<bpmn:process id="P"><bpmn:task id="node_1_Save" name="Save order" />' +
-    '<bpmn:textAnnotation id="TextAnnotation_legend"><bpmn:text>Colour by system</bpmn:text></bpmn:textAnnotation></bpmn:process>';
-  assert.equal(RM.predatesRichMap(plain), false, "the legend");
-  assert.equal(RM.predatesRichMap(before.replace("</bpmn:process>",
-    '<bpmn:subProcess id="s1"><bpmn:textAnnotation id="Sub1_TextAnnotation_legend" /></bpmn:subProcess></bpmn:process>')), false,
-    "a sub-process's legend");
-  assert.equal(RM.predatesRichMap(before + '<bpmndi:BPMNShape id="Sh" bpmnElement="t1" bioc:fill="#bfdbfe" bioc:stroke="#1e3a8a" />'), false,
-    "a task's colour");
-  assert.equal(RM.predatesRichMap(before.replace("t1", "TextAnnotation_legendary")), true, "only the legend's id counts");
-});
-
-test("2.0.1: a copy with system labels (above a task, or once for the map) is a rich map, never one to copy again for that", () => {
-  const head = '<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"><bpmn:process id="Process_1"><bpmn:task id="t1" name="Save" />';
-  const tail = "</bpmn:process></bpmn:definitions>";
-  assert.equal(RM.predatesRichMap(head + tail), true, "control: plain tasks alone");
-  assert.equal(RM.predatesRichMap(head + '<bpmn:textAnnotation id="TextAnnotation_system_1"><bpmn:text>SAP</bpmn:text></bpmn:textAnnotation>' + tail), false);
-  assert.equal(RM.predatesRichMap(head + '<bpmn:textAnnotation id="TextAnnotation_system"><bpmn:text>System: SAP</bpmn:text></bpmn:textAnnotation>' + tail), false);
-  assert.equal(RM.predatesRichMap(head + '<bpmn:textAnnotation id="Sub1_TextAnnotation_system_2" />' + tail), false, "on a sub-process's plane");
-});
-
-test("C25: a copy with a gear or a Done by label is a rich map", () => {
-  const head = '<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"><bpmn:process id="Process_1"><bpmn:task id="t1" name="Save" />';
-  const tail = "</bpmn:process></bpmn:definitions>";
-  assert.equal(RM.predatesRichMap(head + '<bpmn:serviceTask id="t2" name="Book" />' + tail), false);
-  assert.equal(RM.predatesRichMap(head + '<bpmn:textAnnotation id="TextAnnotation_doneby_1" />' + tail), false);
-  assert.equal(RM.predatesRichMap(head + '<bpmn:textAnnotation id="Sub2_TextAnnotation_doneby" />' + tail), false);
-  assert.equal(RM.predatesRichMap(head + '<bpmn:textAnnotation id="TextAnnotation_donebyx" />' + tail), true, "only its ids count");
-});
-
 test("2.0.1: a copy drawn in colours or with the legend, and no system label, predates the labels", () => {
   const RM = require("./reference-maps.js");
   const task = '<bpmn:task id="Task_1" name="Save" />';

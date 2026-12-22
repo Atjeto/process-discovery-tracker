@@ -20,7 +20,7 @@
  *
  * Here: where the files are, reading one (a missing or invalid file is an
  * empty library, and says why), the checks a library must pass (the
- * pipeline's own, mirrored), and what the step pane needs: the activities of
+ * pipeline's own, mirrored), and what the step card needs: the activities of
  * a step's system, an activity by id or by name, the code of a step named
  * from the library. The file reads run in the main process; the rest is pure.
  */
@@ -234,9 +234,9 @@ function summaryLine(read) {
     _plural(c.activities, "activity", "activities");
 }
 
-/* ---- The step pane's picker (pure) ----------------------------------------------- */
+/* ---- The step card's picker (pure) ----------------------------------------------- */
 
-/* What the step pane's name field offers for a step whose system is
+/* What the step card's name field offers for a step whose system is
    `system`: { system, activities: [{ id, name, code, description }],
    current (the id of the activity the step is named from, or null), note }.
    `note` is the one quiet line said instead of a list: no system yet (a step
@@ -264,7 +264,7 @@ function filterActivities(activities, text) {
   return list.filter((a) => _key(a.name).includes(q) || _key(a.code).includes(q));
 }
 
-/* Name `step` from the library (a pick in the step pane, or a name typed that
+/* Name `step` from the library (a pick in the step card, or a name typed that
    is an activity's): its name, its system (the application's name) and
    library_activity; the activity's description too when the step's own is
    empty (`descriptionEmpty`: nothing the analyst wrote). The step's screens

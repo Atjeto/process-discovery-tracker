@@ -70,6 +70,7 @@ const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 const { _electron: electron } = require("playwright-core");
 const { launchViewer, logActionError } = require("./throwaway-profile.js");
+const PP = require("./process-page.js");
 
 const REPO = path.resolve(__dirname, "..");
 const VIEWER = path.join(REPO, "viewer");
@@ -248,14 +249,14 @@ const EDITING = [
   ".tl-tr-sync", ".tl-tr-replace", ".tl-tr-remove", ".marker-actions", "[data-act=\"adjust\"]", "[data-act=\"delete\"]",
   "#tl-selection-case", "#tl-selection-exclude", "#btn-tl-transaction", "#btn-tl-note",
   "#btn-add-manual-step", "#btn-delete-selected-steps", "#btn-merge-selected", "#btn-group-selected",
-  "#btn-ignored-apps", ".multi-check", "#btn-dissolve-level",
+  "#btn-ignored-apps", ".multi-check", "#btn-dissolve-level", "#btn-step-change", "#btn-step-check", ".step-adds button", "#steps-check", "#btn-paste-notes",
   "[data-act=\"confirm-run\"]", "[data-act=\"reopen-run\"]",
   "#btn-flow-only-when", "#btn-flow-go-to", "#btn-flow-remove-condition", ".flow-link-remove",
   "#btn-step-hide", "#btn-step-make-sub", "#btn-step-dissolve", "#btn-step-add-shot", "[data-shot-act]",
   "#btn-step-add-note", "[data-note-act]", "#btn-step-attach", "#btn-step-split", "#btn-step-merge",
-  "#btn-step-merge-selected", "#btn-step-delete", ".si-split-btn", "#flag-waste", "#step-automation", "#step-done-by",
+  "#btn-step-merge-selected", "#btn-step-delete", ".si-split-btn", "#flag-waste", "#step-done-by",
   "#btn-info-add", ".info-remove", ".info-input",
-  "#btn-fork-refmap", "#btn-toggle-refmaps", "#refmap-panel", "#btn-map-asis-edit", "#btn-map-asis-recopy",
+  "#btn-fork-refmap", "#btn-toggle-refmaps", "#refmap-panel", "#btn-map-print-process",
   "#btn-update-steps", "#btn-help-reanalyze", "#btn-restore-annotations",
 ];
 const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
@@ -415,8 +416,8 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
      who does two of them (the recording's role is Order processor) ---- */
   let scope = null;
   try {
-    await page.locator('.view-mode-btn[data-level="steps"]').click({ timeout: T });
-    await page.waitForSelector("#step-list .run-group", { timeout: T });
+    const P = PP.on(page);
+    await P.list("first");
     const ref = await page.evaluate(() => {
       const RM = require("./runs-model.js");
       const s = require("./state.js").getSession();
@@ -426,10 +427,6 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
         .filter((x) => x.case_id === run.caseId && x.state !== "hidden"));
       return { caseId: run.caseId, steps: steps.slice(0, 3).map((x) => ({ id: x.step_id, name: x.name })) };
     });
-    const grp = '#step-list .run-group[data-case-id="' + ref.caseId + '"]';
-    if (!(await page.evaluate((g) => document.querySelector(g).classList.contains("open"), grp))) {
-      await page.locator(grp + " > .run-row").click({ timeout: T });
-    }
     const select = async (id) => {
       await page.locator('#step-list .step-row[data-step-id="' + id + '"] .step-name').click({ timeout: T });
       await page.waitForFunction((sid) => require("./state.js").getSelectedStepId() === sid, id, { timeout: T });
@@ -443,9 +440,7 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
       await select(st.id);
       editor[st.id] = await page.evaluate(() => ({
         automation: !!document.getElementById("step-automation"),
-        tick: !!document.querySelector('label.step-waste > input#flag-waste[type="checkbox"]'),
-        tickText: ((document.querySelector("label.step-waste") || {}).textContent || "").trim(),
-        tickTitle: (document.querySelector("label.step-waste") || {}).title || "",
+        tick: !!document.getElementById("flag-waste"),
         placeholder: document.getElementById("step-done-by").placeholder,
         doneByTitle: document.querySelector("label.step-doneby").title,
         // C26 (lane D6): the step's recorded fields, read only, marked Recorded.
@@ -478,7 +473,7 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
     const unticked2 = await untilDisk(s2.id, (x) => x.flags && x.flags.waste === false && x.automation === "not_needed");
     // Tick No longer needed on the third.
     await select(s3.id);
-    await page.click("#flag-waste");
+    await P.change("Mark as no longer needed");
     const ticked = await untilDisk(s3.id, (x) => x.flags && x.flags.waste === true);
     await wait(300);
     const tagOf = (id) => page.evaluate((sid) => {
@@ -507,7 +502,8 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
       const pane = document.getElementById("step-detail");
       const r = pane.getBoundingClientRect();
       const inside = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1 && b.width > 0; };
-      return { checked: document.getElementById("flag-waste").checked, doneBy: document.getElementById("step-done-by").value,
+      const tick = document.querySelector('label.step-waste > input#flag-waste[type="checkbox"]');
+      return { checked: tick.checked, tickText: tick.parentElement.textContent.trim(), tickTitle: tick.parentElement.title, doneBy: document.getElementById("step-done-by").value,
         fits: inside("label.step-waste") && inside("#step-done-by") && pane.scrollWidth <= pane.clientWidth + 1 };
     });
     await shotsBothThemes(page, "c25-editor", size);
@@ -519,8 +515,8 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
       JSON.stringify(Object.values(editor).map((e) => e.recorded)));
     const TITLE = "This step should not be needed: rework, duplicate effort or copying between systems.";
     const s3disk = onDisk(s3.id);
-    record("(a2) C25 as amended: the step editor has no Automation choice but the tick No longer needed (its tooltip); ticked, the waste flag is saved (no automation written), a draft becomes edited, and the Steps row says No longer needed",
-      Object.values(editor).every((e) => !e.automation && e.tick && e.tickText === "No longer needed" && e.tickTitle === TITLE) &&
+    record("(a2) C25 as amended: the step card has no Automation choice; Change this step, Mark as no longer needed saves the waste flag (no automation written), a draft becomes edited, the row says No longer needed, and the card shows the tick that takes it back (its tooltip), which no other step shows",
+      Object.values(editor).every((e) => !e.automation && !e.tick) && shown.tickText === "No longer needed" && shown.tickTitle === TITLE &&
         !!ticked && s3disk.flags.waste === true && !("automation" in s3disk) && s3disk.state !== "auto_suggested" &&
         !!tag && tag.text === "No longer needed" && tag.title === TITLE,
       JSON.stringify({ editor: Object.values(editor)[0], s3: [s3disk.state, s3disk.flags, s3disk.automation], tag }));
@@ -842,12 +838,12 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
       return m ? Array.from(m.children).map((c) => c.textContent) : null;
     });
     await dev.keyboard.press("Escape");
-    record("(d) the Timeline's right-click offers only Open in Steps (lane A-2: it read Jump to step here)",
-      JSON.stringify(tlItems) === JSON.stringify(["Open in Steps"]), JSON.stringify(tlItems));
+    record("(d) the Timeline's right-click offers only Open in Process (lane A-2: it read Jump to step here)",
+      JSON.stringify(tlItems) === JSON.stringify(["Open in Process"]), JSON.stringify(tlItems));
     // Steps: a step selected; its pane read only; no verb from the keyboard,
     // a double-click or a right-click.
-    await dev.click(".view-mode-btn[data-level=\"steps\"]");
-    await dev.waitForSelector("#step-list .step-row", { timeout: T });
+    const D = PP.on(dev);
+    await D.list("first");
     await dev.click("#step-list .step-row .step-name");
     await dev.waitForSelector("#step-name", { timeout: T });
     await wait(300);
@@ -904,15 +900,15 @@ const visibleEditing = (page) => page.evaluate((sels) => sels.filter((s) =>
       !!stepItems && stepItems.length > 0 && stepItems.every((t) => ["Open sub-process", "Show on timeline", "Play"].includes(t)),
       JSON.stringify(stepItems));
     // The Map: the map the hand-off came with, drawn without an analysis.
-    await dev.click(".view-mode-btn[data-level=\"map\"]");
+    await D.map("all");
     const readMap = () => dev.evaluate(() => ({
-      busy: require("./refmap-ui.js").mapBusy() || require("./views/flow-view.js").analysisBusy(),
+      busy: require("./map-draw.js").busy() || require("./views/flow-view.js").analysisBusy(),
       run: require("./state.js").getAnalysisRun(),
-      drawn: !!document.querySelector("#map-asis-canvas .djs-container > svg"),
+      drawn: document.getElementById("map-asis-canvas").dataset.state === "drawn",
     }));
     const map = (await waitFor(() => readMap().then((m) => (m.drawn ? m : null)), T)) || await readMap();
     bad.map = await visibleEditing(dev);
-    record("(d) the Map shows its map with no analysis", !map.busy && map.run === null && map.drawn, JSON.stringify(map));
+    record("(d) Process shows the map with no analysis", !map.busy && map.run === null && map.drawn, JSON.stringify(map));
     const shownEditing = Object.entries(bad).filter(([, list]) => list.length);
     record("(d) no editing control shows on any level", shownEditing.length === 0, JSON.stringify(shownEditing));
     // Export: the map exports, and the two files the hand-off came with.

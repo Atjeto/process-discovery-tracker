@@ -10,9 +10,7 @@
  *   (a) the current-theme state, the topbar toggle's persistence, and a
  *       change-notification bus so JS-painted views can repaint; and
  *   (b) the colour palettes that are NOT CSS-variable driven -- the
- *       activity-band / step / phase palettes painted as inline styles,
- *       and the DFG token snapshot cytoscape needs (it renders to a
- *       <canvas> and cannot read CSS vars).
+ *       activity-band / step / phase palettes painted as inline styles.
  *
  * A leaf module: it depends only on `document` / `localStorage`, so any
  * other module can require it with no circular-dependency risk.
@@ -124,26 +122,10 @@ const DARK_APP = {
   fallback: "#4a5270",
 };
 
-/* DFG token snapshot -- cytoscape renders to <canvas> and cannot read
-   CSS vars, so dfg-viewer.js reads this per render(). Keys mirror the
-   styles.css :root tokens noted beside each value. */
-const LIGHT_DFG = {
-  fg: "#2c2418", fg2: "#635848", fg3: "#9a8e7e",
-  bg: "#faf8f4", bg2: "#ffffff", rule: "#e5ddd0",
-  accent: "#c07830", accent3: "#b08040", bad: "#a05a3a",
-};
-const DARK_DFG = {
-  fg: "#e4e7f0", fg2: "#b4bcce", fg3: "#8c96b0",
-  bg: "#171c2a", bg2: "#1e2436", rule: "#2e3650",
-  accent: "#2dd4bf", accent3: "#fbbf24", bad: "#e8775a",
-};
-
 /** @returns {{map: Object, palette: string[], fallback: string}} */
 function appColors()    { return _theme === "dark" ? DARK_APP : LIGHT_APP; }
-/** @returns {Object} DFG hex snapshot for the active theme */
-function dfgStyleTokens() { return _theme === "dark" ? DARK_DFG : LIGHT_DFG; }
 
 module.exports = {
   getTheme, setTheme, applyTheme, toggleTheme, onChange, toggleLabel,
-  appColors, dfgStyleTokens,
+  appColors,
 };

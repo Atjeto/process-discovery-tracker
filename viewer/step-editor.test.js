@@ -1,7 +1,7 @@
 /*
  * Unit tests for step-editor.js: describeInteraction (the readable one-line
  * phrasing of an interaction), renderInteractionList and recordedHtml (the
- * step pane's Recorded part).
+ * step card's Recorded part).
  *
  * Run with `npm test` (Node's built-in `node:test` runner).
  */
@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { describeInteraction, renderInteractionList, recordedHtml, recordedOpen, splitBlocker,
-  nameFieldHtml, activityListHtml, wireNameField, informationHtml, occurrencesHtml, exceptionsHtml } = require("./step-editor.js");
+  nameFieldHtml, activityListHtml, wireNameField, informationHtml, addsHtml, exceptionsHtml } = require("./step-editor.js");
 const Library = require("./library.js");
 
 /* ---- ADR-0027 regression guard ------------------------------------- */
@@ -38,19 +38,16 @@ test("ADR-0027: no step form exposes a retired per-step flag; the waste flag sta
 });
 
 // C25: one word for the tick. A step no longer needed (the waste flag) is
-// tagged in the tick's words on a Steps row and in the step panel; no UI
-// string says "Waste" there any more, and the Steps toolbar's "Flagged: N
-// waste" count is gone.
-test("C25: a Steps row and the step panel tag a step No longer needed, never Waste; no waste count on the toolbar", () => {
+// tagged in the tick's words on a row of the list and on its card; no UI
+// string says "Waste" there any more.
+test("C25: a row and the step's card tag a step No longer needed, never Waste; no waste count on the toolbar", () => {
   const editor = fs.readFileSync(path.join(__dirname, "step-editor.js"), "utf-8");
-  const panel = fs.readFileSync(path.join(__dirname, "views", "step-panel.js"), "utf-8");
+  const panel = fs.readFileSync(path.join(__dirname, "views", "step-seen.js"), "utf-8");
   const steps = fs.readFileSync(path.join(__dirname, "views", "steps-view.js"), "utf-8");
   const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf-8");
   assert.ok(editor.includes("const flagBadges = StepScope.isNotNeeded(s)"), "the row reads the tick");
   assert.ok(editor.includes("${escapeHtml(NOT_NEEDED_LABEL)}</span>"), "the row's tag in the tick's words");
-  assert.ok(panel.includes('escapeHtml(StepScope.NOT_NEEDED_LABEL) + "</span>"'), "the panel's tag in the tick's words");
-  assert.equal((panel.match(/NOT_NEEDED_TAG\("/g) || []).length, 2, "the panel's two marks use it");
-  for (const [name, src] of [["step-editor.js", editor], ["step-panel.js", panel], ["steps-view.js", steps]]) {
+  for (const [name, src] of [["step-editor.js", editor], ["step-seen.js", panel], ["steps-view.js", steps]]) {
     assert.ok(!/>Waste<|"Waste"|Flagged as waste|Flagged: /.test(src), name + " says Waste nowhere");
     assert.ok(!/automationOf|setAutomation|labelOf\(/.test(src), name + " reads no Automation choice");
   }
@@ -233,12 +230,10 @@ test("2.0.1: the Recorded part says what the recording holds in its summary, lis
   assert.ok(recordedHtml([], 0, {}).includes("No action was recorded in this step."));
 });
 
-test("2.0.1: Recorded is open or closed as the analyst last left it; until then open for 15 actions or fewer", () => {
-  assert.equal(recordedOpen(1, null), true);
-  assert.equal(recordedOpen(15, null), true);
-  assert.equal(recordedOpen(20, null), false);
-  assert.equal(recordedOpen(20, "1"), true, "opened on another step, open here too");
-  assert.equal(recordedOpen(1, "0"), false, "closed on another step, closed here too");
+test("2.0.1: Recorded is open or closed as the analyst last left it; until then closed", () => {
+  assert.equal(recordedOpen(null), false);
+  assert.equal(recordedOpen("1"), true, "opened on another step, open here too");
+  assert.equal(recordedOpen("0"), false, "closed on another step, closed here too");
   const src = fs.readFileSync(path.join(__dirname, "step-editor.js"), "utf-8");
   assert.ok(src.includes('recHead.addEventListener("click", () => _keepRecordedOpen(!recEl.open))'), "the click on its summary is kept");
   assert.ok(src.includes('const RECORDED_KEY = "pdt.recordedOpen"'));
@@ -313,13 +308,13 @@ test("renderInteractionList: the identity carries no marker, whatever the contro
   assert.ok(html.includes("Button · &quot;btn-4821&quot;"), "the identity reads as it is");
 });
 
-/* ---- the step pane: no Save button ------------------------------------ */
+/* ---- the step card: no Save button ------------------------------------ */
 // The draft's why is the Recorded line's (step-facts.js endsAt, pinned in
 // step-facts.test.js). The pane saves as the analyst goes: the name
 // on Enter or when the field is left, the description when it is left, Waste
 // on its click (steps-view.js makes each one undoable edit). The forms need a
 // DOM, so the wiring is pinned by scanning the source.
-test("the step pane has no Save button: the name saves on Enter and blur, the description on blur, Waste on change", () => {
+test("the step card has no Save button: the name saves on Enter and blur, the description on blur, Waste on change", () => {
   const src = fs.readFileSync(path.join(__dirname, "step-editor.js"), "utf-8");
   assert.ok(!src.includes("btn-step-save"), "no Save button");
   assert.ok(src.includes('nameEl.addEventListener("blur", commitName)'));
@@ -339,14 +334,15 @@ test("the step pane has no Save button: the name saves on Enter and blur, the de
   assert.ok(!src.includes("step-remembered"), "no remembered tag on a row: the run says it in one line");
 });
 
-test("2.0.1: the step editor in the order of the work: the head (with Play and Show on timeline), what you write (with what was said), the screenshots, what it is made of, what is attached; only the scissors change the step's shape", () => {
+test("ADR-0031: the step's card in the order a reader needs it: the head, what the person does, what is entered, what goes wrong, what happens next, what is attached, Add, what was recorded", () => {
   const src = fs.readFileSync(path.join(__dirname, "step-editor.js"), "utf-8");
-  const at = (s) => src.indexOf(s);
-  const order = ['<div class="step-head">', "${nameFieldHtml(step, callbacks.picker)}", 'step-state"', '<span class="step-code" id="step-code"',
-    'id="step-facts"', "${callbacks.systemHtml", "${doneByHtml(step, callbacks)}", "${occurrencesHtml(callbacks)}", 'id="btn-step-watch"', 'id="btn-step-jump"',
-    '<div class="step-write" id="step-doc">', '<textarea id="step-desc"', "${saidDuringStepHtml(", "${informationHtml(step, callbacks)}",
+  const card = src.slice(src.indexOf("function _renderStepDetail"));
+  const at = (s) => card.indexOf(s);
+  const order = ['<div class="step-head">', "${nameFieldHtml(step, callbacks.picker)}", 'step-state"', 'id="btn-step-check"', '<span class="step-code" id="step-code"',
+    'id="btn-step-open-sub"', 'id="btn-step-change"', 'id="step-facts"', "${callbacks.systemHtml", "${doneByHtml(step, callbacks)}",
+    '<div class="step-write" id="step-doc">', '<textarea id="step-desc"', "saidDuringStepHtml(", "${informationHtml(step, callbacks)}",
     "${exceptionsHtml(step, callbacks)}", "${flowSectionHtml(", "${notNeededHtml(step, callbacks)}",
-    "${callbacks.shotsHtml", '<div class="step-made">', "${recordedHtml(", '<div class="step-attached">'];
+    "${callbacks.shotsHtml", '<div class="step-attached">', "${addsHtml(callbacks)}", '<div class="step-made">', "${recordedHtml("];
   for (let i = 1; i < order.length; i++) {
     assert.ok(at(order[i - 1]) >= 0 && at(order[i - 1]) < at(order[i]), "in order: " + order[i]);
   }
@@ -356,16 +352,16 @@ test("2.0.1: the step editor in the order of the work: the head (with Play and S
   }
 });
 
-test("C26: the Information section: the recorded fields marked Recorded, the analyst's lines as three labelled fields with Remove, then Add information", () => {
+test("C26: the Information section: the recorded fields marked Recorded, the analyst's lines as three labelled fields with Remove", () => {
   const step = { step_id: "s1", information: [{ name: "Customer number", example: "10482", goes_to: "SAP, Sold-to party" }, { name: "Order lines" }] };
   const html = informationHtml(step, { information: { recorded: [{ name: "Material", example: "M-100", goes_to: "SAP, Create sales order" }] } });
-  assert.ok(html.includes('<span class="step-sect-title" id="step-info-title">Information</span>'), "its heading");
+  assert.ok(html.includes('<span class="step-sect-title" id="step-info-title">What is entered or used</span>'), "its heading");
   assert.ok(html.includes('role="group" aria-labelledby="step-info-title"'));
   for (const [id, word] of [["info-col-name", "Information"], ["info-col-example", "Example"], ["info-col-where", "Where it goes"]]) {
     assert.ok(html.includes(`id="${id}">${word}</span>`), "the header row names " + word);
   }
-  const recorded = html.indexOf("info-recorded"), typed = html.indexOf('data-i="0"'), add = html.indexOf('id="btn-info-add"');
-  assert.ok(recorded > 0 && recorded < typed && typed < add, "recorded first, then the analyst's lines, then Add information");
+  const recorded = html.indexOf("info-recorded"), typed = html.indexOf('data-i="0"');
+  assert.ok(recorded > 0 && recorded < typed, "recorded first, then the analyst's lines");
   assert.ok(html.includes(">Recorded</span>"), "a recorded row is marked Recorded");
   const recLi = html.slice(recorded, html.indexOf("</li>", recorded));
   assert.ok(recLi.includes(">M-100</span>") && !recLi.includes("<input") && !recLi.includes("<button"), "a recorded row is text, never a field");
@@ -375,54 +371,48 @@ test("C26: the Information section: the recorded fields marked Recorded, the ana
   assert.ok(html.includes('id="info-name-0" data-key="name" aria-labelledby="info-col-name" maxlength="80" value="Customer number"'));
   assert.ok(html.includes('id="info-example-1" data-key="example" aria-labelledby="info-col-example" maxlength="120" value=""'));
   assert.equal((html.match(/title="Takes this line out\. Ctrl\+Z brings it back\.">Remove<\/button>/g) || []).length, 2, "Remove on each line");
-  assert.ok(html.includes('title="Adds a line for something this step uses or enters.">Add information</button>'));
 });
 
-test("C26: read only, the same rows as text and no acts; a step with neither shows Add information only", () => {
+test("C26: read only, the same rows as text and no acts; a step with neither shows no such part", () => {
   const step = { step_id: "s2", information: [{ name: "Customer number", example: "10482" }] };
   const ro = informationHtml(step, { readOnly: true, information: { recorded: [{ name: "Material", example: "M-100", goes_to: "" }] } });
   assert.ok(!ro.includes("<input") && !ro.includes("btn-info-add") && !ro.includes("info-remove"), "no field and no act");
   assert.ok(ro.includes(">Customer number</span>") && ro.includes(">10482</span>") && ro.includes(">Recorded</span>"));
   const none = informationHtml({ step_id: "s3" }, {});
-  assert.ok(none.includes(">Information</span>") && none.includes('id="btn-info-add"'), "the section and its add");
+  assert.ok(/^<div [^>]* hidden>/.test(none), "the part is there for Add, hidden");
   assert.ok(!none.includes("info-head") && !none.includes("<ul"), "no header row without a row");
 });
 
-test("C27: the Exceptions section: the analyst's entries as two labelled fields with Remove, then Add exception", () => {
+test("C27: the Exceptions section: the analyst's entries as two labelled fields with Remove", () => {
   const step = { step_id: "s1", exceptions: [{ when: "The customer number is not found", then: "Search by name" }, { when: "The stock is empty" }] };
   const html = exceptionsHtml(step, {});
-  assert.ok(html.includes('<span class="step-sect-title" id="step-exc-title">Exceptions</span>'), "its heading");
+  assert.ok(html.includes('<span class="step-sect-title" id="step-exc-title">When something goes wrong</span>'), "its heading");
   assert.ok(html.includes('role="group" aria-labelledby="step-exc-title"'));
   for (const [id, word] of [["exc-col-when", "When"], ["exc-col-then", "What is done"]]) {
     assert.ok(html.includes(`id="${id}">${word}</span>`), "the header row names " + word);
   }
-  assert.ok(html.indexOf('data-i="1"') < html.indexOf('id="btn-exc-add"'), "the entries, then Add exception");
   assert.ok(html.includes('id="exc-when-0" data-key="when" aria-labelledby="exc-col-when" maxlength="120" value="The customer number is not found"'));
   assert.ok(html.includes('id="exc-then-1" data-key="then" aria-labelledby="exc-col-then" maxlength="200" value=""'));
   assert.equal((html.match(/title="Removes this exception\.">Remove<\/button>/g) || []).length, 2, "Remove on each entry");
-  assert.ok(html.includes('title="Adds what happens when something goes wrong at this step, and what is done.">Add exception</button>'));
 });
 
-test("C27: read only, the entries as text and no acts; a step with none shows Add exception only", () => {
+test("C27: read only, the entries as text and no acts; a step with none shows no such part", () => {
   const step = { step_id: "s2", exceptions: [{ when: "The stock is empty", then: "Order from the supplier" }] };
   const ro = exceptionsHtml(step, { readOnly: true });
   assert.ok(!ro.includes("<input") && !ro.includes("btn-exc-add") && !ro.includes("exc-remove"), "no field and no act");
   assert.ok(ro.includes(">The stock is empty</span>") && ro.includes(">Order from the supplier</span>"));
   const none = exceptionsHtml({ step_id: "s3" }, {});
-  assert.ok(none.includes(">Exceptions</span>") && none.includes('id="btn-exc-add"'), "the section and its add");
+  assert.ok(/^<div [^>]* hidden>/.test(none), "the part is there for Add, hidden");
   assert.ok(!none.includes("exc-head") && !none.includes("<ul"), "no header row without a row");
 });
 
-test("lane D6: in two transactions or more, the facts' \"in N of M transactions\" is a link to the step panel; on the Timeline it is text", () => {
-  const cb = { occurrences: { text: "in 3 of 4 transactions", n: 3 } };
-  assert.equal(occurrencesHtml(cb), '<span class="step-facts-occ"><button type="button" class="link-btn" id="btn-step-occurrences" ' +
-    'title="Shows every time this step happened, one row per transaction.">in 3 of 4 transactions</button></span>');
-  assert.equal(occurrencesHtml(Object.assign({ onTimeline: true }, cb)), '<span class="step-facts-occ">in 3 of 4 transactions</span>');
-  assert.equal(occurrencesHtml({}), "");
-  const src = fs.readFileSync(path.join(__dirname, "views", "steps-view.js"), "utf-8");
-  assert.ok(src.includes("const occurrences = inRuns >= 2 && inAll ? { text: inAll, n: inRuns } : null;"), "a link from two transactions up");
-  assert.ok(src.includes("const inN = occurrences ? \"\" : inAll;"), "said once: the link, else the fact");
-  assert.ok(src.includes("onShowOccurrences: (step) => StepPanel.showOccurrences(step),"));
+test("ADR-0031: Add is one row naming what the card can hold; none in a project opened read only", () => {
+  const words = (html) => Array.from(html.matchAll(/>([^<]+)<\/button>/g), (m) => m[1]);
+  const all = words(addsHtml({ flow: { onlyWhen: "", inherited: [] } }));
+  assert.deepEqual(all, ["Information", "Exception", "Decision", "Condition", "Note", "File", "Screenshot"]);
+  assert.ok(!words(addsHtml({ flow: { onlyWhen: "a new customer" } })).includes("Condition"), "one condition a step");
+  assert.ok(!words(addsHtml({})).includes("Decision"), "no flow, no decision");
+  assert.equal(addsHtml({ readOnly: true, flow: {} }), "");
 });
 
 test("2.0.1: the name is the editor's title, labelled for a screen reader; the library code is beside it, not in the field", () => {
@@ -461,7 +451,7 @@ test("C21: the name field offers the activities of the step's system as a list u
   assert.ok(html.includes('<ul class="step-activity-list" id="step-activity-list" role="listbox" aria-label="Activities of Salesforce" hidden></ul>'));
   assert.ok(!html.includes("step-lib-note"), "no quiet line when there are activities");
   assert.ok(/title="The name of this step: pick an activity of Salesforce from the library, or type any name./.test(html));
-  assert.ok(!html.includes(" list="), "no datalist on the step pane's name: the picker is the list");
+  assert.ok(!html.includes(" list="), "no datalist on the step card's name: the picker is the list");
 });
 
 test("C21: with no activity for the step's system (or no system yet) the field says so in one quiet line and no list is drawn", () => {

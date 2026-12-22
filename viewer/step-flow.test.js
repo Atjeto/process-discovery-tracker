@@ -18,14 +18,6 @@ const LIST = [
   mk("s5", "File the order"),
 ];
 
-test("the Flow line's default, and a step with a condition or a link is not default", () => {
-  assert.equal(F.DEFAULT_LINE, "Then: the next step");
-  assert.ok(F.isDefault(mk("a", "A")));
-  assert.ok(F.isDefault(mk("a", "A", { only_when: "   ", links: [] })), "blank text and an empty list are nothing set");
-  assert.ok(!F.isDefault(mk("a", "A", { only_when: "a new customer" })));
-  assert.ok(!F.isDefault(mk("a", "A", { links: [{ to: "end", when: "" }] })));
-});
-
 test("a link can go to every other step of the transaction, in order and numbered, never to its own step", () => {
   const choices = F.linkChoices(LIST, LIST[3]);
   assert.deepEqual(choices.map((c) => c.label), [
@@ -66,17 +58,6 @@ test("a condition set on the same step in another transaction reads as set there
     "Only when x or y (set in other transactions) · then the next step");
   assert.equal(F.inheritedLine([]), "");
   assert.equal(F.inheritedLine([{ text: "  ", where: "Transaction 1" }]), "", "a blank condition is none");
-});
-
-test("the step panel's one line: the condition and each link, short", () => {
-  const s4 = mk("s4", "Send the confirmation", { only_when: "the order is complete",
-    links: [{ to: "s2", when: "the check fails" }, { to: "end", when: "the customer cancels" }] });
-  const list = LIST.slice(0, 3).concat([s4, LIST[4]]);
-  assert.equal(F.panelLine(list, s4),
-    "Only when the order is complete · Goes back to step 2 when the check fails · Ends here when the customer cancels");
-  assert.equal(F.panelLine(LIST, LIST[0]), "", "nothing set: no line");
-  // The box's conditions, whichever of its steps set them, each once.
-  assert.equal(F.panelLine(LIST, LIST[1], ["", "a new customer", " a new  customer", "x"]), "Only when a new customer or x");
 });
 
 test("the edits write only_when and links, and an empty condition or the last link removed leaves no key", () => {
@@ -146,12 +127,6 @@ test("a split keeps the condition on the first half and moves the links to the s
   assert.deepEqual([second.only_when, second.links], [undefined, [{ to: "end", when: "rejected" }]]);
 });
 
-test("2.0.1: the Flow line names the next step, and the end after the last", () => {
-  assert.equal(F.nextLine(LIST, LIST[1]), "Then: Enter the sales order in SAP");
-  assert.equal(F.nextLine(LIST, LIST[4]), "Then: the end");
-  assert.equal(F.nextLine([], LIST[0]), F.DEFAULT_LINE);
-});
-
 test("2.0.1: a Decision's targets say where they lie, and a step another transaction did is offered and read by its name", () => {
   const choices = F.linkChoices(LIST, LIST[2], [{ value: "x1", name: "Order from the supplier" }, { value: "s1", name: "dup" }]);
   assert.deepEqual(choices.map((c) => [c.value, c.kind]),
@@ -160,8 +135,6 @@ test("2.0.1: a Decision's targets say where they lie, and a step another transac
   assert.deepEqual(F.linkPlace(LIST, LIST[2], { to: "x1" }, others), { kind: "other", name: "Order from the supplier" });
   assert.equal(F.linkReading(LIST, LIST[2], { to: "x1", when: "the stock is short" }, others),
     "Goes to Order from the supplier, when the stock is short");
-  assert.equal(F.linkShort(LIST, LIST[2], { to: "x1", when: "the stock is short" }, others),
-    "Goes to Order from the supplier when the stock is short");
   assert.equal(F.linkPlace(LIST, LIST[2], { to: "x1" }).kind, "missing", "without the process's other steps it is missing, as before");
 });
 
@@ -171,7 +144,6 @@ test("C28: a link reads the number the document gives the step, not its place in
   const link = { to: "a", when: "the check fails" };
   const SF = require("./step-flow.js");
   assert.equal(SF.linkReading(steps, steps[2], { to: "b", when: "" }, null, numbers), "Goes back to step 3, Check");
-  assert.equal(SF.linkShort(steps, steps[0], { to: "c", when: "x" }, null, numbers), "Skips to step 5.2 when x");
   assert.equal(SF.linkReading(steps, steps[1], link, null), "Goes back to step 1, Find, when the check fails", "without numbers: its place");
 });
 

@@ -14,7 +14,7 @@
  *       confirmed, a sub-process, a step added by hand, the flow (Only when
  *       and a Decision to a step another transaction did), a waste flag,
  *       notes, attachments, an app outside the process, a stretch left out,
- *       an As-Is and a To-Be map, a hand-off; its step map names each
+ *       a To-Be map, a hand-off; the Process page draws its map and lists its edited maps; its step map names each
  *       task's system in a label, with no colour;
  *   (d) a second Open the demo project makes "Order to cash (2)", and the
  *       packaged demo folder is never changed.
@@ -119,15 +119,16 @@ const stamp = (dir) => fs.readdirSync(dir, { recursive: true }).sort().map((f) =
     c.handoffs = (an.handoffs || []).length;
     c.labels = /id="TextAnnotation_system(?:_\d+)?"/.test(bpmn);
     c.colours = /\s[\w.-]+:fill="/.test(bpmn);
-    await page.locator('.view-mode-btn[data-level="map"]').click({ timeout: T });
-    await page.waitForSelector("#session-layout-map", { state: "visible", timeout: T });
-    await wait(2500);
-    c.mapTitle = await page.evaluate(() => ((document.querySelector("#session-layout-map") || {}).textContent || "").includes("As-Is map"));
+    const P = require("./process-page.js").on(page);
+    await P.map("all");
+    c.boxes = (await P.boxes()).length;
+    c.names = new Set(steps.filter((s) => s.state !== "hidden" && s.case_id).map((s) => s.name)).size;
+    c.edited = (await page.locator("#btn-toggle-refmaps").textContent()).trim();
   } catch (e) { c.err = errText(e); }
-  record("(c) the demo shows every part: the reference transaction confirmed, a sub-process, a step added by hand, Only when and Decisions (one to a step another transaction did), waste, notes, attachments, an app outside the process, a stretch left out, an As-Is and a To-Be map, a hand-off; the step map labels each system, with no colour",
+  record("(c) the demo shows every part: the reference transaction confirmed, a sub-process, a step added by hand, Only when and Decisions (one to a step another transaction did), waste, notes, attachments, an app outside the process, a stretch left out, a To-Be map, a hand-off; the Process page draws its map and lists its edited maps; the step map labels each system, with no colour",
     !c.err && c.confirmed && c.sub && c.added && c.onlyWhen >= 2 && c.links >= 3 && c.otherTarget && c.waste &&
-      c.notes >= 2 && c.attachments >= 2 && c.filters >= 1 && c.leftOut >= 1 && c.maps === "as_is,to_be" &&
-      c.handoffs >= 1 && c.labels && !c.colours && c.mapTitle, JSON.stringify(c));
+      c.notes >= 2 && c.attachments >= 2 && c.filters >= 1 && c.leftOut >= 1 && c.maps === "to_be" &&
+      c.handoffs >= 1 && c.labels && !c.colours && c.boxes === c.names && c.edited === "Edited maps (1)", JSON.stringify(c));
 
   // (d) a second copy; the shipped demo untouched
   const d = {};

@@ -19,7 +19,7 @@
  * or external_video, "video/<name>";
  * Remove video and Replace video take it out, Undo brings it back; a video
  * kept anywhere else, the OBS recording included, is never moved), and an
- * edited map's file in derived_maps/ (reference_maps[].file; the Map's Delete).
+ * edited map's file in derived_maps/ (reference_maps[].file; Edited maps' Delete).
  * The transcript is not named by annotations.json: Remove transcript parks its
  * files here itself (parkFiles, restoreParked) and Undo brings them back.
  *

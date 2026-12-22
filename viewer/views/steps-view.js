@@ -1,53 +1,43 @@
 /*
- * steps-view.js -- the Steps level of the Session view: the runs and their
- * steps (BA helper cycle, contracts C1 to C4). A person reads a run as a
- * "transaction" (AD-29): every word on this level says transaction, and the
- * list's header says in one line what a transaction is; code and data keep
- * the word run.
+ * steps-view.js: the Process page (ADR-0031): the map and the steps in one
+ * place. The map is the steps: views/process-map.js draws it from the steps
+ * as they are, and a box renamed there is the step renamed. Under it the card
+ * of the selected step (step-editor.js) and where it was seen (step-seen.js).
+ * *Show as a list* puts the same steps in rows, in place of the map. The
+ * level's internal name is still "steps". A person reads a run as a
+ * "transaction" (AD-29); code and data keep the word run.
  *
- * The list pane shows the runs in time order (the cases from the markers).
- * One group is open at a time: a run, which lists its steps in time order,
- * or the collapsed-by-default "Outside runs" group for the steps no run
- * contains. Contract C28: a step is written once, whichever transaction it is
- * read in (process-model.js): an edit reaches every time it was done, its
- * number is the document's, and the one mark a row carries is "Not checked",
- * on a step the recorder wrote that nobody changed or marked as checked. The
- * first run with a step (or a stored annotations.pattern_run, C3) gives the
- * order the others are compared with; a run counts as reviewed once it was
- * opened (annotations.opened_runs). The app counts the boundary fixes made to
- * that run (merge, split, add, hide); once every step is checked, the probe
- * line is in its right-click menu. The step
- * pane's name field offers the activities of the step's system from the
- * project's activity library (contract C21, library.js): a pick names the
- * step from the library.
+ * With two transactions or more the page opens on *The process*: every step
+ * once, in the document's order, and an act there (hide, delete, merge, split,
+ * move, add) reaches every transaction. A chip shows one transaction: its way
+ * through the map, when it ran and what it did differently from the first
+ * (run-differences.js, the algorithm the PDD's section 6.1 uses), and an act
+ * there changes only that one. Contract C28: a step is written once, whichever
+ * transaction it is read in (process-model.js): an edit of its text reaches
+ * every time it was done, its number is the document's, and the one mark it
+ * carries is "Not checked", on a step the recorder wrote that nobody changed
+ * or marked as checked. The first run with a step (or a stored
+ * annotations.pattern_run, C3) gives the order the others are compared with; a
+ * run counts as reviewed once it was opened (annotations.opened_runs). The app
+ * counts the boundary fixes made to that run (merge, split, add, hide); once
+ * every step is checked, the probe line is in its chip's right-click menu.
  *
- * Lane L12b: a merge made in the pattern run carries to the same consecutive
- * drafts of the other runs (one undo), and a draft hidden there can be hidden
- * in all runs (a toast offers it). Every other run is compared with the
- * pattern run (run-differences.js, the algorithm the PDD's section 6.1
- * uses): an open run lists its differences, a run's meta counts them. A drafted step is hidden, never deleted (the
- * next Analyze would draft it again). (Saved processes, contract C5, left the
- * app on 2026-09-24: a process is recorded once; the remembered step names,
- * C4, on 2026-09-25: the activity library names steps now.)
+ * A drafted step is hidden, never deleted (the next Analyze would draft it
+ * again). The step card's name field offers the activities of the step's
+ * system from the project's activity library (contract C21, library.js).
  *
  * Contract C19 (sub-processes): a step may carry sub_steps, at any depth. The
- * list shows one level at a time (State.mapPath, a path of map nodes; [] the
+ * page shows one level at a time (State.mapPath, a path of map nodes; [] the
  * main level): inside a sub-process a breadcrumb names the way down and goes
- * up, and the list has one block per visit of the sub-process ("Transaction
- * 2", "Transaction 2, again"), compared with the first one as a transaction is at
- * the main level. A
- * sub-process row opens its level ("▸ N sub-steps"); Open as a sub-process,
- * Group into a sub-process and Dissolve sub-process make and undo one
- * (sub-process-verbs.js), and every verb here works at the level shown.
+ * up, and the chips are the visits of the sub-process ("Transaction 2",
+ * "Transaction 2, again"). Open as a sub-process, Group into a sub-process and
+ * Dissolve sub-process make and undo one (sub-process-verbs.js), and every
+ * verb here works at the level shown.
  *
  * The model is runs-model.js (pure, unit-tested); this module renders it and
- * owns the step verbs (rename / save / split / merge / hide / delete / add /
- * bulk hide or delete / mark as checked / a different step / the sub-process
- * verbs, a pick from the library) and the Apps outside the
- * process dialog.
- * Cross-surface helpers (ensureAnnoShape, persistAnnotations,
- * jumpToStepInFlow, watchStep) are injected by
- * renderer.js via initStepsView().
+ * owns the step verbs and the Apps outside the process dialog. Cross-surface
+ * helpers (ensureAnnoShape, persistAnnotations, jumpToStepInFlow, watchStep)
+ * are injected by renderer.js via initStepsView().
  */
 
 "use strict";
@@ -65,7 +55,9 @@ const RunDiff = require("../run-differences.js");
 const TM = require("../transcript-model.js");
 const SystemNames = require("../system-names.js");
 const StepFacts = require("../step-facts.js");
-const StepPanel = require("./step-panel.js");
+const StepSeen = require("./step-seen.js");
+const ProcessMap = require("./process-map.js");
+const MapLinks = require("../map-links.js");
 const AC = require("../analyst-content.js");
 const AnalystUI = require("./analyst-ui.js");
 const Video = require("./flow-view-video.js");
@@ -105,12 +97,11 @@ let _mergedLine = { stepId: null, after: null };
 /* Split never guesses where (it cut at the midpoint before 2.0.1). */
 const SPLIT_WHERE = "Click the scissors after the action where the first part ends, under Recorded.";
 
-/* The runs view's own state, per session folder: `open` is the group whose
-   steps show (a run's case_id, OUTSIDE, or null for none; undefined until
-   the first render opens the pattern run) and `showHidden` also lists the
-   hidden steps of the open group. It survives level switches and a
+/* The page's own state, per session folder: `open` is the block shown (ALL,
+   a run's case_id or OUTSIDE; undefined until the first render chooses) and
+   `showHidden` also lists its hidden steps. It survives level switches and a
    re-analysis of the same session (case ids are stable, C9), so a return to
-   Steps finds the view as the analyst left it. Inside a sub-process (C19)
+   the page finds it as the analyst left it. Inside a sub-process (C19)
    `levelOpen` is the open block (a visit's key, see _containers) and
    `levelKey` the level it belongs to; `open` keeps the main level's. */
 function _freshUi(folder) {
@@ -283,7 +274,7 @@ function _containerNow(stepId) {
 }
 
 /* The name of the process, the first crumb: the document's title (C6, the
-   PDD's title), else "Main process" (the Map's picker names it so too). */
+   PDD's title), else "Main process". */
 function _processName() {
   const s = State.getSession();
   return SPM.mainMapName(s && s.annotations);
@@ -304,7 +295,7 @@ function _rowFor(stepId) {
   return null;
 }
 
-/* The group to open by default: the pattern run; without runs, the steps
+/* The block to open by default without chips: the pattern run; without runs, the steps
    outside runs. With neither (a session not analyzed yet), undefined: the
    first render that has runs opens one (a new project opens before its
    analysis gives it its run). */
@@ -314,20 +305,25 @@ function _defaultOpen(model, pattern) {
   return model.outside.length ? OUTSIDE : undefined;
 }
 
-/* Open a group (a run's case_id, OUTSIDE, or null to close it). The
-   multi-selection is cleared and a selected step outside the new group is
-   deselected, so no verb or shortcut acts on a step the analyst no longer
-   sees (RP-12). */
+/* Show a block (ALL, a run's case_id, a visit's key, OUTSIDE). The ticks are
+   cleared; the step selected stays the same step, at its time in that block,
+   and is let go when the block has none, so no verb or shortcut acts on a
+   step the analyst no longer sees (RP-12). */
 function _openGroup(key) {
   const model = _model();
   const path = _levelPath(model);
   if (_openKeyAt(path) === key) return;
   _setOpenKeyAt(path, key);
   State.getMultiSelectedStepIds().clear();
-  const sel = State.getSelectedStepId();
-  if (sel && _findStep(sel)) {
-    const c = _containerOf(_containers(model, path), sel);
-    if (key == null || !c || c.key !== key) State.setSelectedStepId(null);
+  const sel = _findStep(State.getSelectedStepId());
+  if (sel) {
+    const cs = _containers(model, path);
+    const at = _containerOf(cs, sel.step_id);
+    const to = cs.find((c) => c.key === key);
+    if (key === ALL ? !(at && at.run) : at !== to) {
+      const twin = to && to.run ? to.visible.find((s) => mapNodeLabel(s) === mapNodeLabel(sel)) : null;
+      State.setSelectedStepId(twin ? twin.step_id : null);
+    }
   }
   if (!path.length) _markOpened(key);
 }
@@ -362,8 +358,7 @@ function _selectAndReveal(stepId) {
   const loc = _locate(stepId);
   if (!loc) return;
   if (!SPM.samePath(loc.path, State.getMapPath())) State.setMapPath(loc.path);
-  const c = _containerNow(stepId);
-  if (c) _openGroup(c.key);
+  if (State.getLevel() === "steps") _showBlockOf(stepId);
   if (loc.step.state === "hidden") _ui.showHidden = true;
   State.setSelectedStepId(stepId);
 }
@@ -480,7 +475,135 @@ function _rowMarks(ref, run) {
     leftOut, originMs: recordingStartMs(State.getSession()), at: leftOut.length ? StepOrder.placeMoments(run.visible) : undefined });
 }
 
-/* ===== The Steps level ================================================== */
+/* ===== What the page shows: the whole process, or one transaction ========
+   ADR-0031. With two transactions or more the page opens on *The process*
+   (ALL): each step of the level once, in the document's order, and an act
+   there reaches every transaction. A chip shows one transaction's way
+   through it, and an act there changes only that transaction. Inside a
+   sub-process the same holds for its visits. A project with one transaction
+   has no chips. */
+const ALL = "all:";
+
+/* The blocks of the level at `path`, the chips' order: ALL when there is more
+   than one transaction (or visit), then _containers. */
+function _blocks(model, path) {
+  const cs = _containers(model, path);
+  const runs = cs.filter((c) => c.run);
+  return runs.length < 2 ? cs : [_allBlock(model, path, runs)].concat(cs);
+}
+
+/* Each step of the level once, as the document lists them, then the hidden
+   ones. The time selected stands in for its step, so the row on screen is the
+   selected one. */
+function _allBlock(model, path, runs) {
+  const s = State.getSession();
+  const ref = _refIndex(model, RunsModel.patternRun((s && s.annotations) || {}, model.runs));
+  const map = SPM.mapTree(_txs(model), { reference: ref }).find((m) => SPM.samePath(m.path, path));
+  const rows = (map ? map.steps : []).map((e) => e.step);
+  const names = new Set(rows.map(mapNodeLabel));
+  for (const st of runs.flatMap((c) => c.members)) {
+    if (st.state !== "hidden" || names.has(mapNodeLabel(st))) continue;
+    names.add(mapNodeLabel(st));
+    rows.push(st);
+  }
+  const sel = runs.flatMap((c) => c.members).find((x) => x.step_id === State.getSelectedStepId());
+  if (sel && !rows.includes(sel)) {
+    const i = rows.findIndex((x) => mapNodeLabel(x) === mapNodeLabel(sel) && (x.state === "hidden") === (sel.state === "hidden"));
+    if (i >= 0) rows[i] = sel;
+  }
+  return { key: ALL, run: null, index: 0, members: rows, visible: rows.filter((x) => x.state !== "hidden"), parents: [] };
+}
+
+/* Whether the page shows the whole process, so an act on a step reaches
+   every transaction. On the Timeline a step is one moment of one of them. */
+function _inAll() {
+  if (State.getLevel() !== "steps") return false;
+  const model = _model();
+  const path = _levelPath(model);
+  const open = _openKeyAt(path);
+  return (open === ALL || open === undefined) && _blocks(model, path).some((b) => b.key === ALL);
+}
+
+/* The times an act on `step` reaches: with the whole process on screen every
+   time it was done at its level (a hidden one: every hidden time), else this
+   one. */
+function _reach(step) {
+  if (!step || !_inAll()) return step ? [step] : [];
+  const loc = _locate(step.step_id);
+  const runs = _containers(_model(), loc ? loc.path : []).filter((c) => c.run);
+  if (!_containerOf(runs, step.step_id)) return [step];
+  const node = mapNodeLabel(step), hidden = step.state === "hidden";
+  return runs.flatMap((c) => c.members).filter((s) => (s.state === "hidden") === hidden && mapNodeLabel(s) === node);
+}
+
+/* " in 3 transactions" after an act that reached more than one, else "". */
+function _inWords(times) {
+  const n = RunsModel.runCount(times);
+  return n > 1 ? " in " + n + " transactions" : "";
+}
+
+/* Show the block a step is in: the whole process stays when it shows; one
+   transaction on screen gives way to the step's own (`toAll`: to the whole
+   process, for a click on the map). */
+function _showBlockOf(stepId, toAll) {
+  const model = _model();
+  const path = _levelPath(model);
+  const blocks = _blocks(model, path);
+  const c = _containerOf(blocks.filter((b) => b.key !== ALL), stepId);
+  const open = _openKeyAt(path);
+  if (!c || open === c.key) return;
+  const all = c.run && blocks[0].key === ALL;
+  _openGroup(all && (toAll || open === ALL || open === undefined) ? ALL : c.key);
+}
+
+/* Show one transaction (a chip; the Overview's Review): its first step is
+   selected when `first` says so. */
+function openTransaction(caseId, first) {
+  State.setMapPath([]);
+  _openGroup(caseId);
+  if (first) {
+    const c = _containers(_model(), []).find((x) => x.key === caseId);
+    State.setSelectedStepId(c && c.visible[0] ? c.visible[0].step_id : null);
+  }
+}
+
+/* ===== The view: the map, or the same steps as rows ====================== */
+
+const VIEW_KEY = "pdt.process.view";
+let _viewChoice = null;
+function _view() {
+  if (_viewChoice === null) {
+    try { _viewChoice = window.localStorage.getItem(VIEW_KEY) === "list" ? "list" : "map"; } catch (_) { _viewChoice = "map"; }
+  }
+  return _viewChoice;
+}
+function _setView(v) {
+  _viewChoice = v;
+  try { window.localStorage.setItem(VIEW_KEY, v); } catch (_) { /* this window remembers it */ }
+}
+function _syncViewButton(view) {
+  const b = $("#btn-process-view");
+  if (!b) return;
+  b.textContent = view === "list" ? "Show the map" : "Show as a list";
+  b.title = view === "list" ? "Show the map of the process instead of its steps as rows." : "Show the same steps as rows instead of the map.";
+  b.setAttribute("aria-pressed", view === "list" ? "true" : "false");
+}
+
+const NO_SUB_STEPS = "This sub-process has no steps yet. Add step adds one here.";
+
+/* What stands in place of the map while there is none to draw, as HTML, or
+   null: no transaction marked, a check that failed (overview-view.js
+   mapLockHtml), no step yet. */
+function _mapMessage(session, path, containers) {
+  const ov = require("./overview-view.js");
+  const run = State.getAnalysisRun();
+  const lock = ov.mapLockHtml(session.analysis, run && run.folder === session.sessionFolder ? run : null);
+  if (lock) return lock;
+  if (containers.some((c) => c.run && c.visible.length)) return null;
+  return escapeHtml(path.length ? NO_SUB_STEPS : ov.mapEmptyText((session.annotations || {}).steps || []));
+}
+
+/* ===== The Process page ================================================= */
 
 function renderStepsLevel() {
   const session = State.getSession();
@@ -493,11 +616,11 @@ function renderStepsLevel() {
   const pattern = RunsModel.patternRun(anno, model.runs);
   const ref = _reference(pattern);
 
-  // An ARRIVAL (Open in Steps, a jump, or a return to Steps with a surviving
-  // selection) reveals the selected step: its level shows (C19), its group
-  // opens and, when it is hidden, the hidden steps show; the row is scrolled
-  // into view below. The one-shot flags are consumed here, so a later
-  // incidental re-render never scrolls.
+  // An ARRIVAL (Open in Process, a jump, or a return with a surviving
+  // selection) reveals the selected step: its level shows (C19), a block that
+  // has it opens and, when it is hidden, the hidden steps show; its row is
+  // scrolled into view below. The one-shot flags are consumed here, so a
+  // later incidental re-render never scrolls.
   const pendingTs = State.consumePendingStepJump();
   const arriveReveal = State.consumePendingStepReveal();
   if (arriveReveal && !pendingTs) {
@@ -529,70 +652,97 @@ function renderStepsLevel() {
   }
   const revealStep = (pendingTs || arriveReveal) ? _findStep(State.getSelectedStepId()) : null;
   if (revealStep) {
-    const c = _containerOf(containers, revealStep.step_id);
-    const key = c ? c.key : (path.length ? undefined : RunsModel.groupKeyOf(revealStep, model.runs));
-    if (key !== undefined && _openKeyAt(path) !== key) {
-      _setOpenKeyAt(path, key);
-      State.getMultiSelectedStepIds().clear();
-      if (!path.length) _markOpened(key);
-    }
+    _showBlockOf(revealStep.step_id);
     if (revealStep.state === "hidden") _ui.showHidden = true;
   }
+  const blocks = _blocks(model, path);
   let open = _openKeyAt(path);
-  if (open === undefined || (open !== null && !containers.some((c) => c.key === open))) {
-    open = path.length ? _defaultVisit(containers, pattern) : _defaultOpen(model, pattern);
+  if (!blocks.some((b) => b.key === open)) {
+    open = blocks.length ? (blocks[0].key === ALL ? ALL : path.length ? _defaultVisit(containers, pattern) : _defaultOpen(model, pattern)) : undefined;
     _setOpenKeyAt(path, open);
   }
-  const openC = containers.find((c) => c.key === open) || null;
-  // "Show hidden steps" lasts while the open group has hidden steps; with
-  // none left (the last one unhidden, another group opened) it switches off,
+  const block = blocks.find((b) => b.key === open) || null;
+  // "Show hidden steps" lasts while the block shown has hidden steps; with
+  // none left (the last one unhidden, another block chosen) it switches off,
   // so a step hidden later leaves the list as expected.
-  if (!openC || !openC.members.some((s) => s.state === "hidden")) _ui.showHidden = false;
+  if (!block || !block.members.some((s) => s.state === "hidden")) _ui.showHidden = false;
 
-  const visible = !openC ? [] : _ui.showHidden ? openC.members.slice() : openC.visible.slice();
+  const visible = !block ? [] : _ui.showHidden ? block.members.slice() : block.visible.slice();
   const visibleIds = new Set(visible.map((s) => s.step_id));
   // Ticks only ever stand on rows the analyst can see (RP-12).
   const multi = State.getMultiSelectedStepIds();
   for (const id of [...multi]) if (!visibleIds.has(id)) multi.delete(id);
   syncMultiSelectButtons();
   _syncAppsOutside(session);
-
-  const pc = $("#runs-pane-count");
-  if (pc) pc.textContent = String(model.runs.length);
   _renderCrumbs(model, pattern, path);
 
-  if (path.length) renderLevelList($("#step-list"), model, pattern, containers, open, visible);
-  else renderRunsList($("#step-list"), model, pattern, visible, session.stats, ref);
+  const diffs = _blockDiffs(block, containers, pattern, ref, path);
+  _renderChips(blocks, block, containers, pattern, ref, path);
+  _renderLine(block, model, pattern, containers, path, diffs.list);
+  _renderCheck(model, pattern);
+
+  // The map, or the rows: a block the map does not draw (the steps outside
+  // the transactions) and a project with no map yet show their rows.
+  const message = _mapMessage(session, path, containers);
+  const view = message != null ? "list" : open === OUTSIDE ? "list" : _view();
+  const page = $("#session-layout-steps");
+  if (page) {
+    page.dataset.view = view;
+    page.classList.toggle("no-map", message != null);
+    page.classList.toggle("no-steps", message != null && !visible.length);
+  }
+  _syncViewButton(view);
+  const toggle = $("#btn-process-view");
+  if (toggle) toggle.hidden = message != null || open === OUTSIDE;
+  _renderRows($("#step-list"), block, path, visible, diffs.marks);
 
   const selId = State.getSelectedStepId();
   const selected = selId && visibleIds.has(selId) ? _findStep(selId) : null;
-  _syncStepVerbs(selected);
-  const title = $("#step-detail-title");
   const detail = $("#step-detail");
   if (State.getLevel() === "flow") {
-    // Lane PANE: on the Timeline the step editor is in the pane beside the
-    // video (views/timeline-pane.js), and the editor's parts carry ids: one
-    // host holds it at a time. Steps draws it again when it shows.
-    if (detail) { detail.innerHTML = ""; delete detail.dataset.stepId; }
-  } else if (selected) {
-    // 2.0.1: the step's name is the editor's title.
-    if (title) title.textContent = "";
+    // Lane PANE: on the Timeline the step card is in the pane beside the
+    // video (views/timeline-pane.js), and its parts carry ids: one host holds
+    // it at a time. This page draws it again when it shows.
+    _emptyCard();
+    return;
+  }
+  if (selected) {
     renderStepInto(detail, selected, null, interactionsById);
-    // V2 item 4: the step panel beside the editor follows the selected row
-    // (plan D2: from 1440 px of window width; below, only Play opens it).
-    if (State.getLevel() === "steps") StepPanel.followSteps(selected);
+    StepSeen.show(selected, _pickTime);
   } else {
-    if (detail) delete detail.dataset.stepId;
-    if (path.length) renderLevelGuide(detail, model, pattern, containers, open, path);
-    else renderRunGuide(detail, model, pattern, ref);
+    _emptyCard();
+    _renderGuide(detail, model, pattern, block, containers, path, diffs.list);
+  }
+  if (State.getLevel() === "steps") {
+    ProcessMap.sync({ session, path, message,
+      selected: selected && selected.state !== "hidden" ? mapNodeLabel(selected) : null,
+      trace: block && block.run && blocks.length > 1 ? block.visible.map(mapNodeLabel) : null });
   }
 
-  if (revealStep && visibleIds.has(revealStep.step_id)) {
+  if (revealStep && view === "list" && visibleIds.has(revealStep.step_id)) {
     setTimeout(() => {
       const row = _rowFor(revealStep.step_id);
       if (row) row.scrollIntoView({ block: "center", behavior: "smooth" });
     }, 0);
   }
+}
+
+/* The card emptied, with the column where the step was seen. */
+function _emptyCard() {
+  const detail = $("#step-detail");
+  if (detail) { detail.innerHTML = ""; delete detail.dataset.stepId; }
+  for (const id of ["#step-seen-shots", "#step-seen-said"]) if ($(id)) $(id).innerHTML = "";
+  StepSeen.show(null);
+}
+
+/* A Seen in chip: that time of the step is the one selected; a transaction
+   on screen gives way to that time's own. */
+function _pickTime(stepId) {
+  if (stepId === State.getSelectedStepId()) return;
+  State.setSelectedStepId(stepId);
+  _showBlockOf(stepId);
+  State.setSelectedStepId(stepId);
+  renderStepsLevel();
 }
 
 /* Inside a sub-process (C19): the block open by default, the reference
@@ -609,9 +759,130 @@ function _refVisit(containers, pattern) {
   return containers.find((c) => c.run === pattern.run && c.index === 0) || null;
 }
 
-/* The breadcrumb over the list inside a sub-process (C19): the way down from
-   the main process, each crumb but the last going up to its level, and
-   Dissolve sub-process beside it. Hidden at the main level. */
+/* What a block did differently from the one the others are compared with:
+   { list (the sentences, null for a block compared with nothing), marks (the
+   same, on its rows, run-differences.js rowMarks) }. */
+function _blockDiffs(block, containers, pattern, ref, path) {
+  if (!block || !block.run) return { list: null, marks: null };
+  if (!path.length) return { list: _runDiffs(ref, block.run), marks: _rowMarks(ref, block.run) };
+  const refVisit = _refVisit(containers, pattern);
+  if (!refVisit || refVisit.key === block.key) return { list: null, marks: null };
+  const words = { reference: refVisit.run.title, numbers: stepNumbersAt(path), unit: RunDiff.RUN_UNIT };
+  return { list: RunDiff.differences(refVisit.visible, block.visible, words), marks: RunDiff.rowMarks(refVisit.visible, block.visible, words) };
+}
+
+/* The name a block goes by, and its facts: how many steps, how long, and how
+   many differences. */
+function _blockTitle(b, path) {
+  if (b.key === ALL) return path.length ? "The sub-process" : "The process";
+  return b.run ? b.run.title + (b.index ? ", again" : "") : "Outside the transactions";
+}
+function _blockFacts(b, path, diffs, compared) {
+  const dur = !b.run ? null : path.length ? _visitDuration(b) : b.run.durationMs;
+  return _plural(b.visible.length, "step", "steps") + (dur != null ? " · " + StepFacts.formatMs(dur) : "") + _diffMeta(diffs, compared);
+}
+
+/* The chips: The process, one per transaction (its number alone from the
+   fifth transaction on), then the steps outside them. */
+function _renderChips(blocks, open, containers, pattern, ref, path) {
+  const host = $("#tx-chips");
+  if (!host) return;
+  host.innerHTML = "";
+  host.hidden = blocks.length < 2;
+  if (host.hidden) return;
+  const short = blocks.filter((b) => b.run).length > 4;
+  let led = false;
+  for (const b of blocks) {
+    const title = _blockTitle(b, path);
+    if (b.run && short && !led) {
+      led = true;
+      const lead = document.createElement("span");
+      lead.className = "tx-lead";
+      lead.textContent = "Transaction";
+      host.appendChild(lead);
+    }
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "tx-chip";
+    el.dataset.block = b.key;
+    if (b.run) el.dataset.caseId = b.run.caseId;
+    el.setAttribute("aria-pressed", open && open.key === b.key ? "true" : "false");
+    el.textContent = b.run && short ? title.replace(/^Transaction /, "") : title;
+    if (b.key === ALL) el.title = "Show every step once. A change here reaches every transaction.";
+    else if (!b.run) el.title = "Steps that start outside every marked transaction";
+    else {
+      const d = _blockDiffs(b, containers, pattern, ref, path).list;
+      const isRef = path.length ? b === _refVisit(containers, pattern) : !!(pattern.run && pattern.run.caseId === b.key);
+      el.title = title + (b.run.label ? " (" + b.run.label + ")" : "") + ": " + _blockFacts(b, path, d, !isRef && !!d);
+      if (short) el.setAttribute("aria-label", title);
+    }
+    el.addEventListener("click", () => {
+      if (open && open.key === b.key) return;
+      _openGroup(b.key);
+      renderStepsLevel();
+    });
+    host.appendChild(el);
+  }
+}
+
+/* The line under the bar: what the block shown is, when a transaction ran
+   (typed, 2.0.3), its hidden steps, and what it did differently. */
+function _renderLine(block, model, pattern, containers, path, diffs) {
+  const line = $("#process-line");
+  if (!line) return;
+  line.innerHTML = "";
+  // A project without a step says so once, in the map's place.
+  // Its one transaction's times, in a project with a timeline, stay.
+  const times = block && block.run && !path.length ? _runTimesEl(block.run) : null;
+  const one = containers.filter((c) => c.run || c.members.length).length < 2;
+  line.hidden = !block || (one && !times && !block.members.length && !path.length);
+  if (line.hidden) return;
+  const facts = document.createElement("span");
+  facts.className = "process-facts";
+  if (block.key === ALL) {
+    const n = containers.filter((c) => c.run).length;
+    facts.textContent = _plural(block.visible.length, "step", "steps") + (path.length ? ", gone through " + n + " times" : " in " + n + " transactions");
+  } else {
+    facts.textContent = (block.run && block.run.label ? block.run.label + " · " : "") + _blockFacts(block, path, null, false);
+  }
+  line.appendChild(facts);
+  if (times) line.appendChild(times);
+  const hidden = block.members.length - block.visible.length;
+  if (hidden) line.appendChild(_hiddenSwitch(hidden, block.members.some((x) => x.state === "hidden" && x.sign_in === true)));
+  const said = (diffs || []).map((d) => d.text);
+  if (block.run && diffs && !RunDiff.differenceCount(diffs)) {
+    const refTitle = path.length ? _refVisit(containers, pattern).run.title : pattern.run.title;
+    if (block.run.title !== refTitle || path.length) said.push("No differences from " + refTitle + ".");
+  }
+  if (said.length) {
+    const ul = document.createElement("ul");
+    ul.className = "process-diffs";
+    for (const t of said) { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); }
+    line.appendChild(ul);
+  }
+}
+
+/* "Show hidden steps (N)", which lists the steps left out so they can be
+   checked or brought back. The analysis leaves a sign-in out by itself
+   (step_suggest _leave_out_sign_ins): the switch says so. */
+function _hiddenSwitch(count, signIn) {
+  const lbl = document.createElement("label");
+  lbl.className = "run-show-hidden";
+  lbl.title = "List the steps left out, so you can check or unhide them";
+  lbl.innerHTML = '<input type="checkbox" data-act="show-hidden"' + (_ui.showHidden ? " checked" : "") + "> " +
+    escapeHtml("Show hidden steps (" + count + (!signIn ? "" : count === 1 ? ", the sign-in" : ", the sign-in among them") + ")");
+  lbl.querySelector("input").addEventListener("change", (e) => {
+    _ui.showHidden = !!e.target.checked;
+    // The map has no box for a hidden step: they show as rows.
+    if (_ui.showHidden) _setView("list");
+    renderStepsLevel();
+  });
+  return lbl;
+}
+
+/* The breadcrumb inside a sub-process (C19): the way down from the main
+   process, each crumb but the last going up to its level, and Dissolve
+   sub-process beside it. Hidden at the main level. */
 function _renderCrumbs(model, pattern, path) {
   const nav = $("#steps-crumbs");
   if (!nav) return;
@@ -656,16 +927,6 @@ function _renderCrumbs(model, pattern, path) {
   nav.appendChild(dissolve);
 }
 
-/* The list inside a sub-process (C19): one block per visit, in transaction
-   order, the others compared with the first transaction's first visit. */
-function renderLevelList(host, model, pattern, containers, open, visible) {
-  if (!host) return;
-  host.innerHTML = "";
-  _appendCheckLine(host, model, pattern);
-  const refVisit = _refVisit(containers, pattern);
-  for (const c of containers) host.appendChild(_visitGroupEl(c, pattern, refVisit, open, visible));
-}
-
 /* A visit's time: from its first step's start to its last step's end (the
    steps whose sub-steps it lists), or null. */
 function _visitDuration(c) {
@@ -674,61 +935,10 @@ function _visitDuration(c) {
   return a.length && b.length ? Math.max(0, Math.max(...b) - Math.min(...a)) : null;
 }
 
-/* One visit of the sub-process: a transaction's block, with the same facts
-   as at the main level (its steps, its time, its differences from the
-   first transaction's first visit). */
-function _visitGroupEl(c, pattern, refVisit, open, visible) {
-  const run = c.run;
-  const isOpen = open === c.key;
-  const isRef = c === refVisit;
-  const words = refVisit ? { reference: refVisit.run.title, numbers: stepNumbersAt(State.getMapPath()), unit: RunDiff.RUN_UNIT } : null;
-  const g = document.createElement("div");
-  g.className = "run-group run-visit" + (isOpen ? " open" : "") + (isRef ? " pattern" : "");
-  g.dataset.caseId = run.caseId;
-  g.dataset.visit = c.key;
-  const n = c.visible.length;
-  const diffs = refVisit && !isRef
-    ? RunDiff.differences(refVisit.visible, c.visible, words) : null;
-  const dur = _visitDuration(c);
-  const meta = _plural(n, "step", "steps") + (dur != null ? " · " + StepFacts.formatMs(dur) : "") +
-    _diffMeta(diffs, !!diffs);
-  const rm = refVisit && !isRef
-    ? RunDiff.rowMarks(refVisit.visible, c.visible, words) : null;
-  g.innerHTML = _groupHead(isOpen,
-    '<span class="run-title">' + escapeHtml(run.title + (c.index ? ", again" : "")) + "</span>" +
-    '<span class="run-label"' + (run.label ? ' title="' + escapeAttr(run.label) + '"' : "") + ">" + escapeHtml(run.label) + "</span>" +
-    '<span class="run-meta">' + escapeHtml(meta) + "</span>", "");
-  _wireHead(g, c.key);
-  if (!isOpen) return g;
-  const hidden = c.members.length - n;
-  const body = _groupBody(visible, hidden,
-    hidden ? "Every step here is hidden." : "No steps yet: + Add step adds one here.", rm);
-  const acts = body.querySelector(".run-actions");
-  _appendDiffLists(body, acts, diffs);
-  g.appendChild(body);
-  return g;
-}
-
-/* The detail pane inside a sub-process when no step is selected. */
-const GUIDE_LEVEL = "The steps of this sub-process in this transaction. + Add step adds one here.";
-function renderLevelGuide(host, model, pattern, containers, open, path) {
-  if (!host) return;
-  const title = $("#step-detail-title");
-  const c = containers.find((x) => x.key === open) || null;
-  const head = c ? c.run.title + (c.index ? ", again" : "") : _levelName(model, pattern, path);
-  const ro = RO.isReadOnly(State.getSession());
-  const paras = c ? [ro ? GUIDE_READ_ONLY[GUIDE_LEVEL] : GUIDE_LEVEL]
-    : ["Pick a transaction on the left to see its steps in this sub-process."];
-  if (title) title.textContent = head;
-  host.innerHTML = '<div class="empty-pane run-guide">' + paras.map((p, i) =>
-    "<p" + (i ? ' class="meta"' : "") + ">" + escapeHtml(p) + "</p>").join("") + "</div>";
-}
-
-/* Show another level of the Steps list (C19): `path` from the main map
-   down. Going up selects the step the level left was inside, so the list
-   shows where the analyst came from; `opts.openAt` (a step id) opens the
-   block of the new level whose steps are that step's sub-steps. The step
-   panel and the Timeline's steps lane follow the level. */
+/* Show another level (C19): `path` from the main map down. Going up selects
+   the step the level left was inside; `opts.openAt` (a step id) opens the
+   visit whose steps are that step's sub-steps. The whole process stays the
+   whole process, up and down. The Timeline's steps lane follows the level. */
 function goToLevel(path, opts) {
   const o = opts || {};
   const session = State.getSession();
@@ -736,7 +946,9 @@ function goToLevel(path, opts) {
   const root = (session.annotations && session.annotations.steps) || [];
   const model = _model();
   const from = _levelPath(model);
-  const leaving = from.length ? (_containers(model, from).find((c) => c.key === _ui.levelOpen) || null) : null;
+  const was = _openKeyAt(from);
+  const there = _containers(model, from);
+  const leaving = !from.length ? null : there.find((c) => c.key === was) || there[0] || null;
   State.setMapPath(path);
   const to = _levelPath(model);
   State.getMultiSelectedStepIds().clear();
@@ -754,6 +966,7 @@ function goToLevel(path, opts) {
     const c = select ? _containerOf(containers, select.step_id) : null;
     if (c) open = c.key;
   }
+  if ((was === ALL || was === undefined) && _blocks(model, to).some((b) => b.key === ALL)) open = ALL;
   if (open !== undefined) _setOpenKeyAt(to, open);
   if (!to.length && open !== undefined) _markOpened(open);
   const sel = State.getSelectedStepId();
@@ -764,34 +977,7 @@ function goToLevel(path, opts) {
     State.setSelectedStepId(null);
   }
   renderStepsLevel();
-  StepPanel.refresh();
   State.emit("timeline");
-}
-
-/* The list pane: the runs (the open one with its steps), then the steps
-   outside runs. */
-function renderRunsList(host, model, pattern, visible, stats, ref) {
-  if (!host) return;
-  host.innerHTML = "";
-  if (!model.runs.length && !model.outside.length) {
-    host.innerHTML =
-      '<div class="empty-pane">' +
-        "<p><strong>No steps yet.</strong></p>" +
-      "</div>";
-    return;
-  }
-  if (!model.runs.length) {
-    const ov = require("./overview-view.js");
-    const note = document.createElement("div");
-    note.className = "runs-none";
-    note.innerHTML = "<p>" + escapeHtml(ov.NO_RUNS_MARKED + " " + ov.MARK_RUNS_INSTRUCTION) + "</p>" +
-      '<button type="button" class="primary" id="btn-steps-mark-runs">' + escapeHtml(ov.MARK_RUNS_BUTTON) + "</button>";
-    note.querySelector("button").addEventListener("click", () => ov.openMarkersInFlow());
-    host.appendChild(note);
-  }
-  _appendCheckLine(host, model, pattern);
-  for (const run of model.runs) host.appendChild(_runGroupEl(run, model, pattern, visible, stats, ref));
-  if (model.outside.length) host.appendChild(_outsideGroupEl(model, visible));
 }
 
 /* Contract C28: the visible steps nobody has checked, one time of each: those
@@ -816,15 +1002,15 @@ const CHECK_ALL = "Mark all as checked";
 const CHECK_ALL_TITLE = "Accept every step not checked yet as it is, in every transaction (Ctrl+Enter)";
 
 /* Whether a visible step, at any level, was checked. Until one is, the line
-   over the list says it for all of them and no row repeats it. */
+   over the steps says it for all of them and no row repeats it. */
 function _anyChecked() {
   const steps = ((State.getSession() || {}).annotations || {}).steps || [];
   return RunsModel.visibleTree(steps).some(RunsModel.checkedTest(steps));
 }
 
 /* Show the next one, on that line: the next step not checked after the selected
-   one, in the document's order and round to the first; its level shows and its
-   transaction opens (the arrival Open in Steps has). */
+   one, in the document's order and round to the first; its level shows and a
+   block that has it opens (the arrival Open in Process has). */
 function showNextUncheckedAction() {
   const s = State.getSession();
   if (!s) return;
@@ -839,69 +1025,42 @@ function showNextUncheckedAction() {
   renderStepsLevel();
 }
 
-/* The one line over the list while steps the recorder wrote are not checked:
-   how many, the way to the next one, and Mark all as checked. */
-function _appendCheckLine(host, model, pattern) {
-  if (RO.isReadOnly(State.getSession())) return;
-  const n = _unchecked(model, pattern).length;
+/* Beside the line, while steps the recorder wrote are not checked: how many,
+   the way to the next one, and Mark all as checked. */
+function _renderCheck(model, pattern) {
+  const line = $("#steps-check");
+  if (!line) return;
+  line.innerHTML = "";
+  const n = RO.isReadOnly(State.getSession()) ? 0 : _unchecked(model, pattern).length;
+  line.hidden = !n;
   if (!n) return;
-  const line = document.createElement("div");
-  line.className = "steps-check";
-  line.id = "steps-check";
   line.innerHTML = "<span>" + escapeHtml(_plural(n, "step", "steps") + (_anyChecked() || n === 1 ? " not checked" : ", none checked yet")) + "</span>";
   line.appendChild(_actionBtn("next-unchecked", "Show the next one", "link-btn", "Selects the next step that is not checked, in whichever transaction it was done.", () => showNextUncheckedAction()));
   line.appendChild(_actionBtn("check-all", CHECK_ALL, "", CHECK_ALL_TITLE, () => checkAllAction()));
-  host.appendChild(line);
 }
 
-function _groupHead(isOpen, innerHtml, titleAttr) {
-  return '<div class="run-row" role="button" tabindex="0" aria-expanded="' + (isOpen ? "true" : "false") + '"' +
-    (titleAttr ? ' title="' + escapeAttr(titleAttr) + '"' : "") + ">" +
-    '<span class="run-caret" aria-hidden="true">' + (isOpen ? "▾" : "▸") + "</span>" + innerHtml + "</div>";
-}
-
-function _wireHead(group, key) {
-  const head = group.querySelector(".run-row");
-  const toggle = () => {
-    _openGroup(_openKeyAt(State.getMapPath()) === key ? null : key);
-    renderStepsLevel();
-  };
-  head.addEventListener("click", toggle);
-  head.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); toggle(); }
-  });
-}
-
-/* The open group's steps and its "Show hidden steps (N)" switch. `rm`: its differences from
-   the reference on its rows (2.0.1, run-differences.js rowMarks), or null. */
-function _groupBody(visible, hiddenCount, emptyText, rm, signIn) {
-  const body = document.createElement("div");
-  body.className = "run-body";
-  const acts = document.createElement("div");
-  acts.className = "run-actions";
-  if (hiddenCount) {
-    const lbl = document.createElement("label");
-    lbl.className = "run-show-hidden";
-    lbl.title = "List the steps left out, so you can check or unhide them";
-    lbl.innerHTML = '<input type="checkbox" data-act="show-hidden"' + (_ui.showHidden ? " checked" : "") + "> " +
-      // The analysis leaves a sign-in out by itself (step_suggest
-      // _leave_out_sign_ins): the switch says so.
-      escapeHtml("Show hidden steps (" + hiddenCount +
-        (!signIn ? "" : hiddenCount === 1 ? ", the sign-in" : ", the sign-in among them") + ")");
-    lbl.querySelector("input").addEventListener("change", (e) => {
-      _ui.showHidden = !!e.target.checked;
-      renderStepsLevel();
-    });
-    acts.appendChild(lbl);
-  }
-  body.appendChild(acts);
+/* The rows of the block shown. They are always on the page: beside the card
+   as a list, hidden behind the map (the arrow keys go through them there
+   too). */
+function _renderRows(host, block, path, visible, rm) {
+  if (!host) return;
+  host.innerHTML = "";
+  if (!block) return;
+  const g = document.createElement("div");
+  g.className = "run-group open";
+  if (block.key === OUTSIDE) g.dataset.group = "outside";
+  else g.dataset.caseId = block.run ? block.run.caseId : ALL;
+  if (path.length) g.dataset.visit = block.key;
   const list = document.createElement("div");
   list.className = "run-steps";
-  body.appendChild(list);
+  g.appendChild(list);
+  host.appendChild(g);
   if (!visible.length) {
-    list.innerHTML = '<p class="run-steps-empty">' + escapeHtml(emptyText) + "</p>";
-    return body;
+    list.innerHTML = '<p class="run-steps-empty">' + escapeHtml(_emptyRowsText(block, path)) + "</p>";
+    return;
   }
+  const session = State.getSession();
+  const ro = RO.isReadOnly(session);
   PdtSteps.renderStepList(list, visible, State.getSelectedStepId(),
     // A click on the row that is already selected changes nothing, so it
     // does not re-render (a double-click keeps its row).
@@ -920,23 +1079,36 @@ function _groupBody(visible, hiddenCount, emptyText, rm, signIn) {
       nameListId: NAME_LIST_ID,
       onBeginRename: () => _fillNameList(),
       // C28: which steps nobody checked, and each step's number.
-      checked: _anyChecked() || RO.isReadOnly(State.getSession())
-        ? RunsModel.checkedTest((State.getSession().annotations || {}).steps || []) : null,
-      numbers: stepNumbersAt(State.getMapPath()),
+      checked: _anyChecked() || ro ? RunsModel.checkedTest((session.annotations || {}).steps || []) : null,
+      numbers: stepNumbersAt(path),
       // Lane HV: a hand-off opened read only renames nothing.
-      readOnly: RO.isReadOnly(State.getSession()),
+      readOnly: ro,
       // C19: a sub-process row opens its level ("▸ N sub-steps").
-      subSteps: (step) => (SPM.isSubProcess(step) ? step.sub_steps.filter((x) => x && x.state !== "hidden").length : null),
+      subSteps: (step) => (SPM.isSubProcess(step) ? _subCount(step) : null),
       onOpenSub: (step) => openSubProcessAction(step.step_id),
-      // 2.0.1: each row shows when its step starts, on the one clock.
-      originMs: recordingStartMs(State.getSession()),
+      // 2.0.1: each row shows when its step starts, on the one clock; the
+      // whole process has no one time for a step.
+      originMs: block.key === ALL ? NaN : recordingStartMs(session),
       // 2.0.1: the differences from the reference, where they happen.
       marks: rm ? rm.marks : null,
       ghosts: rm ? rm.ghosts : null,
       // C22: the steps placed elsewhere in the process than their time.
       placed: _placedMap(visible),
     });
-  return body;
+}
+
+/* A sub-process's visible sub-steps, counted. */
+function _subCount(step) { return step.sub_steps.filter((x) => x && x.state !== "hidden").length; }
+
+/* A block without a visible step says why. */
+function _emptyRowsText(block, path) {
+  if (block.members.length) {
+    return block.key === OUTSIDE ? "Every step outside the transactions is hidden."
+      : path.length || block.key === ALL ? "Every step here is hidden." : "Every step of this transaction is hidden.";
+  }
+  if (path.length) return "No steps yet: Add step adds one here.";
+  return ((State.getSession() || {}).events || []).length ? "No steps in this transaction."
+    : "No steps yet: Add step adds one, and Paste notes... adds one for each line of your notes.";
 }
 
 /* C22: { step id => what its mark says } for the rows of steps placed
@@ -952,68 +1124,6 @@ function _placedMap(rows) {
   return out;
 }
 
-function _runGroupEl(run, model, pattern, visible, stats, ref) {
-  const isOpen = _ui.open === run.caseId;
-  const isPattern = !!(pattern.run && pattern.run.caseId === run.caseId);
-  const rec = isPattern ? pattern.record : null;
-  const g = document.createElement("div");
-  g.className = "run-group" + (isOpen ? " open" : "") + (isPattern ? " pattern" : "");
-  g.dataset.caseId = run.caseId;
-  const n = run.visible.length;
-  // Item 3: the run's differences from its reference, counted in its meta
-  // (no count on the reference run the others are compared with), and on
-  // its rows (2.0.1).
-  const diffs = _runDiffs(ref, run);
-  const rm = _rowMarks(ref, run);
-  const meta = _plural(n, "step", "steps") + (run.durationMs != null ? " · " + StepFacts.formatMs(run.durationMs) : "") +
-    _diffMeta(diffs, !isPattern);
-  // Lane HV: a hand-off opened read only offers none of the run's acts.
-  const ro = RO.isReadOnly(State.getSession());
-  g.innerHTML = _groupHead(isOpen,
-    '<span class="run-title">' + escapeHtml(run.title) + "</span>" +
-    '<span class="run-label"' + (run.label ? ' title="' + escapeAttr(run.label) + '"' : "") + ">" + escapeHtml(run.label) + "</span>" +
-    '<span class="run-meta">' + escapeHtml(meta) + "</span>", "");
-  _wireHead(g, run.caseId);
-  // The P1 probe's line, once every step was checked.
-  if (!ro && rec && rec.confirmed_at) {
-    g.querySelector(".run-row").addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      _showProbeMenu(RunsModel.probeLine(stats, model.runs, run, rec), e.clientX, e.clientY);
-    });
-  }
-  if (!isOpen) return g;
-
-  const recorded = ((State.getSession() || {}).events || []).length > 0;
-  const body = _groupBody(visible, run.hiddenCount,
-    run.hiddenCount ? "Every step of this transaction is hidden." : recorded ? "No steps in this transaction."
-      : "No steps yet: + Add step adds one, and Paste notes... adds one for each line of your notes.", rm,
-    run.members.some((x) => x.state === "hidden" && x.sign_in === true));
-  const acts = body.querySelector(".run-actions");
-  // 2.0.3: when it starts and ends, typed.
-  const times = _runTimesEl(run);
-  if (times) acts.insertBefore(times, acts.firstChild);
-  _appendDiffLists(body, acts, diffs);
-  g.appendChild(body);
-  return g;
-}
-
-function _outsideGroupEl(model, visible) {
-  const isOpen = _ui.open === OUTSIDE;
-  const vis = model.outside.filter((s) => s.state !== "hidden");
-  const hidden = model.outside.length - vis.length;
-  const g = document.createElement("div");
-  g.className = "run-group run-group-outside" + (isOpen ? " open" : "");
-  g.dataset.group = "outside";
-  g.innerHTML = _groupHead(isOpen,
-    '<span class="run-title">Outside the transactions</span><span class="run-label"></span>' +
-    '<span class="run-meta">' + escapeHtml(_plural(vis.length, "step", "steps")) + "</span>",
-    "Steps that start outside every marked transaction");
-  _wireHead(g, OUTSIDE);
-  if (isOpen) g.appendChild(_groupBody(visible, hidden, "Every step outside the transactions is hidden."));
-  return g;
-}
-
 function _actionBtn(act, label, cls, title, onClick) {
   const b = document.createElement("button");
   b.type = "button";
@@ -1025,8 +1135,21 @@ function _actionBtn(act, label, cls, title, onClick) {
   return b;
 }
 
-/* The probe line (the owner's P1 instrument), in the first run's right-click
-   menu once every step was checked: the line itself, which a click copies. */
+/* The probe line (the owner's P1 instrument), on a right-click of the first
+   transaction's chip (the line under the bar without chips) once every step
+   was checked: the line itself, which a click copies. */
+function _probeMenu(e) {
+  const session = State.getSession();
+  if (!session || RO.isReadOnly(session)) return;
+  const model = _model();
+  const pattern = RunsModel.patternRun(session.annotations || {}, model.runs);
+  const rec = pattern.run && pattern.record;
+  const chip = e.target.closest(".tx-chip");
+  if (!rec || !rec.confirmed_at || (chip && chip.dataset.caseId !== pattern.run.caseId)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  _showProbeMenu(RunsModel.probeLine(session.stats, model.runs, pattern.run, rec), e.clientX, e.clientY);
+}
 function _showProbeMenu(p, x, y) {
   const why = p.source === "analysis"
     ? "Drafted steps: how many steps the analysis drafted for this transaction."
@@ -1050,72 +1173,99 @@ function _copyText(text) {
   return false;
 }
 
-/* The detail pane when no step is selected: what to do with the open group. */
+/* The card while no step is selected: what to do with what is shown. */
 const GUIDE_CHECK =
-  "Check the steps against the video or the screenshots: fix the boundaries (merge, split, add, hide) and name " +
-  "them. A step you change is checked; mark the others as checked when they are right as they are.";
+  "Check the steps against the video or the screenshots: merge, split, hide or add steps where the recorder got " +
+  "it wrong, and name them. A step you change is checked; mark the others as checked when they are right as they are.";
 const GUIDE_PICK = "Select a step to see it or change it.";
 const GUIDE_LOOK = "Select a step to see it.";   // read only
-const _guideOther = (ref) => "Check what this transaction did differently from " + ref + ", and fix a step where needed.";
 // A transaction with no step that nothing compares it with: an empty
 // project's one transaction before its first step (C16), or an empty
 // first transaction.
-const GUIDE_FIRST_STEP = "Add the first step with + Add step.";
+const GUIDE_FIRST_STEP = "Add the first step with Add step.";
 // 2.0.3: how a step comes in, when its transaction starts just after it.
 const GUIDE_OUTSIDE =
   "These steps start outside every marked transaction. To bring one in, open its transaction and type an " +
   "earlier start at Starts at, or select a step you added " +
-  "and type a start inside the transaction. On the Timeline you can drag either instead. Where no transaction " +
-  "is marked yet, right-click the Timeline where it starts and choose Start a transaction here.";
+  "and type a start inside the transaction. On the Timeline you can drag either instead.";
 /* Lane HV: the guides of a hand-off opened read only, which say what shows
    and never what to change. */
 const GUIDE_READ_ONLY = {
-  [GUIDE_CHECK]: "Some steps had not been checked when this version was handed off.",
-  [GUIDE_PICK]: "Select a step to see it.",
+  [GUIDE_CHECK]: "Some steps had not been checked when this version was handed off. Select a step to see it.",
+  [GUIDE_PICK]: GUIDE_LOOK,
   [GUIDE_FIRST_STEP]: "This transaction has no steps.",
   [GUIDE_OUTSIDE]: "These steps start outside every marked transaction.",
-  [GUIDE_LEVEL]: "The steps of this sub-process in this transaction.",
 };
 /* Lane MW: the same, for a project open for editing in another window,
    which is no handed off version. */
 const GUIDE_ELSEWHERE = Object.assign({}, GUIDE_READ_ONLY, {
-  [GUIDE_CHECK]: "Some steps have not been checked yet.",
+  [GUIDE_CHECK]: "Some steps have not been checked yet. Select a step to see it.",
 });
 
-function renderRunGuide(host, model, pattern, ref) {
+function _renderGuide(host, model, pattern, block) {
   if (!host) return;
-  const key = _ui.open;
-  const title = $("#step-detail-title");
-  let head = "", paras = [];
-  if (key === OUTSIDE) {
-    head = "Outside the transactions";
-    paras = [GUIDE_OUTSIDE];
-  } else if (key) {
-    const run = model.runs.find((r) => r.caseId === key);
-    const isPattern = !!(run && pattern.run && pattern.run.caseId === key);
-    head = run ? run.title + (run.label ? " (" + run.label + ")" : "") : "Transaction";
-    // No step yet and no other transaction to compare it with (or it is the
-    // first): the one act is adding the first step.
-    const firstStep = !!(run && !run.members.length && (!pattern.run || isPattern));
-    paras = firstStep ? [GUIDE_FIRST_STEP]
-      : isPattern || !pattern.run ? [RO.isReadOnly(State.getSession()) ? GUIDE_LOOK : _unchecked(model, pattern).length ? GUIDE_CHECK : GUIDE_PICK]
-        : RO.isReadOnly(State.getSession()) ? [GUIDE_LOOK] : [_guideOther(pattern.run.title)];
-    const diffs = run && !firstStep && !isPattern ? _runDiffs(ref, run) : null;
-    if (diffs && !RunDiff.differenceCount(diffs)) {
-      paras.unshift("It has no differences from " + pattern.run.title + ".");
-    }
-  } else {
-    paras = [model.runs.length ? "Pick a transaction on the left to see its steps." : "Pick a step on the left."];
-  }
-  if (title) title.textContent = head || "Steps";
+  const sess = State.getSession();
+  let text = !block || (!block.members.length && block.key !== OUTSIDE) ? GUIDE_FIRST_STEP
+    : block.key === OUTSIDE && model.runs.length ? GUIDE_OUTSIDE
+      : _unchecked(model, pattern).length ? GUIDE_CHECK : GUIDE_PICK;
   // Lane HV: a hand-off opened read only is looked at, not worked on (lane
   // MW: and so is a project open for editing in another window).
-  if (RO.isReadOnly(State.getSession())) {
-    const guides = RO.isOpenElsewhere(State.getSession()) ? GUIDE_ELSEWHERE : GUIDE_READ_ONLY;
-    paras = paras.map((p) => (p in guides ? guides[p] : p)).filter(Boolean);
-  }
-  host.innerHTML = '<div class="empty-pane run-guide">' + paras.map((p, i) =>
-    "<p" + (i ? ' class="meta"' : "") + ">" + escapeHtml(p) + "</p>").join("") + "</div>";
+  if (RO.isReadOnly(sess)) text = (RO.isOpenElsewhere(sess) ? GUIDE_ELSEWHERE : GUIDE_READ_ONLY)[text] || text;
+  host.innerHTML = '<div class="empty-pane run-guide"><p>' + escapeHtml(text) + "</p></div>";
+}
+
+/* ===== The map's own clicks (views/process-map.js) ======================= */
+
+/* The time of the box `name` on the map of the level at `names` that the
+   page works on: the transaction's on screen, else the first one. Moves the
+   page to that level. */
+function _stepOfBox(name, names) {
+  const model = _model();
+  const path = MapLinks.projectPath(names, _txs(model));
+  if (!path) return null;
+  if (!SPM.samePath(path, _levelPath(model))) State.setMapPath(path);
+  const at = _levelPath(model);
+  const same = (s) => _oneLine(mapNodeLabel(s)) === _oneLine(name);
+  const runs = _containers(model, at).filter((c) => c.run);
+  const sel = _findStep(State.getSelectedStepId());
+  if (sel && same(sel) && _containerOf(runs, sel.step_id)) return sel;
+  const open = _openKeyAt(at);
+  const list = runs.filter((c) => c.key === open).concat(runs);
+  for (const c of list) { const hit = c.visible.find(same); if (hit) return hit; }
+  return null;
+}
+function _oneLine(v) { return String(v || "").replace(/\s+/g, " ").trim(); }
+
+function _selectBox(name, names) {
+  const step = _stepOfBox(name, names);
+  if (!step) return null;
+  _showBlockOf(step.step_id, true);
+  State.setSelectedStepId(step.step_id);
+  renderStepsLevel();
+  return step;
+}
+
+function _initMap() {
+  ProcessMap.init({
+    onSelect: _selectBox,
+    onOpen: (name, names) => { const s = _stepOfBox(name, names); if (s) openSubProcessAction(s.step_id); },
+    onMenu: (name, names, x, y) => { const s = _stepOfBox(name, names); if (s) { _showBlockOf(s.step_id, true); showStepContextMenu(s.step_id, x, y); } },
+    onRename: (name, names, v) => { const s = _stepOfBox(name, names); if (s) inlineRenameStep(s.step_id, v, false); },
+    canRename: () => !RO.isReadOnly(State.getSession()),
+    mainName: () => _processName(),
+  });
+  const host = $("#map-message");
+  if (host) host.addEventListener("click", (e) => {
+    if (e.target.closest('[data-map-cta="mark-runs"]')) require("./overview-view.js").openMarkersInFlow();
+  });
+  for (const id of ["#tx-chips", "#process-line"]) if ($(id)) $(id).addEventListener("contextmenu", _probeMenu);
+  const view = $("#btn-process-view");
+  if (view) view.addEventListener("click", () => {
+    _setView(_view() === "list" ? "map" : "list");
+    renderStepsLevel();
+    const row = _view() === "list" && _rowFor(State.getSelectedStepId());
+    if (row) row.scrollIntoView({ block: "nearest" });
+  });
 }
 
 /* The readable name of an application token: RunsModel.readableApp. */
@@ -1152,8 +1302,8 @@ function _transcriptSaid(step) {
 /* What the step editor says about the step (2.0.1, the owner's review: each
    fact once, in words), from its own fields and interactions: the library
    code beside the name; the head's line of facts after the system (the
-   screen, where the step is, how long it took, in how many transactions it
-   happens: its map box's occurrences, step-panel.js); the Recorded line (how
+   screen, in how many transactions it happens: step-seen.js occurrences, how
+   long it took); the Recorded line (how
    many actions, where a draft ends: its end_reason and commit) and the
    description. */
 function stepFacts(step, interactionsById) {
@@ -1166,25 +1316,23 @@ function stepFacts(step, interactionsById) {
   const drafted = StepFacts.isDraftedDescription(step.description, datas);
   const runs = _model().runs;
   const loc = _locate(step.step_id);
-  const occ = StepPanel.occurrences(mapNodeLabel(step), runs, step, loc ? loc.path : []);
+  const occ = StepSeen.occurrences(mapNodeLabel(step), runs, step, loc ? loc.path : []);
   const inRuns = new Set(occ.filter((o) => o.run).map((o) => o.run.caseId)).size;
   // The step being marked (nothing after it yet) is open, not as long as the
   // rest of the video (the owner: "you always add steps sequentially").
   const open = _stepOpen(step);
   const took = open ? "" : StepFacts.duration(step.time_range);
-  const inAll = runs.length > 1 && inRuns ? "in " + inRuns + " of " + runs.length + " transactions" : "";
-  // Item 2 (lane D6): in two transactions or more the words are a link to
-  // the step panel's rows (step-editor.js occurrencesHtml), not a fact.
-  const occurrences = inRuns >= 2 && inAll ? { text: inAll, n: inRuns } : null;
-  const inN = occurrences ? "" : inAll;
+  const inN = runs.length > 1 && inRuns
+    ? (inRuns === runs.length ? "in all " + runs.length : "in " + inRuns + " of " + runs.length) + " transactions" : "";
+  // Where it is on the clock: on the Process page its Seen in chips say it.
+  const where2 = State.getLevel() === "flow" ? StepFacts.pointer(step, runs, origin) : "";
   // 2.0.3: a step whose time is the analyst's shows it as two fields.
   const timeHtml = _stepTimeHtml(step, runs, origin, took);
   return {
     // C21: a step named from the library shows its code beside its name.
     code: Library.codeOf(_library(), step),
-    facts: [where.screen, StepFacts.pointer(step, runs, origin), took ? "took " + took : open ? "open" : "", inN],
+    facts: [where.screen, inN, where2, took ? "took " + took : open ? "open" : ""],
     factsHtml: timeHtml ? [escapeHtml(where.screen || ""), timeHtml, escapeHtml(inN)].filter(Boolean).join(" · ") : "",
-    occurrences,
     // C26: the recorded fields of the step, from its recorded actions.
     recordedInfo: StepInfo.recordedRows(datas || [], (d) => {
       const w = SystemNames.whereData(d.process_name, d.window_title, _appNames());
@@ -1202,8 +1350,9 @@ function stepFacts(step, interactionsById) {
   };
 }
 
-/* The callbacks the per-step detail editor needs. The verbs that change the
-   step's shape are the toolbar's (_syncStepVerbs), the scissors excepted. */
+/* The callbacks the step card needs. The verbs that change the step's shape
+   are in its menu (Change this step: showStepContextMenu), the scissors
+   excepted. */
 function stepDetailCallbacks(selected, interactionsById) {
   const facts = stepFacts(selected, interactionsById);
   return {
@@ -1217,16 +1366,11 @@ function stepDetailCallbacks(selected, interactionsById) {
     onDoneBy: (stepId, text) => setDoneByAction(stepId, text),
     doneBy: { placeholder: StepScope.doneByPlaceholder(_manifest()), role: StepScope.recordingRole(_manifest()) },
     onSplitAt: (after) => { if (selected) splitStep(selected.step_id, after); },
-    onJumpToFlow: (step) => jumpToStepInFlow(step),
-    // Play: the step in the step panel's video (it opens the panel again
-    // when it was closed).
-    onWatchStep: (step) => watchStep(step),
-    // Item 2 (lane D6): "in N of M transactions" opens the step panel at the
-    // step, its rows one per transaction (a project without a video has no
-    // Play).
-    occurrences: facts.occurrences,
-    onShowOccurrences: (step) => StepPanel.showOccurrences(step),
-    recordingAvailable: !!(State.getSession() && State.getSession().recordingAvailable),
+    onChange: (step, x, y) => showStepContextMenu(step.step_id, x, y, true),
+    onOpenSub: (step) => openSubProcessAction(step.step_id),
+    // The step's own column on the Process page (views/step-seen.js).
+    shotsHost: State.getLevel() === "steps" ? $("#step-seen-shots") : null,
+    saidHost: State.getLevel() === "steps" ? $("#step-seen-said") : null,
     interactionsById,
     mergedAfterIndex: (selected && _mergedLine.stepId === selected.step_id) ? _mergedLine.after : null,
     code: facts.code, recorded: facts.recorded, description: facts.description, facts: facts.facts,
@@ -1267,28 +1411,10 @@ function stepDetailCallbacks(selected, interactionsById) {
     onFlowLinkWhen: (id, i, when) => _flowEdit(id, "change a link", (s) => StepFlow.setLinkWhen(s, i, when)),
     onFlowRemoveLink: (id, i) => _flowEdit(id, "remove a link", (s) => StepFlow.removeLink(s, i)),
     // C22: its place in the process.
-    onPlaceAfter: (id) => placeStepAfterAction(id),
     onBackToTime: (id) => backToTimeAction(id),
     // C19: a sub-process has no scissors (its steps are split, inside it).
     subProcess: SPM.isSubProcess(selected)
-      ? { count: selected.sub_steps.filter((x) => x && x.state !== "hidden").length, group: selected.group === true } : null,
-  };
-}
-
-/* Lane E-1: what the step panel needs to edit a step's name, system and
-   description where the video is, on the Timeline and the Map: the editor's
-   own handlers and rules (stepDetailCallbacks), so there is one save path
-   (a rename names the same drafted step in the other transactions, a pick
-   from the library, one undoable edit, a draft becoming edited). */
-function panelFieldCallbacks(step) {
-  const facts = stepFacts(step, _interactionsById());
-  return {
-    onRename: (stepId, name) => inlineRenameStep(stepId, name, false),
-    onDescription: describeStepAction,
-    picker: Library.pickerFor(_library(), facts.system, step),
-    onPickActivity: pickActivityAction,
-    derived: facts.derived,
-    description: facts.description,
+      ? { count: _subCount(selected), group: selected.group === true } : null,
   };
 }
 
@@ -1301,19 +1427,18 @@ function _keepsTyping(id) {
     /^exc-(when|then)-(\d+|new)$/.test(id);   // C27
 }
 
-/* Draw the step editor for `step` into `host`: the Steps level's pane
-   (#step-detail), or (lane PANE) the step opened in the Timeline's pane
+/* Draw the step card for `step` into `host`: the Process page's (#step-detail),
+   or (lane PANE) the step opened in the Timeline's pane
    (views/timeline-pane.js), with the same callbacks, so every field saves
    through the same handlers. One host holds the editor at a time (its parts
-   carry ids): drawn into another host, the Steps pane is emptied (Steps
-   draws it again when it shows). `extra` is laid over the callbacks (the
+   carry ids): drawn into another host, the page's is emptied (it draws it
+   again when it shows). `extra` is laid over the callbacks (the
    Timeline's pane: onTimeline, afterFactsHtml). The name or the description
    being typed in keeps what was typed and the cursor across a redraw (an
    autosave redraws the pane); leaving the field then saves it, as always. */
 function renderStepInto(host, step, extra, interactionsById) {
   if (!host || !step) return;
-  const steps = document.getElementById("step-detail");
-  if (steps && steps !== host) { steps.innerHTML = ""; delete steps.dataset.stepId; }
+  if (host.id !== "step-detail") _emptyCard();
   const active = document.activeElement;
   const typing = active && host.contains(active) && host.dataset.stepId === step.step_id && _keepsTyping(active.id)
     ? { id: active.id, value: active.value, start: active.selectionStart, end: active.selectionEnd } : null;
@@ -1329,60 +1454,6 @@ function renderStepInto(host, step, extra, interactionsById) {
     el.focus();
     try { el.setSelectionRange(typing.start, typing.end); } catch (_) { /* not a text field */ }
   }
-}
-
-/* 2.0.1 (the owner's review of the Steps page): the verbs that change a
-   step's shape are the toolbar's, acting on the selected step: Split...,
-   Merge with next, Hide step or Unhide, Open as a sub-process or Open
-   sub-process and Dissolve sub-process, and Delete on a step added by hand.
-   With two or more steps ticked the toolbar offers the verbs on the ticked
-   ones instead (syncMultiSelectButtons). A verb that cannot act is disabled
-   and says why in its title. */
-const VERB_TITLES = {
-  "btn-step-split": "Split this step: under Recorded, click the scissors where the first part ends (S)",
-  "btn-step-merge": "Merge this step with the next step of its transaction (M)",
-  "btn-step-make-sub": "Give this step its own steps, one per action recorded in it, in every transaction",
-};
-function _syncStepVerbs(selected) {
-  const bar = $("#step-verbs");
-  if (!bar) return;
-  bar.hidden = !selected || State.getMultiSelectedStepIds().size >= 2;
-  if (bar.hidden) return;
-  const states = stepVerbStates(selected);
-  for (const id of Object.keys(states)) applyVerbState($("#" + id), states[id]);
-}
-
-/* Lane PANE: what each verb on the selected step is for `selected`, keyed
-   by the Steps toolbar's ids: { show, why (the reason it cannot act, "" when
-   it can), title, label (when it changes) }. The Steps toolbar and the step
-   opened in the Timeline's pane read the same states. */
-function stepVerbStates(selected) {
-  const isSub = SPM.isSubProcess(selected);
-  const hidden = selected.state === "hidden";
-  const out = {};
-  const set = (id, show, why, title, label) => { out[id] = { show: !!show, why: why || "", title: why || title || VERB_TITLES[id] || "", label }; };
-  set("btn-step-split", !isSub, PdtSteps.splitBlocker(selected));
-  set("btn-step-merge", !isSub, "");
-  set("btn-step-hide", true, "", hidden ? "Bring this step back into the list"
-    : "Take this step out; Show hidden steps on its transaction lists it again.", hidden ? "Unhide" : "Hide step");
-  set("btn-step-make-sub", !isSub && !hidden && _inTransaction(selected), _oneAction(selected));
-  const count = isSub ? selected.sub_steps.filter((x) => x && x.state !== "hidden").length : 0;
-  set("btn-step-open-sub", isSub, "", "Show the " + _plural(count, "step", "steps") + " of this sub-process, in every transaction that goes through it");
-  set("btn-step-dissolve", isSub, "", selected.group === true
-    ? "Put its steps back in its place, in every transaction. Ctrl+Z undoes it."
-    : "Drop its sub-steps in every transaction; what you added to them moves to this step.");
-  set("btn-step-delete", selected.state === "manually_authored", "",
-    isSub && selected.group === true ? "Delete this sub-process you made, with its steps" : "Delete this step you added");
-  return out;
-}
-
-/* Show a verb's button as its state says (stepVerbStates). */
-function applyVerbState(b, st) {
-  if (!b || !st) return;
-  b.hidden = !st.show;
-  b.disabled = !!st.why;
-  b.title = st.title;
-  if (st.label) b.textContent = st.label;
 }
 
 /* Split where the analyst chooses (2.0.1): Recorded opens (and stays open,
@@ -1461,7 +1532,7 @@ function _flowFor(step) {
       missing: StepFlow.linkPlace(list, step, l, others).kind === "missing",
     })),
     choices: StepFlow.linkChoices(list, step, [...others].map(([value, name]) => ({ value, name })), numbers),
-    next: StepFlow.nextLine(list, step),
+    rows: _nextRows(step, places, place, path),
     // C22: where it comes in the process when that is not where its time
     // puts it, and the way back; read only offers neither.
     ..._placeLine(step),
@@ -1473,7 +1544,42 @@ function _placeLine(step) {
   const ro = RO.isReadOnly(State.getSession());
   const p = _placeOf(step.step_id);
   const text = p ? placedText(step, p.steps) : "";
-  return { placed: text, canBack: !ro && !!text && AC.hasTime(step), canPlace: !ro && step.state !== "hidden" };
+  return { placed: text, canBack: !ro && !!text && AC.hasTime(step) };
+}
+
+/* Where the process goes after `step`, as it was done: with the whole process
+   on screen in every transaction (or visit), the usual way first; with one
+   on screen, there. A way to a step that has a condition reads by it. The
+   decisions the analyst wrote are their own rows below (`links`). */
+function _nextRows(step, places, place, path) {
+  const node = mapNodeLabel(step);
+  const numbers = stepNumbersAt(path);
+  const written = new Set(StepFlow.links(step).map((l) => (l.to === "end" ? "" : mapNodeLabel(_findStep(l.to) || {}))));
+  const ways = new Map();
+  for (const c of _inAll() ? places : [place]) {
+    c.visible.forEach((s, i) => {
+      if (mapNodeLabel(s) !== node) return;
+      const next = c.visible[i + 1] || null;
+      const key = next ? mapNodeLabel(next) : "";
+      if (!ways.has(key)) ways.set(key, { next, key, in: new Set(), n: 0 });
+      const w = ways.get(key);
+      w.n++;
+      w.in.add(c.run.title);
+    });
+  }
+  const all = [...ways.values()].sort((a, b) => b.n - a.n);
+  const usual = all.length > 1 && all[0].n > all[1].n;
+  return all.filter((w, i) => i === 0 || !written.has(w.key)).map((w, i) => {
+    const cond = w.next ? StepFlow.onlyWhen(w.next) : "";
+    const num = w.next && numbers.get(w.next.step_id);
+    const titles = [...w.in];
+    return {
+      lead: all.length === 1 ? "Then" : i === 0 && usual ? "Usually" : cond ? "When " + cond
+        : titles.length > 2 ? "In " + titles.length + " transactions" : "In " + titles.join(" and "),
+      to: !w.next ? (path.length ? "The end of the sub-process" : "The end of the process")
+        : (num ? num + ". " : "") + (String(w.next.name || "").trim() || "(unnamed step)"),
+    };
+  });
 }
 
 /* The process's steps (one per map box) that the transaction `list` did
@@ -1659,7 +1765,7 @@ function _libraryToast(propagated, occurrences) {
   return "Named from the library." + (occurrences || propagated ? " " + _renamedToast(propagated, occurrences).replace(/^Renamed(\.| in every transaction:) ?/, "") : "");
 }
 
-/* C21: an activity picked in the step pane's name field names the step from
+/* C21: an activity picked in the step card's name field names the step from
    the library, even when the step already carries its name. One undoable
    edit. */
 async function pickActivityAction(stepId, activityId) {
@@ -1676,8 +1782,15 @@ async function pickActivityAction(stepId, activityId) {
   if (saved) toast(more ? "Named from the library. " + more : _libraryToast(r.propagated, r.occurrences), "success");
 }
 
-/* Start the inline rename of the selected step, when its row is on screen. */
+/* Start the rename of the selected step: in its row in the list, else (the
+   map, the Timeline's pane) in the card's name field. */
 function beginRenameOnSelected() {
+  const page = $("#session-layout-steps");
+  if (State.getLevel() !== "steps" || (page && page.dataset.view === "map")) {
+    const field = document.getElementById("step-name");
+    if (field && !field.readOnly) { field.focus(); field.select(); }
+    return;
+  }
   const row = _rowFor(State.getSelectedStepId());
   const nameEl = row && row.querySelector(".step-name");
   if (!nameEl) return;
@@ -1755,16 +1868,18 @@ function _counts(step) {
 /* C19: what a sub-process cannot take, in one line. */
 const SUBPROCESS_NO_MERGE = "A sub-process is not merged or split: dissolve it first, or work on its steps inside.";
 
-/* The row below a step in the block of the level shown (hidden rows count
-   when they show). */
+/* The row below a step in the block shown (hidden rows count when they
+   show); on the Timeline, the next step of its transaction. */
 function _nextRow(stepId) {
   const model = _model();
   const path = _levelPath(model);
-  if (!path.length) return RunsModel.nextInGroup(model, stepId, _ui.showHidden);
-  const c = _containerOf(_containers(model, path), stepId);
+  const blocks = _blocks(model, path);
+  const c = _inAll() ? blocks[0] : _containerOf(blocks.filter((b) => b.key !== ALL), stepId);
   if (!c) return null;
   const list = _ui.showHidden ? c.members : c.visible;
-  const i = list.findIndex((s) => s.step_id === stepId);
+  const step = _findStep(stepId);
+  let i = list.findIndex((s) => s.step_id === stepId);
+  if (i < 0 && c.key === ALL && step) i = list.findIndex((s) => mapNodeLabel(s) === mapNodeLabel(step));
   return i >= 0 && i < list.length - 1 ? list[i + 1] : null;
 }
 
@@ -1797,40 +1912,52 @@ async function deleteStep(stepId) {
     danger: true,
   } : {
     title: "Delete step?",
-    message: step ? `Delete step "${step.name || "(unnamed)"}"?` : "Delete this step?",
+    message: step ? `Delete step "${step.name || "(unnamed)"}"${_inWords(_reach(step))}?` : "Delete this step?",
     detail: "You added this step by hand. Ctrl+Z restores it.",
     okLabel: "Delete",
     danger: true,
   });
-  if (!ok) return;
-  if (step && step.state !== "hidden" && _counts(step)) {
-    const f = _removalFix(step.state);
-    RunsModel.recordFix(anno, _model().runs, step.case_id, f.kind, f.delta);
+  if (!ok || !step) return;
+  // With the whole process on screen, every time it was done goes: the ones
+  // added by hand are deleted, one the recorder drafted is hidden.
+  const times = _reach(step);
+  const gone = times.filter((s) => s.state === "manually_authored" || s === step);
+  const hide = times.filter((s) => !gone.includes(s));
+  const runs = _model().runs;
+  for (const s of times) {
+    if (s.state === "hidden" || !_counts(s)) continue;
+    const f = _removalFix(s.state);
+    RunsModel.recordFix(anno, runs, s.case_id, f.kind, f.delta);
   }
-  // The owner: "you always add steps sequentially": a step of the analyst's
-  // taken out gives its time back to the step before it, as before it was
-  // added (time-edits.js handBack).
-  const loc = _locate(stepId);
-  const back = loc && !loc.parent && AC.stepTimeMovable(step)
-    ? TE.handBack(_mainSpans(anno.steps, (s) => AC.stepTimeMovable(s)), _span(step), _markerMoments()) : null;
+  const ids = gone.map((s) => s.step_id);
   // C22: the steps placed after it keep their place.
-  _handOver([stepId]);
-  if (step) _dropAddedShots(anno, new Set(SPM.allSteps([step]).map((s) => s.step_id)));
-  const taken = SPM.removeSteps(anno.steps, [stepId]);
-  if (back) {
-    const prev = anno.steps.find((s) => s && s.step_id === back.id);
-    prev.time_range = { start: prev.time_range.start, end: new Date(back.endMs).toISOString() };
-    AC.markEdited(prev);
+  _handOver(times.map((s) => s.step_id));
+  _dropAddedShots(anno, new Set(SPM.allSteps(gone).map((s) => s.step_id)));
+  RunsModel.hideSteps(hide);
+  const taken = [];
+  for (const s of gone) {
+    // The owner: "you always add steps sequentially": a step of the analyst's
+    // taken out gives its time back to the step before it, as before it was
+    // added (time-edits.js handBack).
+    const loc = _locate(s.step_id);
+    const back = loc && !loc.parent && AC.stepTimeMovable(s)
+      ? TE.handBack(_mainSpans(anno.steps, (x) => AC.stepTimeMovable(x)), _span(s), _markerMoments()) : null;
+    taken.push(...SPM.removeSteps(anno.steps, [s.step_id]));
+    if (back) {
+      const prev = anno.steps.find((x) => x && x.step_id === back.id);
+      prev.time_range = { start: prev.time_range.start, end: new Date(back.endMs).toISOString() };
+      AC.markEdited(prev);
+    }
   }
   // C17: the links that went to it go too (Ctrl+Z brings both back).
-  const dropped = StepFlow.dropLinksTo(anno.steps, [stepId], taken).length;
-  if (State.getSelectedStepId() === stepId) State.setSelectedStepId(null);
+  const dropped = StepFlow.dropLinksTo(anno.steps, times.map((s) => s.step_id), taken).length;
+  if (ids.includes(State.getSelectedStepId())) State.setSelectedStepId(null);
   await persistAnnotations(anno, 'delete step');
-  toast(dropped ? "Step deleted. " + _linksDroppedText(dropped, false) : "Step deleted", "success");
+  toast("Step deleted" + _inWords(times) + (dropped ? ". " + _linksDroppedText(dropped, false) : ""), "success");
 }
 
 /* Toggle a step's "hidden" state. Hidden steps drop out of the list (unless
-   the run's "Show hidden steps" is on) and survive re-analyze via
+   "Show hidden steps" is on) and survive re-analyze via
    _merge_steps. The pre-hide state is stashed on `_prev_state` so unhiding
    restores it. On the pattern run, hiding a draft counts as a drop and
    unhiding it takes the drop back. */
@@ -1841,42 +1968,46 @@ async function toggleStepHidden(stepId) {
   const step = loc && loc.step;
   if (!step) return;
   const runs = _model().runs;
-  const counts = _counts(step);
+  const times = _reach(step);
   if (step.state === "hidden") {
-    const prev = step._prev_state || "auto_suggested";
-    const f = _removalFix(prev);
-    if (counts) RunsModel.recordFix(anno, runs, step.case_id, f.kind, -f.delta);
-    step.state = prev;
-    delete step._prev_state;
+    for (const s of times) {
+      const prev = s._prev_state || "auto_suggested";
+      const f = _removalFix(prev);
+      if (_counts(s)) RunsModel.recordFix(anno, runs, s.case_id, f.kind, -f.delta);
+      s.state = prev;
+      delete s._prev_state;
+    }
     await persistAnnotations(anno, "unhide step");
-    toast("Step restored", "success");
+    toast("Step restored" + _inWords(times), "success");
   } else {
-    const f = _removalFix(step.state);
-    if (counts) RunsModel.recordFix(anno, runs, step.case_id, f.kind, f.delta);
     // C22: a hidden step is no step another comes after: the steps placed
     // after it keep their place.
-    _handOver([stepId]);
-    step._prev_state = step.state;
-    step.state = "hidden";
+    _handOver(times.map((s) => s.step_id));
+    for (const s of times) {
+      const f = _removalFix(s.state);
+      if (_counts(s)) RunsModel.recordFix(anno, runs, s.case_id, f.kind, f.delta);
+      s._prev_state = s.state;
+      s.state = "hidden";
+    }
     // C17: the links that went to it go too, in the same edit.
-    const dropped = StepFlow.dropLinksTo(anno.steps, [stepId]).length;
-    if (State.getSelectedStepId() === stepId && !_ui.showHidden) State.setSelectedStepId(null);
+    const dropped = StepFlow.dropLinksTo(anno.steps, times.map((s) => s.step_id)).length;
+    if (times.some((s) => s.step_id === State.getSelectedStepId()) && !_ui.showHidden) State.setSelectedStepId(null);
     await persistAnnotations(anno, "hide step");
     const linksText = dropped ? " " + _linksDroppedText(dropped, false) : "";
-    // Item 2: a draft hidden in the pattern run is offered for every run
-    // (at the main level, where the drafts of the other runs are).
+    // Item 2: a draft hidden in the pattern run alone is offered for every
+    // run (at the main level, where the drafts of the other runs are).
     const p = RunsModel.patternRun(anno, runs);
-    const others = p.run && step.case_id === p.run.caseId && loc.depth === 0
+    const others = times.length === 1 && p.run && step.case_id === p.run.caseId && loc.depth === 0
       ? RunsModel.sameKeyDraftsElsewhere(_model(), p.run.caseId, step.draft_key) : [];
     // C19: a sub-process hides with its steps.
     const inside = SPM.isSubProcess(step) ? SPM.descendants(step).length : 0;
-    const what = inside ? "Sub-process hidden with its " + _plural(inside, "step", "steps") + "." : "Step hidden.";
+    const what = (inside ? "Sub-process hidden with its " + _plural(inside, "step", "steps") : "Step hidden") + _inWords(times) + ".";
     if (others.length) {
       toast(what + linksText + " " + _plural(RunsModel.runCount(others), "other transaction has", "other transactions have") +
         " the same drafted step.", "success",
         { action: { label: "Hide in all transactions", act: "hide-all-runs", onClick: () => hideInAllRuns(stepId) } });
     } else {
-      toast(what + (linksText || ' "Show hidden steps" on its transaction lists it again.'), "success");
+      toast(what + (linksText || ' "Show hidden steps" lists it again.'), "success");
     }
   }
 }
@@ -1920,19 +2051,35 @@ async function splitStep(stepId, after) {
     beginSplit(stepId);
     return;
   }
-  const mid = after + 1;
-  const firstIds = ids.slice(0, mid);
-  const secondIds = ids.slice(mid);
-  const interMap = Object.fromEntries(State.getSession().events.filter(e => e.type === "interaction").map(e => [e.event_id, e]));
-  const firstEvents = firstIds.map(id => interMap[id]).filter(Boolean);
-  const secondEvents = secondIds.map(id => interMap[id]).filter(Boolean);
-  if (!firstEvents.length || !secondEvents.length) {
+  // With the whole process on screen the same step is split after the same
+  // action in the other transactions (found before anything changes).
+  const others = _sameSplits(s, after);
+  const done = _splitAt(anno, s, after);
+  if (!done) {
     toast("This step could not be split: the actions recorded in it are not in this project.", "error");
     return;
   }
+  const split = [done].concat(others.map((o) => _splitAt(anno, o.step, o.after)).filter(Boolean));
+  if (State.getSelectedStepId() !== stepId) State.setSelectedStepId(stepId);
+  const whole = _reach(s).length - split.length;
+  await persistAnnotations(anno, 'split step');
+  toast("Step split" + _inWords(split) + (whole > 0 ? ". " + _plural(whole, "time", "times") + " it was done otherwise and stays whole." : ""), "success");
+}
+
+/* Cut `s` after its action `after`, in its list: the first part, or null when
+   its actions are not in the project. */
+function _splitAt(anno, s, after) {
+  const loc = _locate(s.step_id);
+  const ids = (s.evidence || {}).interaction_event_ids || [];
+  const firstIds = ids.slice(0, after + 1);
+  const secondIds = ids.slice(after + 1);
+  const interMap = _interactionsById();
+  const firstEvents = firstIds.map(id => interMap[id]).filter(Boolean);
+  const secondEvents = secondIds.map(id => interMap[id]).filter(Boolean);
+  if (!loc || !firstEvents.length || !secondEvents.length) return null;
   if (_counts(s)) RunsModel.recordFix(anno, _model().runs, s.case_id, "split");
   // G-4: splitting an already-split step must not stack suffixes
-  // ("X (split 1) (split 1)") — strip any existing artifact first.
+  // ("X (split 1) (split 1)"): strip any existing artifact first.
   const baseName = stripSplitSuffix(s.name);
   // Neither half is one draft any more: no draft identity (a rename of a
   // half is not remembered under the whole draft's key). A step the analyst
@@ -1953,8 +2100,29 @@ async function splitStep(stepId, after) {
   StepExc.splitExceptions(first, second);   // C27: the exceptions too
   loc.list.splice(loc.list.indexOf(s), 1, first, second);
   _splitPlace(first, second, true);   // C22
-  await persistAnnotations(anno, 'split step');
-  toast("Step split", "success");
+  return first;
+}
+
+/* The other times of `s` an act reaches (_reach) that have the action it is
+   split after, and something after it: [{ step, after }]. The action is found
+   by its key (sub-process-verbs.js draftSubSteps, one per recorded action),
+   the same one in order when a step repeats it. */
+function _sameSplits(s, after) {
+  const inter = _interactionsById();
+  const actions = (x) => SPV.draftSubSteps(x, inter, { newId: cryptoRandomId })
+    .map((a) => ({ key: a.action_key, last: a.evidence.interaction_event_ids.slice(-1)[0] }));
+  const own = actions(s);
+  const at = own.findIndex((a) => a.last === s.evidence.interaction_event_ids[after]);
+  if (at < 0) return [];
+  const nth = own.slice(0, at + 1).filter((a) => a.key === own[at].key).length;
+  const out = [];
+  for (const o of _reach(s)) {
+    if (o === s || PdtSteps.splitBlocker(o)) continue;
+    const hit = actions(o).filter((a) => a.key === own[at].key)[nth - 1];
+    const i = hit ? o.evidence.interaction_event_ids.indexOf(hit.last) : -1;
+    if (i >= 0 && i < o.evidence.interaction_event_ids.length - 1) out.push({ step: o, after: i });
+  }
+  return out;
 }
 
 /* "Add step here" from the Flow video playhead -- always adds a step,
@@ -2062,7 +2230,7 @@ function _stepAt(t, dry) {
     if (own) {
       second.case_id = runAt(t, own.after.endMs);
       // Lane E-1: marked one after another, the new step is the next step,
-      // written afresh in the step panel: it takes none of what was written
+      // written afresh in its card: it takes none of what was written
       // on the step before it (its description, its library activity, its
       // screenshot choices, its waste flag, the label its name gave it, which
       // would put it in that step's map box and panel). Its system stays.
@@ -2141,7 +2309,7 @@ function _splitPlace(first, second, together) {
 }
 
 /* 2.0.3 (a process manager's report): a step's start or end dragged on the
-   Timeline or typed in Steps, and with it the side of a step back to back
+   Timeline or typed in Process, and with it the side of a step back to back
    with it. `changes` = [{ stepId, startMs, endMs, place }], each a step no
    recorded action times (AC.stepTimeMovable), or with `place` a step without
    a time given one (AC.stepTimePlaceable). A step of the main level then
@@ -2285,7 +2453,7 @@ async function showStepAt(stepId, atMs, opts) {
   return true;
 }
 
-/* ---- Times typed in Steps (2.0.3) ------------------------------------------
+/* ---- Times typed in Process (2.0.3) ------------------------------------------
    A process manager's report: a transaction started a few pixels after the
    step it was meant to hold, and neither could be moved or given a time.
    The selected step's line of facts shows its start and end as fields when
@@ -2704,24 +2872,37 @@ function _carryMerge(anno, runs, model, merged, idMap) {
   return RunsModel.runCount(stretches);
 }
 
-async function commitMerge(anno, toMerge, undoLabel) {
+/* `also`: the same steps in the other transactions (lists like `toMerge`),
+   merged in the same edit under the same name, so they are one step. */
+async function commitMerge(anno, toMerge, undoLabel, also) {
   const model = _model();
-  // C19: below the main level the merged step takes the first step's place
-  // in its list; the counter and the carry are the main level's.
-  const loc = _locate(toMerge[0].step_id);
-  const main = !loc || loc.depth === 0;
-  if (main) RunsModel.recordFix(anno, model.runs, toMerge[0].case_id, "merge");
-  const merged = mergeStepObjects(toMerge);
-  const mergedIds = new Set(toMerge.map(s => s.step_id));
-  if (main) {
-    anno.steps = anno.steps.filter(s => !mergedIds.has(s.step_id));
-    anno.steps.push(merged);
-  } else {
-    loc.list.splice(loc.list.indexOf(toMerge[0]), 0, merged);
-    SPM.removeSteps(anno.steps, mergedIds);
-  }
-  const idMap = new Map([...mergedIds].map((id) => [id, merged.step_id]));
-  const carriedRuns = main ? _carryMerge(anno, model.runs, model, merged, idMap) : 0;
+  const idMap = new Map();
+  let name = null, main = true;
+  const fold = (list) => {
+    // C19: below the main level the merged step takes the first step's place
+    // in its list; the counter and the carry are the main level's.
+    const loc = _locate(list[0].step_id);
+    main = !loc || loc.depth === 0;
+    if (main) RunsModel.recordFix(anno, model.runs, list[0].case_id, "merge");
+    const m = mergeStepObjects(list);
+    if (name) m.name = name;
+    const ids = new Set(list.map((s) => s.step_id));
+    if (main) {
+      anno.steps = anno.steps.filter((s) => !ids.has(s.step_id));
+      anno.steps.push(m);
+    } else {
+      loc.list.splice(loc.list.indexOf(list[0]), 0, m);
+      SPM.removeSteps(anno.steps, ids);
+    }
+    for (const id of ids) idMap.set(id, m.step_id);
+    return m;
+  };
+  const merged = fold(toMerge);
+  name = merged.name;
+  for (const list of also || []) fold(list);
+  // On the Timeline there is no whole process to act on: a merge of drafts in
+  // the first transaction reaches the same drafts of the others (item 2).
+  const carriedRuns = main && !also && State.getLevel() === "flow" ? _carryMerge(anno, model.runs, model, merged, idMap) : 0;
   // Lane E-1: the screenshots added to a merged step go to the step it
   // became part of.
   for (const x of Array.isArray(anno.analyst_screenshots) ? anno.analyst_screenshots : []) {
@@ -2755,9 +2936,45 @@ function _mergeApart(members) {
     "it says into the other step's Description." : "";
 }
 
-/* The one-line toast of a merge that carried to other runs (item 2). */
-function _carriedToast(carriedRuns) {
-  return "Merged here and in " + _plural(carriedRuns, "other transaction", "other transactions") + ". Ctrl+Z undoes it.";
+/* The one-line toast of a merge that reached other transactions. */
+function _carriedToast(otherRuns) {
+  return "Merged in " + (otherRuns + 1) + " transactions. Ctrl+Z undoes it.";
+}
+
+/* Where the steps `rows` (rows of the whole process) are merged: in each
+   transaction, or visit, every time it did them all (RunsModel.timesOfAll).
+   { sets, left (how many did them all, but were merged nowhere) }. */
+function _mergeSets(rows, inRow) {
+  const nodes = rows.map(mapNodeLabel);
+  const loc = _locate(rows[0].step_id);
+  const sets = [];
+  let left = 0;
+  for (const c of _containers(_model(), loc ? loc.path : [])) {
+    if (!c.run) continue;
+    const v = c.visible, names = v.map(mapNodeLabel);
+    const here = RunsModel.timesOfAll(names, nodes, inRow).map((at) => at.map((i) => v[i]))
+      .filter((set) => !set.some(SPM.isSubProcess) && !_mergeApart(set));
+    sets.push(...here);
+    if (!here.length && nodes.every((n) => names.includes(n))) left++;
+  }
+  return { sets, left };
+}
+
+/* The merge of rows of the whole process, one edit in every transaction;
+   resolves commitMerge's result, or null when it said why there was none. */
+async function _mergeInAll(anno, rows, inRow, undoLabel) {
+  const { sets, left } = _mergeSets(rows, inRow);
+  if (!sets.length) {
+    toast(left ? "These steps never follow one another in a transaction, so they were not merged."
+      : "No transaction does all of these steps, so they were not merged.", "error");
+    return null;
+  }
+  const sel = State.getSelectedStepId();
+  sets.sort((a, b) => b.some((s) => s.step_id === sel) - a.some((s) => s.step_id === sel));
+  const r = await commitMerge(anno, sets[0], undoLabel, sets.slice(1));
+  toast((sets.length > 1 ? "Merged" + _inWords(sets.map((x) => x[0])) : 'Merged into "' + r.merged.name + '"') +
+    (left ? ", not in " + left + " where another step lies between them" : "") + ". Ctrl+Z undoes it." + _selfLinksText(r.selfLinks), "success");
+  return Object.assign(r, { first: sets[0][0] });
 }
 
 /* C17: a merge that dropped links between its own steps says so. */
@@ -2780,6 +2997,12 @@ async function mergeStepWithNext(stepId) {
   if (!next) { toast("This is the last step of its transaction: there is no next step to merge with.", "error"); return; }
   if (SPM.isSubProcess(step) || SPM.isSubProcess(next)) { toast(SUBPROCESS_NO_MERGE, "error"); return; }
   const toMerge = [step, next];
+  if (_inAll()) {
+    const all = await _mergeInAll(anno, toMerge, true, "merge step with next");
+    const n = all ? ((all.first.evidence && all.first.evidence.interaction_event_ids) || []).length : 0;
+    if (n) { _mergedLine = { stepId: all.merged.step_id, after: n - 1 }; renderStepsLevel(); }
+    return;
+  }
   const apart = _mergeApart(toMerge);
   if (apart) { toast(apart, "error"); return; }
   const firstCount = ((step.evidence && step.evidence.interaction_event_ids) || []).length;
@@ -2800,6 +3023,13 @@ async function mergeSelectedSteps() {
   const multi = State.getMultiSelectedStepIds();
   if (!multi || multi.size < 2) { toast("Tick 2+ steps to merge", "error"); return; }
   const anno = ensureAnnoShape(State.getSession().annotations);
+  if (_inAll()) {
+    const model = _model();
+    const rows = _blocks(model, _levelPath(model))[0].members.filter((s) => multi.has(s.step_id));
+    if (rows.some(SPM.isSubProcess)) { toast(SUBPROCESS_NO_MERGE, "error"); return; }
+    if (rows.length > 1 && await _mergeInAll(anno, rows, false, "merge selected steps")) { multi.clear(); syncMultiSelectButtons(); }
+    return;
+  }
   const ticked = SPM.allSteps(anno.steps).filter(s => multi.has(s.step_id));
   // Below the main level (C19) steps that start together keep their order.
   const toMerge = ticked.some((s) => (_locate(s.step_id) || {}).depth) ? SPM.inOrder(ticked) : ticked.sort(RunsModel.byStart);
@@ -2838,8 +3068,6 @@ function syncMultiSelectButtons() {
   if (merge && n >= 2) merge.textContent = "Merge " + n + " selected";
   const group = $("#btn-group-selected");
   if (group && n >= 2) group.textContent = "Group " + n + " into a sub-process…";
-  const bar = $("#step-verbs");
-  if (bar && n >= 2) bar.hidden = true;
   // Item 5: the ticked drafted steps are hidden, the added ones deleted; the
   // button says which.
   const del = $("#btn-delete-selected-steps");
@@ -2863,13 +3091,14 @@ function _removalSplit(ids) {
   };
 }
 
-/* "+ Add step" (C16): a step added by hand has no time (a time range is read
-   as measured). It goes into the open run (else the implicit run of a
-   session without a recording, else outside the runs), right after the
-   selected step, or at the end; its `order` places it among the run's steps
+/* Add step (C16): a step added by hand has no time (a time range is read
+   as measured). It goes into the transaction shown, or every one with the
+   whole process on screen (else the implicit run of a session without a
+   recording, else outside the runs), right after the selected step, or at the
+   end; its `order` places it among the run's steps
    without a time, and (C22, 2.0.5) after a selected step that has a time it
    is placed right after that step, not after every step with a time. The
-   Timeline's + Step places one at the video playhead. */
+   Timeline's Add step places one at the video playhead. */
 async function addManualStep() {
   if (!State.getSession() || RO.isReadOnly(State.getSession())) return;
   const name = await promptModal({ title: "Add step", message: "Name this step", placeholder: "For example: Search customer in CRM", okLabel: "Add step" });
@@ -2880,29 +3109,46 @@ async function addManualStep() {
   toast("Step added", "success");
 }
 
-/* The steps + Add step makes, into `anno` (not saved): `entries` ([{ name,
-   description }]) one after another where + Add step puts one, each after
-   the one before as if it had been selected (lane E1: Paste notes... makes
-   many at once by this one rule). The last one made is selected; returns
-   the steps made, in order. */
+/* The steps Add step makes, into `anno` (not saved): `entries` ([{ name,
+   description }]) one after another where Add step puts one, each after the
+   one before as if it had been selected (lane E1: Paste notes... makes many
+   at once by this one rule). With the whole process on screen they are added
+   in every transaction that has the selected step, right after it (none
+   selected: at the end of every one). The last one made is selected; returns
+   the steps made in the transaction on screen (or the first one), in order. */
 function _addManualSteps(anno, entries) {
   const model = _model();
   const path = _levelPath(model);
-  const made = [];
-  if (path.length) {
-    for (const e of entries) {
-      const s = _addSubStep(anno, model, path, e.name);
-      if (!s) break;
-      if (e.description) s.description = e.description;
-      made.push(s);
-    }
-    return made;
+  const open = _openKeyAt(path);
+  const sel = _findStep(State.getSelectedStepId());
+  const runs = _containers(model, path).filter((c) => c.run);
+  let places;
+  if (_inAll()) {
+    const at = (c) => c.members.find((s) => s === sel) || c.visible.find((s) => mapNodeLabel(s) === mapNodeLabel(sel)) || null;
+    places = runs.map((c) => ({ c, after: sel ? at(c) : null })).filter((x) => !sel || x.after);
+  } else if (path.length) {
+    const c = runs.find((x) => x.key === open) || runs[0];
+    places = c ? [{ c, after: c.members.includes(sel) ? sel : null }] : [];
+  } else {
+    const run = model.runs.find((r) => r.caseId === open);
+    const caseId = run ? run.caseId : open === OUTSIDE ? null : AC.implicitRunId(State.getSession().stats);
+    const members = (caseId ? ((model.runs.find((r) => r.caseId === caseId) || {}).members || []) : model.outside);
+    places = [{ c: { members, caseId }, after: members.includes(sel) ? sel : null }];
   }
-  const open = model.runs.find((r) => r.caseId === _ui.open);
-  const caseId = open ? open.caseId : _ui.open === OUTSIDE ? null : AC.implicitRunId(State.getSession().stats);
-  const members = (caseId ? ((model.runs.find((r) => r.caseId === caseId) || {}).members || []) : model.outside).slice();
-  let after = members.find((s) => s.step_id === State.getSelectedStepId()) || null;
-  for (const e of entries) {
+  let first = [];
+  for (const { c, after } of places) {
+    const made = path.length ? _addSubSteps(anno, c, after, entries) : _addMainSteps(anno, model, c, after, entries);
+    if (!first.length || (sel && c.members.includes(sel))) first = made;
+  }
+  if (first.length) State.setSelectedStepId(first[first.length - 1].step_id);
+  if (!path.length && open === undefined && places[0] && places[0].c.caseId) _openGroup(places[0].c.caseId);
+  return first;
+}
+
+function _addMainSteps(anno, model, c, after, entries) {
+  const caseId = c.run ? c.run.caseId : c.caseId || null;
+  const members = c.members.slice();
+  return entries.map((e) => {
     const step = makeStep(e.name, null, null, [], caseId);
     if (e.description) step.description = e.description;
     AC.placeUntimed(members, step, after);
@@ -2910,12 +3156,27 @@ function _addManualSteps(anno, entries) {
     anno.steps.push(step);
     members.push(step);
     _placeNewAfter(step, after);
-    made.push(step);
     after = step;
-  }
-  if (caseId && _ui.open !== caseId) _openGroup(caseId);
-  if (made.length) State.setSelectedStepId(made[made.length - 1].step_id);
-  return made;
+    return step;
+  });
+}
+
+/* Inside a sub-process (C19): steps without a time in the visit `c`, right
+   after `after` (in its list) or at the end of the visit; they belong to the
+   visit's transaction. Not a fix of the main level. (The Timeline's Add step
+   puts one at the video's playhead, with its time, lane FX2.) */
+function _addSubSteps(anno, c, after, entries) {
+  return entries.map((e) => {
+    const loc = after ? SPM.findStep(anno.steps, after.step_id) : null;
+    const parent = (loc && loc.parent) || c.parents[c.parents.length - 1];
+    const step = makeStep(e.name, null, null, [], parent.case_id != null ? parent.case_id : null);
+    if (e.description) step.description = e.description;
+    AC.placeUntimed(parent.sub_steps, step, after);
+    parent.sub_steps.push(step);
+    _placeNewAfter(step, after);
+    after = step;
+    return step;
+  });
 }
 
 /* Paste notes... (lane E1): one dialog takes the notes the analyst already
@@ -2961,27 +3222,6 @@ async function pasteNotes() {
   toast("Added " + NotesPaste.summary(parsed) + ". Ctrl+Z takes it all back.", "success");
 }
 
-/* + Add step inside a sub-process (C19): a step without a time in the open
-   visit, right after the selected step (in its list) or at the end of the
-   visit; it belongs to the visit's transaction. Not a fix of the main level.
-   (The Timeline's + Step puts one at the video's playhead, with its time,
-   lane FX2.) */
-function _addSubStep(anno, model, path, name) {
-  const containers = _containers(model, path);
-  const c = containers.find((x) => x.key === _ui.levelOpen) || containers[0];
-  if (!c) return null;
-  const sel = State.getSelectedStepId();
-  const selLoc = sel && c.members.some((s) => s.step_id === sel) ? SPM.findStep(anno.steps, sel) : null;
-  const parent = (selLoc && selLoc.parent) || c.parents[c.parents.length - 1];
-  const step = makeStep(name, null, null, [], parent.case_id != null ? parent.case_id : null);
-  AC.placeUntimed(parent.sub_steps, step, selLoc ? selLoc.step : null);
-  parent.sub_steps.push(step);
-  _placeNewAfter(step, selLoc ? selLoc.step : null);
-  _ui.levelOpen = c.key;
-  State.setSelectedStepId(step.step_id);
-  return step;
-}
-
 /* C22: a step added without a time right after `after`, when `after` is
    ordered by a time or a placement (a step without one follows the steps
    without a time by its `order`): it is placed there. */
@@ -3011,6 +3251,7 @@ async function moveStep(stepId, delta) {
   const step = loc && loc.step;
   if (!step) return false;
   if (step.state === "hidden") { toast("A hidden step has no place in the process: unhide it first."); return false; }
+  if (_inAll()) return _moveInAll(anno, step, delta);
   const model = _model();
   const key = RunsModel.groupKeyOf(step, model.runs);
   // C19: below the main level a step moves in the list that holds it.
@@ -3047,7 +3288,63 @@ async function moveStep(stepId, delta) {
   return true;
 }
 
-/* Alt+Up / Alt+Down on the Steps level: move the selected step when its row
+/* The step `step` put right after `anchor` (null: first) in its own
+   transaction's order, by the fewest placements (step-order.js). False when it
+   is there already. */
+function _putAfter(step, anchor) {
+  const p = _placeOf(step.step_id);
+  const was = StepOrder.processOrder(p.steps);
+  const order = was.filter((s) => s !== step);
+  const k = anchor ? order.indexOf(anchor) + 1 : 0;
+  if (anchor && !k) return false;
+  order.splice(k, 0, step);
+  if (order.every((s, i) => s === was[i])) return false;
+  for (const s of StepOrder.deriveOrder(p.steps, order, { moved: step, canBeFree: _canBeFree(p.main, _model().runs) })) AC.markEdited(s);
+  return true;
+}
+
+/* For each transaction (or visit) that did `step`: its time of it, and its
+   time of `other`, null when it never did it. */
+function _pairsOf(step, other) {
+  const loc = _locate(step.step_id);
+  const out = [];
+  for (const c of _containers(_model(), loc ? loc.path : [])) {
+    const at = (x) => c.visible.find((s) => s === x) || c.visible.find((s) => mapNodeLabel(s) === mapNodeLabel(x)) || null;
+    const mine = c.run ? at(step) : null;
+    if (mine) out.push({ step: mine, other: other ? at(other) : null });
+  }
+  return out;
+}
+
+/* Two steps no transaction does both of have no order between them. */
+const NO_ORDER = "No transaction does both of these steps, so the process has no order between them.";
+
+/* Move a step past its neighbour in the whole process: in every transaction
+   that did both. */
+async function _moveInAll(anno, step, delta) {
+  const model = _model();
+  const rows = _blocks(model, _levelPath(model))[0].visible;
+  const j = rows.indexOf(step) + delta;
+  if (j < 0 || j >= rows.length) {
+    toast(delta < 0 ? "It cannot move further up: it is first." : "It cannot move further down: it is last.");
+    return false;
+  }
+  const pairs = _pairsOf(step, rows[j]).filter((x) => x.other);
+  if (!pairs.length) { toast(NO_ORDER, "error"); return false; }
+  let moved = 0;
+  for (const x of pairs) {
+    const order = StepOrder.processOrder(_placeOf(x.step.step_id).steps);
+    const i = order.indexOf(x.step), k = order.indexOf(x.other);
+    if (delta < 0 ? i < k : i > k) continue;   // on that side of it already
+    if (_putAfter(x.step, delta > 0 ? x.other : order[k - 1] || null)) moved++;
+  }
+  if (!moved) return false;
+  try { await persistAnnotations(anno, delta < 0 ? "move step up" : "move step down"); } catch (_) { return false; }
+  toast("Moved" + _inWords(pairs.map((x) => x.step)) + "; on the Timeline it stays where it was shown.", "success");
+  return true;
+}
+
+/* Alt+Up / Alt+Down on the Process page: move the selected step when its row
    is on screen. Returns true when the key was used. */
 function moveSelectedStep(delta) {
   const sid = visibleSelectedStepId();
@@ -3066,6 +3363,14 @@ function moveSelectedStep(delta) {
 function _placeChoices(step) {
   const p = _placeOf(step.step_id);
   if (!p) return [];
+  if (_inAll()) {
+    const m = _model();
+    const rows = _blocks(m, _levelPath(m))[0].visible;
+    const nums = stepNumbersAt(_levelPath(m));
+    return [{ label: p.main ? "In the process" : "In this sub-process", items: [{ value: "first:", label: "First" }]
+      .concat(rows.filter((s) => s !== step).map((s) => ({ value: "after:" + s.step_id,
+        label: (nums.get(s.step_id) ? nums.get(s.step_id) + ". " : "") + (String(s.name || "").trim() || "(unnamed step)"), title: "Comes after this step" }))) }];
+  }
   const origin = recordingStartMs(State.getSession());
   const loc = _locate(step.step_id);
   const numbers = stepNumbersAt(loc ? loc.path : []);
@@ -3087,7 +3392,7 @@ function _placeChoices(step) {
   }));
 }
 
-/* "Place after a step..." (C22, the step menu in Steps and on the
+/* "Place after a step..." (C22, the step menu in Process and on the
    Timeline, and the Flow line): the step comes right after the step chosen,
    in that step's transaction, or first in a transaction; its band and its
    time stay where they are on the Timeline. One undoable edit. */
@@ -3099,7 +3404,9 @@ async function placeStepAfterAction(stepId) {
   if (step.state === "hidden") { toast("A hidden step has no place in the process: unhide it first."); return false; }
   const p = _placeOf(stepId);
   const a = StepOrder.anchorOf(step, p.steps);
-  const current = a === StepOrder.START ? "first:" + (p.main ? _caseKey(step) || "" : "")
+  const all = _inAll();
+  const before = all && _blocks(_model(), _levelPath(_model()))[0].visible;
+  const current = all ? (before.indexOf(step) > 0 ? "after:" + before[before.indexOf(step) - 1].step_id : "first:") : a === StepOrder.START ? "first:" + (p.main ? _caseKey(step) || "" : "")
     : a ? "after:" + a.step_id : (() => {
       const order = StepOrder.processOrder(p.steps), i = order.indexOf(step);
       return i > 0 ? "after:" + order[i - 1].step_id : "first:" + (p.main ? _caseKey(step) || "" : "");
@@ -3109,7 +3416,8 @@ async function placeStepAfterAction(stepId) {
     title: "Place after a step",
     message: "In the process, " + _quoted(step) + " comes right after the step you choose." +
       (at ? " On the Timeline it stays at " + at + ", where it was shown." : ""),
-    detail: "Choose a step of another transaction to move it there. Ctrl+Z undoes it.",
+    detail: all ? "It moves in every transaction that does both steps. Ctrl+Z undoes it."
+      : "Choose a step of another transaction to move it there. Ctrl+Z undoes it.",
     listLabel: "The step it comes after",
     groups: _placeChoices(step), value: current, okLabel: "Place here",
   });
@@ -3130,6 +3438,15 @@ async function placeStepAt(stepId, choice) {
   if (!m) return false;
   const anchor = m[1] === "after" ? _findStep(m[2]) : null;
   if (m[1] === "after" && (!anchor || anchor === step)) return false;
+  if (_inAll()) {
+    const pairs = _pairsOf(step, anchor).filter((x) => !anchor || x.other);
+    if (!pairs.length) { toast(NO_ORDER, "error"); return false; }
+    if (!pairs.filter((x) => _putAfter(x.step, x.other)).length) { toast("It already comes there."); return false; }
+    State.setSelectedStepId(pairs[0].step.step_id);
+    try { await persistAnnotations(anno, "place the step"); } catch (_) { return false; }
+    toast("Placed " + (anchor ? "after " + _quoted(anchor) : "first") + _inWords(pairs.map((x) => x.step)) + ". Ctrl+Z undoes it.", "success");
+    return true;
+  }
   const runs = _model().runs;
   const caseTo = !p.main ? _caseKey(step) : anchor ? _caseKey(anchor) : (m[2] || null);
   if (p.main && caseTo !== _caseKey(step)) {
@@ -3144,10 +3461,7 @@ async function placeStepAt(stepId, choice) {
   order.splice(k, 0, step);
   for (const s of StepOrder.deriveOrder(q.steps, order, { moved: step, canBeFree: _canBeFree(q.main, runs) })) AC.markEdited(s);
   AC.markEdited(step);
-  if (p.main) {
-    const run = runs.find((r) => r.caseId === caseTo);
-    if (caseTo && _ui.open !== caseTo && run) _openGroup(caseTo);
-  }
+  if (p.main) _showBlockOf(step.step_id);
   State.setSelectedStepId(step.step_id);
   try { await persistAnnotations(anno, "place the step"); } catch (_) { return false; }
   const where = anchor ? "after " + _quoted(anchor) : "first in its transaction";
@@ -3167,20 +3481,23 @@ async function backToTimeAction(stepId) {
   const step = _findStep(stepId);
   const p = step && _placeOf(stepId);
   if (!p || !AC.hasTime(step)) return false;
-  if (!StepOrder.isPlaced(step, p.steps)) { toast("It already is where its time puts it."); return false; }
+  const placed = _reach(step).filter((s) => AC.hasTime(s) && StepOrder.isPlaced(s, _placeOf(s.step_id).steps));
+  if (!placed.length) { toast("It already is where its time puts it."); return false; }
   const runs = _model().runs;
-  for (const s of StepOrder.keepOrder(p.steps, [step.step_id], { canBeFree: _canBeFree(p.main, runs) })) AC.markEdited(s);
-  delete step.placed_after;
-  if (p.main) {
-    const run = RunsModel.runForRange(runs, Date.parse(step.time_range.start));
-    step.case_id = run ? run.caseId : null;
-    const key = run ? run.caseId : OUTSIDE;
-    if (_ui.open !== key) _openGroup(key);
+  for (const s of placed) {
+    const q = _placeOf(s.step_id);
+    for (const x of StepOrder.keepOrder(q.steps, [s.step_id], { canBeFree: _canBeFree(q.main, runs) })) AC.markEdited(x);
+    delete s.placed_after;
+    if (q.main) {
+      const run = RunsModel.runForRange(runs, Date.parse(s.time_range.start));
+      s.case_id = run ? run.caseId : null;
+    }
+    AC.markEdited(s);
   }
-  AC.markEdited(step);
+  _showBlockOf(step.step_id);
   State.setSelectedStepId(step.step_id);
   try { await persistAnnotations(anno, "put the step back to its time"); } catch (_) { return false; }
-  toast("Back where its time puts it, at " + sinceStart(step.time_range.start, recordingStartMs(sess)) + ". Ctrl+Z undoes it.", "success");
+  toast("Back where its time puts it" + (placed.length > 1 ? _inWords(placed) : ", at " + sinceStart(step.time_range.start, recordingStartMs(sess))) + ". Ctrl+Z undoes it.", "success");
   return true;
 }
 
@@ -3189,9 +3506,12 @@ async function backToTimeAction(stepId) {
    deleted. One confirm for the whole set; Ctrl+Z restores them all. */
 async function deleteSelectedSteps() {
   if (!State.getSession()) return;
-  const ids = Array.from(State.getMultiSelectedStepIds());
-  if (ids.length < 2) return;
-  let { hide, remove } = _removalSplit(new Set(ids));
+  const rows = Array.from(State.getMultiSelectedStepIds());
+  if (rows.length < 2) return;
+  const all = _inAll();
+  // With the whole process on screen a row is every time the step was done.
+  const ids = rows.flatMap((id) => _reach(_findStep(id)).map((s) => s.step_id));
+  let { hide, remove } = _removalSplit(new Set(rows));
   if (!hide.length && !remove.length) return;
   const what = [hide.length ? "hide " + _plural(hide.length, "drafted step", "drafted steps") : "",
     remove.length ? "delete " + _plural(remove.length, "step you added", "steps you added") : ""].filter(Boolean).join(" and ");
@@ -3199,7 +3519,7 @@ async function deleteSelectedSteps() {
   const inside = remove.filter((x) => x.group === true).reduce((n, g) => n + SPM.descendants(g).length, 0);
   const ok = await confirmModal({
     title: what.charAt(0).toUpperCase() + what.slice(1) + "?",
-    message: "Take the " + (hide.length + remove.length) + " selected steps out: " + what + ".",
+    message: "Take the " + (hide.length + remove.length) + " selected steps out" + (all ? " of every transaction" : "") + ": " + what + ".",
     detail: (inside ? "The sub-processes among them go with their " + _plural(inside, "step", "steps") +
       " (Dissolve sub-process keeps them). " : "") + "A hidden step stays out of every analysis. Ctrl+Z restores them all.",
     okLabel: !remove.length ? "Hide " + hide.length : !hide.length ? "Delete " + remove.length : "Hide and delete",
@@ -3227,8 +3547,9 @@ async function deleteSelectedSteps() {
   State.getMultiSelectedStepIds().clear();
   await persistAnnotations(anno, what);
   syncMultiSelectButtons();
-  toast([hide.length ? _plural(hide.length, "step", "steps") + " hidden" : "",
-    remove.length ? _plural(remove.length, "step", "steps") + " deleted" : ""].filter(Boolean).join(", ") +
+  toast((all ? _plural(rows.length, "step", "steps") + " taken out of every transaction"
+    : [hide.length ? _plural(hide.length, "step", "steps") + " hidden" : "",
+      remove.length ? _plural(remove.length, "step", "steps") + " deleted" : ""].filter(Boolean).join(", ")) +
     (dropped ? ". " + _linksDroppedText(dropped, true) : ""), "success");
 }
 
@@ -3336,7 +3657,7 @@ function moveSelection(delta) {
   return true;
 }
 
-/* Enter: rename the selected step (only when its row is on screen). */
+/* Enter: rename the selected step (only when its row is on the page). */
 function renameSelectedStep() {
   if (!visibleSelectedStepId()) return false;
   beginRenameOnSelected();
@@ -3345,7 +3666,7 @@ function renameSelectedStep() {
 
 /* Ctrl+Enter: Mark all as checked, when it is on screen. */
 function checkAllFromKeyboard() {
-  if (!document.querySelector('#step-list [data-act="check-all"]')) return false;
+  if (!document.querySelector('#steps-check [data-act="check-all"]')) return false;
   checkAllAction();
   return true;
 }
@@ -3362,7 +3683,7 @@ function _shotTimes() {
   return out;
 }
 
-/* Open as a sub-process (the step pane, the step menu): every visible
+/* Open as a sub-process (the step card, the step menu): every visible
    occurrence of the step's node at its level, in every transaction, that has
    no sub-steps gets one drafted sub-step per recorded action; then the list
    shows the new level, at this step's visit. One undoable edit. */
@@ -3383,15 +3704,15 @@ async function openAsSubProcessAction(stepId) {
   const r = SPV.openAsSubProcess(_txs(model), loc.path, loc.step, _interactionsById(),
     { newId: cryptoRandomId, shotTimes: _shotTimes(),
       projectNames: SPV.projectActionNames(anno.steps, pattern.run ? pattern.run.caseId : null) });
-  // The new level shows at once, open at this step's visit.
+  // The new level shows at once: the whole sub-process, or this step's visit.
+  const all = _inAll();
   State.setMapPath(loc.path.concat([node]));
   const next = _levelPath(_model());
   const c = _containers(_model(), next).find((x) => x.parents.some((p) => p.step_id === stepId));
-  if (c) _ui.levelOpen = c.key;
+  _ui.levelOpen = all ? ALL : c ? c.key : undefined;
   State.getMultiSelectedStepIds().clear();
   State.setSelectedStepId(null);
   try { await persistAnnotations(anno, "open as a sub-process"); } catch (_) { return; }   // already shown
-  StepPanel.refresh();
   const where = RunsModel.runCount(r.steps);
   toast(r.subSteps
     ? "Opened as a sub-process" + (where > 1 ? " in " + _plural(where, "transaction", "transactions") : "") + ": " +
@@ -3399,15 +3720,15 @@ async function openAsSubProcessAction(stepId) {
     : "Opened as a sub-process. Nothing was recorded in it: + Add step adds its steps.", "success");
 }
 
-/* Show a sub-process's level (its row's "▸ N sub-steps", the step pane, the
-   step menu, the step panel), at the visit of that step. */
+/* Show a sub-process's level (its row's "▸ N sub-steps", the step card, the
+   step menu), at the visit of that step. */
 function openSubProcessAction(stepId) {
   const loc = _locate(stepId);
   if (!loc || !SPM.isSubProcess(loc.step)) return;
   goToLevel(loc.path.concat([mapNodeLabel(loc.step)]), { openAt: stepId });
 }
 
-/* Dissolve sub-process from its step (the step pane, the step menu). */
+/* Dissolve sub-process from its step (the step card, the step menu). */
 function dissolveStepAction(stepId) {
   const loc = _locate(stepId);
   if (!loc || !SPM.isSubProcess(loc.step)) return;
@@ -3448,10 +3769,21 @@ async function dissolveAction(path, node) {
   if (!_findStep(State.getSelectedStepId())) State.setSelectedStepId(null);
   State.getMultiSelectedStepIds().clear();
   try { await persistAnnotations(anno, "dissolve a sub-process"); } catch (_) { return; }   // already shown
-  StepPanel.refresh();
   toast((r.groups
     ? 'Dissolved: the steps of "' + name + '" are back where it was' + (r.groups > 1 ? ", in " + _plural(r.groups, "place", "places") : "")
     : 'Dissolved: "' + name + '" has no steps of its own any more') + ". Ctrl+Z undoes it.", "success");
+}
+
+/* The ticked rows of the whole process as one transaction did them, one
+   after the other: their ids, or null when none did. */
+function _mergeSetsFor(ids) {
+  const model = _model();
+  const nodes = new Set(ids.map((id) => mapNodeLabel(_findStep(id))));
+  for (const c of _containers(model, _levelPath(model)).filter((x) => x.run)) {
+    const idx = c.visible.map((s, i) => (nodes.has(mapNodeLabel(s)) ? i : -1)).filter((i) => i >= 0);
+    if (idx.length === nodes.size && idx[idx.length - 1] - idx[0] === idx.length - 1) return idx.map((i) => c.visible[i].step_id);
+  }
+  return null;
 }
 
 /* The words for a Group that cannot be made. */
@@ -3474,9 +3806,15 @@ async function groupSelectedAction() {
   const session = State.getSession();
   if (!session) return;
   const multi = State.getMultiSelectedStepIds();
-  const ids = [...multi];
+  let ids = [...multi];
   let model = _model();
   const path = _levelPath(model);
+  if (_inAll()) {
+    // Rows of the whole process: a transaction that did them one after the
+    // other stands for them (groupInto groups every other stretch too).
+    const set = _mergeSetsFor(ids);
+    if (set) ids = set;
+  }
   const check = SPV.groupCheck(_txs(model), path, ids);
   if (check.error) { toast(GROUP_REFUSED[check.error] || GROUP_REFUSED.none, "error"); return; }
   // Lane FX2: the prompt says exactly what will happen, counted before it does.
@@ -3629,20 +3967,13 @@ function initStepsView(deps) {
   analyze = deps.analyze || (async () => false);
 
   if ($("#btn-add-manual-step")) $("#btn-add-manual-step").addEventListener("click", addManualStep);
+  _initMap();
+  if ($("#btn-step-jump")) $("#btn-step-jump").addEventListener("click", () => {
+    const s = _findStep(State.getSelectedStepId());
+    if (s) jumpToStepInFlow(s);
+  });
   // Lane E1: the analyst's notes, in one paste.
   if ($("#btn-paste-notes")) $("#btn-paste-notes").addEventListener("click", pasteNotes);
-  // 2.0.1: the toolbar's verbs on the selected step (_syncStepVerbs).
-  const onSelected = (id, fn) => {
-    const b = $("#" + id);
-    if (b) b.addEventListener("click", () => { const sid = visibleSelectedStepId(); if (sid) fn(sid); });
-  };
-  onSelected("btn-step-split", beginSplit);
-  onSelected("btn-step-merge", mergeStepWithNext);
-  onSelected("btn-step-hide", toggleStepHidden);
-  onSelected("btn-step-make-sub", openAsSubProcessAction);
-  onSelected("btn-step-open-sub", openSubProcessAction);
-  onSelected("btn-step-dissolve", dissolveStepAction);
-  onSelected("btn-step-delete", deleteStep);
   if ($("#btn-delete-selected-steps")) $("#btn-delete-selected-steps").addEventListener("click", deleteSelectedSteps);
   if ($("#btn-merge-selected")) $("#btn-merge-selected").addEventListener("click", mergeSelectedSteps);
   if ($("#btn-group-selected")) $("#btn-group-selected").addEventListener("click", groupSelectedAction);
@@ -3696,11 +4027,14 @@ function _runMenu(items, x, y) {
 /* Lane HV: the step menu's items a hand-off opened read only keeps. */
 const READ_ONLY_ITEMS = new Set(["Open sub-process", "Show on timeline", "Play"]);
 
-/* A5: right-click context menu for a step, from its list row. Mirrors the
+/* A5: the menu of a step: a right-click on its box or its row, and Change
+   this step on its card (the Timeline's pane too). Mirrors the
    inline-styled menu pattern used by the Flow timeline (flow-view.js
    showMarkerInsertMenu) for visual consistency. The step is revealed first
-   (its run opens), so every item acts on a step the list shows. */
-function showStepContextMenu(stepId, x, y) {
+   (its run opens), so every item acts on a step the list shows. Opened from
+   the button (`fromKeys`) its first item has the focus: Up and Down go from
+   item to item, Enter picks one, Escape goes back to the button. */
+function showStepContextMenu(stepId, x, y, fromKeys) {
   const prior = document.getElementById("step-ctx-menu");
   if (prior) prior.remove();
   const session = State.getSession();
@@ -3710,6 +4044,8 @@ function showStepContextMenu(stepId, x, y) {
 
   const menu = document.createElement("div");
   menu.id = "step-ctx-menu";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", "Change this step");
   menu.style.cssText =
     "position:fixed;z-index:1000;background:var(--bg-3);color:var(--fg);" +
     "border:1px solid var(--rule);padding:4px 0;border-radius:var(--radius-sm);" +
@@ -3718,14 +4054,19 @@ function showStepContextMenu(stepId, x, y) {
   // Lane HV: in a hand-off opened read only, only the items that look at
   // the step are offered.
   const ro = RO.isReadOnly(session);
+  // The Timeline shows the step's moment and has its own player.
+  const onTimeline = State.getLevel() === "flow";
   function addItem(label, handler) {
     if (ro && !READ_ONLY_ITEMS.has(label)) return;
     const item = document.createElement("div");
     item.textContent = label;
-    item.style.cssText = "padding:6px 14px;cursor:pointer;";
-    item.addEventListener("mouseenter", () => { item.style.background = "var(--accent)"; });
-    item.addEventListener("mouseleave", () => { item.style.background = ""; });
-    item.addEventListener("click", async () => { menu.remove(); await handler(); });
+    item.setAttribute("role", "menuitem");
+    item.tabIndex = -1;
+    item.style.cssText = "padding:6px 14px;cursor:pointer;outline:none;";
+    item.addEventListener("mouseenter", () => item.focus({ preventScroll: true }));
+    item.addEventListener("focus", () => { item.style.background = "var(--accent)"; });
+    item.addEventListener("blur", () => { item.style.background = ""; });
+    item.addEventListener("click", async () => { close(); await handler(); });
     menu.appendChild(item);
   }
   function addSep() {
@@ -3758,7 +4099,7 @@ function showStepContextMenu(stepId, x, y) {
   if (!isSub && step.state !== "hidden" && _inTransaction(step) && !_oneAction(step)) {
     addItem("Open as a sub-process", () => openAsSubProcessAction(stepId));
   }
-  addItem("Rename", () => { renderStepsLevel(); setTimeout(() => beginRenameOnSelected(), 30); });
+  addItem("Rename", () => { if (!onTimeline) renderStepsLevel(); setTimeout(() => beginRenameOnSelected(), 30); });
   // C16: a step moves among its run's steps (Alt+Up, Alt+Down); C22: a step
   // with a time moves in the process, its band staying where it is on the
   // Timeline, and Place after a step... takes it further.
@@ -3770,11 +4111,14 @@ function showStepContextMenu(stepId, x, y) {
     if (AC.hasTime(step) && placeAt && StepOrder.isPlaced(step, placeAt.steps)) addItem("Back to its time", () => backToTimeAction(stepId));
   }
   addItem(step.state === "hidden" ? "Unhide" : "Hide step", () => toggleStepHidden(stepId));
-  addItem("Show on timeline", () => {
-    const s = _findStep(stepId);
-    if (s) jumpToStepInFlow(s);
-  });
-  if (session && session.recordingAvailable) {
+  if (step.state === "manually_authored") addItem("Delete step", () => deleteStep(stepId));
+  if (!onTimeline && AC.hasTime(step)) {
+    addItem("Show on timeline", () => {
+      const s = _findStep(stepId);
+      if (s) jumpToStepInFlow(s);
+    });
+  }
+  if (!onTimeline && session && session.recordingAvailable) {
     // Lane A-2: one name per act (it read "Watch").
     addItem("Play", () => {
       const s = _findStep(stepId);
@@ -3794,14 +4138,29 @@ function showStepContextMenu(stepId, x, y) {
 
   document.body.appendChild(menu);
   placeMenu(menu, x, y);   // at (x, y), kept inside the window
-  const dismiss = (e) => {
-    if (e.type === "keydown" && e.key !== "Escape") return;
-    // A press ON the menu is a choice, not a dismissal (the Flow menus' rule).
-    if (e.type === "mousedown" && menu.contains(e.target)) return;
+  function close() {
     menu.remove();
     document.removeEventListener("mousedown", dismiss, true);
     document.removeEventListener("keydown", dismiss, true);
-  };
+  }
+  function dismiss(e) {
+    // A press ON the menu is a choice, not a dismissal (the Flow menus' rule).
+    if (e.type === "mousedown") { if (!menu.contains(e.target)) close(); return; }
+    const items = [...menu.querySelectorAll('[role="menuitem"]')];
+    const at = items.indexOf(document.activeElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at < 0 ? items.length - 1 : at - 1, Home: 0, End: items.length - 1 }[e.key];
+    if (to !== undefined) items[(to + items.length) % items.length].focus();
+    else if ((e.key === "Enter" || e.key === " ") && at >= 0) items[at].click();
+    else if (e.key === "Escape" || e.key === "Tab") {
+      close();
+      const btn = fromKeys && document.getElementById("btn-step-change");
+      if (btn) btn.focus();
+    } else return;
+    // The key was the menu's alone: Escape does not also leave the step in
+    // the Timeline's pane.
+    e.preventDefault();
+    e.stopPropagation();
+  }
   // At once, as the transaction menu does (_runMenu): the right-click's own
   // mousedown came before its contextmenu event, and an Escape pressed right
   // away must close the menu (lane FX3: armed a moment later, an early
@@ -3809,6 +4168,7 @@ function showStepContextMenu(stepId, x, y) {
   document.addEventListener("mousedown", dismiss, true);
   document.addEventListener("keydown", dismiss, true);
   renderStepsLevel();   // reflect the new selection immediately
+  if (fromKeys) menu.querySelector('[role="menuitem"]').focus();
 }
 
 /* Lane PANE: what the Timeline's pane (views/timeline-pane.js) lists and
@@ -3827,19 +4187,17 @@ function paneProject() {
 module.exports = {
   // Lane PANE: the Timeline's pane draws and edits a step with the editor's
   // own code, and offers Steps' own acts.
-  renderStepInto, stepVerbStates, applyVerbState, paneProject, stepNumbersAt,
+  renderStepInto, paneProject, stepNumbersAt, openTransaction,
   CHECK_ALL, CHECK_ALL_TITLE, checkAllAction, checkStepAction, differentStepAction,
   beginSplit, toggleStepHidden, runTimesEl: (run) => _runTimesEl(run), isStepOpen: (s) => _stepOpen(s),
   initStepsView, renderStepsLevel, beginRenameOnSelected, addManualStep, pasteNotes,
   deleteSelectedSteps, deleteStep, splitStep, mergeStepWithNext, mergeSelectedSteps,
-  addStepAtTimestamp, setStepTimes,
+  addStepAtTimestamp, setStepTimes, describeStepAction,
   // Lane E (E5): "<step>" starts here, on the Timeline.
   showHereTarget, showStepAt, stepsInProcessOrder,
-  // Lane E-1: the step panel edits a step with the editor's own handlers.
-  panelFieldCallbacks,
   // C22: a step's place in the process (the Timeline's band menu).
   placeStepAfterAction, placeStepAt, backToTimeAction, placedText,
-  // C19: the level shown, and the way into a sub-process (the step panel).
+  // C19: the level shown, and the way into a sub-process.
   goToLevel, openSubProcessAction,
   // Keyboard: act only on what the list shows (RP-12).
   visibleSelectedStepId, moveSelection, renameSelectedStep, checkAllFromKeyboard, moveSelectedStep, moveStep,

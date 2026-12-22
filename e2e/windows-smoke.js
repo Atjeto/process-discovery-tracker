@@ -274,16 +274,13 @@ async function newWindowFromRecent(page, folder, stem) {
     record("(b) Export offers the map exports only: no hand-off files, nothing that writes the project",
       JSON.stringify(items) === JSON.stringify(["Process map (image)", "Process map (BPMN)"]), JSON.stringify(items));
     await w3.keyboard.press("Escape");
-    // Steps: read only, it asks for nothing (no check to do), and never says a version was handed off.
+    // Process: read only, it asks for nothing (no check to do), and never says a version was handed off.
     await w3.click(".view-mode-btn[data-level=\"steps\"]");
-    const head = "#step-list .run-group.pattern .run-row";
-    await w3.waitForSelector(head, { timeout: T });
-    if ((await w3.getAttribute(head, "aria-expanded")) !== "true") await w3.click(head);   // a click toggles it
     await w3.waitForFunction(() => /Select a step/.test((document.querySelector("#step-detail .run-guide") || {}).textContent || ""),
       null, { timeout: T }).catch(() => {});
     const guide = await w3.evaluate(() => (document.querySelector("#step-detail .run-guide") || {}).textContent || "");
-    record("(b) Steps says what shows, as for a project not handed off",
-      guide.trim().endsWith("Select a step to see it.") && !/handed off/.test(guide) && await w3.locator("#steps-check").count() === 0, guide);
+    record("(b) Process says what shows, as for a project not handed off",
+      guide.trim().endsWith("Select a step to see it.") && !/handed off/.test(guide) && !(await w3.locator("#steps-check").isVisible()), guide);
     await w3.click(".view-mode-btn[data-level=\"overview\"]");
     const refused = await saveFromWindow(w3);
     record("(b) the main process refuses a save from the read-only window",

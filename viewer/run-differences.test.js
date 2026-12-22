@@ -49,7 +49,7 @@ function caseOpts(c) {
   return { leftOut: RD.leftOutStretches(c.excluded_ranges, span), originMs: Date.parse(c.origin) };
 }
 
-/* A list of steps in the order of a transaction, as the Steps level has it
+/* A list of steps in the order of a transaction, as the Process page has it
    (runs-model byStart: steps that start at one moment keep their list order). */
 const inOrder = (steps) => steps.slice().sort(RM.byStart);
 
@@ -236,7 +236,7 @@ test("fold: without the fold, the two drafts would read as extra steps and the m
 
 /* ---- the lines ----------------------------------------------------------------------- */
 
-test("differences: the Steps level's words (AD-29) name a run a transaction; the defaults stay the PDD's", () => {
+test("differences: the Process page's words (AD-29) name a run a transaction; the defaults stay the PDD's", () => {
   const ref = [P("Find", { draft_key: "f" }), P("Save", { draft_key: "s" }), P("Send", { draft_key: "e" })];
   const run = [P("Log", { draft_key: "l" }), P("Save", { draft_key: "s" }), P("Find", { draft_key: "f" })];
   const words = { reference: "Transaction 1", unit: RD.RUN_UNIT };
@@ -256,7 +256,7 @@ test("differences: a step done again reads Repeated at its first time, once; an 
   const ref = [P("Find", { draft_key: "f" }), P("Save", { draft_key: "s" })];
   const run = [P("Find", { draft_key: "f" }), P("Save", { draft_key: "s" }), P("Find again", { draft_key: "f" })];
   assert.deepEqual(RD.differences(ref, run).map((d) => [d.kind, d.text]),
-    [["repeated", "Repeated: Find, 2 times."]], "lane FX1: rework is a difference, in Steps as in the PDD");
+    [["repeated", "Repeated: Find, 2 times."]], "lane FX1: rework is a difference, in Process as in the PDD");
   assert.deepEqual(RD.differences(run, run), [], "done as often as in the reference: no line");
   assert.deepEqual(RD.differences(ref, []).map((d) => d.text),
     ["Skipped: Find (step 1 of the pattern run).", "Skipped: Save (step 2 of the pattern run)."]);

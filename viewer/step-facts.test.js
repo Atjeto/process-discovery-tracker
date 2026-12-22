@@ -1,6 +1,6 @@
 "use strict";
 /*
- * step-facts.js: the step pane's Recorded line from the step's structured
+ * step-facts.js: the step card's Recorded line from the step's structured
  * fields, the drafting's own description (never shown as the description)
  * and where a draft ends. The narration and the
  * drafted name below were printed by normalization/step_suggest.py on the
@@ -139,29 +139,6 @@ test("a row of the step panel reads what it is: the transaction (again for a sec
   assert.equal(SF.occurrenceLine({ time_range: null }, run(1), false, origin, ""), "Transaction 1 · no time");
 });
 
-test("the line above the rows is built from them: how many times, in which transactions, and what a row's play does", () => {
-  const run = (n) => ({ caseId: "c" + n, ordinal: n, title: "Transaction " + n });
-  const rows = (...ns) => ns.map((n) => ({ run: n ? run(n) : null }));
-  const L = SF.occurrencesLine;
-  assert.equal(L(rows(1, 2, 2, 3, 4), 4, 5),
-    "This step happened 5 times: once in transactions 1, 3 and 4, twice in transaction 2. Play any of them.");
-  assert.equal(L(rows(1, 2, 3, 4), 4, 4), "This step happened 4 times: once in each transaction. Play any of them.");
-  assert.equal(L(rows(1, 1, 2, 2), 2, 4), "This step happened 4 times: twice in each transaction. Play any of them.");
-  assert.equal(L(rows(1, 3), 4, 2), "This step happened twice: once in transactions 1 and 3. Play any of them.");
-  assert.equal(L(rows(2), 4, 1), "This step happened once in transaction 2. Play it.");
-  assert.equal(L(rows(1), 1, 1), "This step happened once in transaction 1. Play it.");
-  assert.equal(L(rows(2, 2, 2), 4, 3), "This step happened 3 times in transaction 2. Play any of them.");
-  assert.equal(L(rows(1, 2, 3, 4, 5, 6, 8, 9, 9), 10, 9),
-    "This step happened 9 times: once in transactions 1 to 6 and 8, twice in transaction 9. Play any of them.", "a stretch of three or more reads a to b");
-  assert.equal(L(rows(0), 0, 1), "This step happened once, outside the transactions. Play it.");
-  assert.equal(L(rows(1, 0), 1, 2), "This step happened twice: once in transaction 1, once outside the transactions. Play any of them.");
-  // No video: nothing to play. A row with no time (a step added by hand) has no play button.
-  assert.equal(L(rows(1, 2), 2, 0), "This step happened twice: once in each transaction.");
-  assert.equal(L(rows(1, 2, 3), 3, 2), "This step happened 3 times: once in each transaction. Play the ones with a time.");
-  assert.equal(L(rows(1, 2), 2, 1), "This step happened twice: once in each transaction. Play the one with a time.");
-  assert.equal(L([], 4, 0), "");
-});
-
 test("lane FX2: where a step's moment is in the video: covered, outside (before its start, or past its end once its length is known), without a time, or not placed", () => {
   const T0 = Date.parse("2026-05-14T09:00:15Z");   // the video's 0:00 on the project's clock
   const at = (sec) => new Date(Date.parse("2026-05-14T09:00:00Z") + sec * 1000).toISOString();
@@ -175,16 +152,6 @@ test("lane FX2: where a step's moment is in the video: covered, outside (before 
   assert.deepEqual(SF.videoMoment({ time_range: null }, T0, LEN), { kind: "untimed" });
   assert.deepEqual(SF.videoMoment(step(20, 25), NaN, LEN), { kind: "unplaced" });
   assert.equal(SF.NOT_COVERED, "The video does not cover this moment");
-});
-
-test("lane FX2: the line above the rows says which rows play when the video does not cover the others", () => {
-  const run = (n) => ({ caseId: "c" + n, ordinal: n, title: "Transaction " + n });
-  const rows = (...ns) => ns.map((n) => ({ run: run(n) }));
-  const L = SF.occurrencesLine;
-  assert.equal(L(rows(1, 2, 3, 4), 4, 3, 1), "This step happened 4 times: once in each transaction. Play the ones the video covers.");
-  assert.equal(L(rows(1, 2), 2, 1, 1), "This step happened twice: once in each transaction. Play the one the video covers.");
-  assert.equal(L(rows(1, 2), 2, 0, 2), "This step happened twice: once in each transaction.", "none covered: nothing to play");
-  assert.equal(L(rows(1, 2, 3), 3, 2, 0), "This step happened 3 times: once in each transaction. Play the ones with a time.");
 });
 
 test("2.0.1: a duration reads one way everywhere, the PDD's: under 1s (never 0s), 42s, 2m 17s, 1h 04m; never m:ss, which is a moment", () => {

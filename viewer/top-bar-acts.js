@@ -7,7 +7,7 @@
  * Two things a process manager could not see from where they work: what the
  * project's next act is (the Checklist lives on the Overview) and that a
  * change can be undone (Ctrl+Z works everywhere, nothing said so).
- *   - The next act: a button on the Timeline, Steps and the Map, named by
+ *   - The next act: a button on the Timeline and Process, named by
  *     overview-view.js nextActText from the Checklist's own stages and
  *     counts; a click opens the Checklist. Not on the Overview (the
  *     Checklist is there), not in a read-only project, not before the first
@@ -29,7 +29,7 @@ const REDO_TITLE = "Does the undone change again. Key: Ctrl+Y";
      session        a project is open
      readOnly       it opened read only (a hand-off, or open in another window)
      unreadable     its annotations.json cannot be read (the banner alone)
-     level          "overview" | "flow" | "steps" | "map"
+     level          "overview" | "flow" | "steps"
      checklist      the Overview draws the Checklist (the first analysis ran)
      mapEditorOpen  the map editor covers the app
      nextText       overview-view.js nextActText (null: nothing left)

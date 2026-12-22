@@ -6,8 +6,8 @@
  * fallback), adding, syncing, replacing, trimming and removing a video.
  * Wires the #btn-sync-video and #btn-video-remove buttons at require() time
  * (the DOM is parsed when renderer.js pulls flow-view.js in, which
- * require()s this). Watching a step is the step panel's
- * (views/step-panel.js); the Timeline's Videos lane is video-lane.js.
+ * require()s this). Watching a step is the step card's
+ * (views/step-seen.js); the Timeline's Videos lane is video-lane.js.
  *
  * Contract C23 (2.0.6, the owner: "10th minute on the timeline is 10th
  * minute on the timeline, regardless if there are 1 or 7 videos"). A project
@@ -29,7 +29,7 @@
  * Cross-surface glue (loadSessionIntoView, called after an edit) is
  * injected via initVideo() so this module never require()s flow-view.js
  * back. Consumed by flow-view.js, flow-view-screenshots.js,
- * flow-view-markers.js and the step panel, so it must not depend on them
+ * flow-view-markers.js and views/step-seen.js, so it must not depend on them
  * (flow-view-markers.js keepApplied and the transcript module are required
  * lazily, at the moment of an edit).
  */
@@ -748,9 +748,6 @@ function syncVideo(id) {
   startVideoSync({ id: clip.id });
 }
 
-/* (Watch a step plays it in the step panel's own video now, beside the steps:
-   views/step-panel.js, V2 item 4.) */
-
 /* H4: interactive video re-sync. The analyst clicks a recognizable
    moment in the video, then the matching point on the timeline; the
    wall-clock gap becomes the video's offset_ms. The instruction card is
@@ -961,7 +958,7 @@ async function removeVideo(id) {
     title: clips.length > 1 ? "Remove " + clipName(clip) + "?" : "Remove the video?",
     message: clips.length > 1
       ? (ripple ? "The videos after it move up by its length, with what is marked on them." : "The other videos stay where they are.")
-      : "The project plays no video after this: the Timeline and the step panel show none.",
+      : "The project plays no video after this: the Timeline and Process show none.",
     detail: (n ? "What is marked on it goes with it: " + what + ". " : "") +
       (copy ? "Its copy in the project's video folder is deleted." : "The video file stays where it is.") + " Ctrl+Z brings it back.",
     okLabel: "Remove video",

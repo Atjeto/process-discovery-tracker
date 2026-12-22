@@ -10,7 +10,6 @@ Pipeline:
     3. Apply taxonomy classification rules
     4. Collapse adjacent identical events
     5. (optional --mine) Mine the drafted steps, write process_map_step.bpmn
-       and process_map_screen.bpmn, the same map in one row
     6. Compute statistics, write stats.json
 
 Output goes into <session_folder>/ alongside the raw data. Re-runnable

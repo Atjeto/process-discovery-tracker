@@ -5,7 +5,7 @@
  *
  * The dividers (lane SCREEN: the stage with the video and the pane above,
  * the timeline at the full width of the window below), both role="separator"
- * with the Steps level's divider's behaviour (pane-splitter.js):
+ * with the Process page's divider's behaviour (pane-splitter.js):
  *  - #resize-video, between the video and the pane: sets the video pane's
  *    width (--video-width). styles.css keeps it between the video's least
  *    width and the width that leaves the pane its least width, at any window

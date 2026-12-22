@@ -19,7 +19,7 @@ Project context for Claude Code. Read *Start here* first. Full docs index:
   [COMPANION-CRITIQUE-2026-09-23.md](docs/To-Do/COMPANION-CRITIQUE-2026-09-23.md).
 - **Cycle state** (lanes, the autonomous decisions AD-1 to AD-50, the merge
   gates): [.claude/agent-findings/2026-09-23_ba-helper-cycle-resume-state.md](.claude/agent-findings/2026-09-23_ba-helper-cycle-resume-state.md).
-  Data contracts C1 to C28:
+  Data contracts C1 to C29:
   [.claude/agent-findings/2026-09-23_ba-helper-contracts.md](.claude/agent-findings/2026-09-23_ba-helper-contracts.md).
 - **Baseline** (health, CI history, code review RP-01 to RP-36):
   [docs/To-Do/RESTART-POINT-2026-09-22.md](docs/To-Do/RESTART-POINT-2026-09-22.md).
@@ -55,8 +55,8 @@ A Windows tool in three layers that never talk over a network:
    markers, drafted steps, statistics and the analysis, the step-level map
    (`--mine`) and the PDD (`--pdd-out`).
 3. **Viewer** (`viewer/`): the analyst's Electron app, with its own Python;
-   it runs the pipeline by itself. Four levels: Overview, Timeline, Steps,
-   Map.
+   it runs the pipeline by itself. Three levels: Overview, Timeline, Process
+   (the map with the steps under it).
 
 What travels is the **session folder**: copied from the SME's machine to the
 analyst's, and handed to the developers as numbered versions (*Hand-offs*
@@ -70,13 +70,11 @@ attachments, edited maps) lives in it too. No AI ships inside the product.
    start a project with *New project from a video...* (the videos and
    their transcripts in one pick, lane B4b) or *New empty project...*
    (New menu, and the page shown while no project is open, which also
-   takes the same files dropped on it, lane B4c). Steps' *Paste notes...*
+   takes the same files dropped on it, lane B4c). Process' *Paste notes...*
    turns the analyst's notes into steps and document fields in one
    undoable edit (lane E1, `notes-paste.js`). The analysis runs by itself (on open when it is missing or
    older, after Apps outside the process, after a stretch is left out of
-   the analysis or included again, on the Map when the steps are newer
-   than its map,
-   inside Edit as the As-Is map, before a PDD export, a map export or a
+   the analysis or included again, inside Draw the To-Be map, before a PDD export, a map export or a
    hand-off, and a moment after a change to the transactions, in a
    recording too, D4), with one status line and Cancel; after a cancelled
    or failed run the status line offers *Update the steps*. Help,
@@ -84,22 +82,21 @@ attachments, edited maps) lives in it too. No AI ships inside the product.
 2. **Attach** a video (copied into the folder, synced with two clicks) and a
    transcript, if any.
 3. **Check the steps**: fix and name them, write descriptions, set the flow
-   where it branches or loops (*Only when*, *Go to*), each once whichever
+   where it branches or loops (*Condition*, *Decision*), each once whichever
    transaction it is read in; *Mark all as checked* for the rest.
 4. **Review the other runs**: each lists its differences from the first.
 5. **Write the document** on the Overview (trigger, result, volume and
    effort, and improvement among its fields).
-6. **Check the map**: the Map shows the map the PDD prints (the process map,
-   or the edited As-Is map), with *Show how the transactions ran* one click
-   away; optionally *Edit as the As-Is map* (and a To-Be copy), kept once
-   something in it is changed. When the steps change after the As-Is copy
-   was made, the Map and the Checklist say so, with *Copy again*.
+6. **Check the map**: it is on Process, over the steps, and drawn again at
+   every change (ADR-0031): there is nothing to copy or make again. *Draw the
+   To-Be map* makes an editable copy of it for the PDD, kept once something in
+   it is changed.
 7. **Hand off**, the Checklist's last act and the Export menu's first group
    (*For the developers and the archive*): one zip next to the folder with
    the project, the PDD, the Technical details (where something was
    recorded, or a step lists its information), the process map (SVG and BPMN) and *Start here.txt* of that
-   version. The PDD's map is the edited As-Is copy when one exists, else the
-   map from the runs. *For another analyst*: *Whole project (.zip)*.
+   version. The PDD's map is the map from the steps (an As-Is copy edited in
+   an earlier version, until *Print the process map instead* is clicked). *For another analyst*: *Whole project (.zip)*.
    *Single files*: the PDD, the *Technical details (.xlsx)* and the map
    (image, BPMN). Each export opens Explorer at the file.
 
@@ -123,7 +120,7 @@ the folder.
 | `normalization/` | Analyst side Python pipeline: `normalize.py` and its stage modules; `transcript_import.py`; `golden_check.py` and `golden/`. |
 | `viewer/` | Analyst side Electron app. `viewer/python/` is the bundled Python (gitignored, built by `scripts/build-python-embeddable.ps1`). |
 | `e2e/` | The in-repo Playwright gate: the smokes against the real viewer, all run by `run-all.js`. |
-| `shared/` | Cross-layer contracts: [SCHEMA.md](shared/SCHEMA.md) (authoritative); `recognition-patterns.json`; `system-names.json`; `process-label-patterns.json` and `screen-label-patterns.json` with their goldens; `run-differences-golden.json` (pins the viewer and the PDD to one alignment rule); `flow-links-golden.json` (pins the live map and the step BPMN to one step flow rule); `sub-process-maps-golden.json` (pins the maps a project holds, C19); `process-steps-golden.json` (pins the rule that keeps a step written once, C28). |
+| `shared/` | Cross-layer contracts: [SCHEMA.md](shared/SCHEMA.md) (authoritative); `recognition-patterns.json`; `system-names.json`; `process-label-patterns.json` and `screen-label-patterns.json` with their goldens; `run-differences-golden.json` (pins the viewer and the PDD to one alignment rule); `flow-links-golden.json` (pins the viewer and the step BPMN to one step flow rule); `sub-process-maps-golden.json` (pins the maps a project holds, C19); `process-steps-golden.json` (pins the rule that keeps a step written once, C28). |
 | `docs/` | Docs, ADRs, plans and audits; index at [docs/README.md](docs/README.md). |
 | `scripts/` | Build and release scripts, plus the structure-only data scripts. |
 | `demo/` | The demo project that ships with the viewer (`Order to cash`, recorded live, finished by a script driving the viewer; see `demo/README.md`). Open, *Open the demo project* copies it into Documents\PDT demo, a fresh copy each time (`viewer/demo-project.js`, `PDT_DEMO_DIR` for tests). |
@@ -187,12 +184,12 @@ the folder.
   order, and texts name it ("Transaction 1"). The other runs are reviewed
   (AD-28; `annotations.opened_runs`). `pattern_run.draft_fixes` counts the
   merges, splits, adds and drops: the P1 probe.
-- **One number per step**, the PDD's, in Steps, the Timeline and the step
-  panel (`sub-process-maps.js` `stepNumbers`).
+- **One number per step**, the PDD's, in Process and the Timeline
+  (`sub-process-maps.js` `stepNumbers`).
 - **The activity library** (C21). The app ships one library of named
   activities per system, `library/activities.json` (`PDT_LIBRARY` names
   another, for tests); a project's first analysis copies it into the folder
-  as `library.json` and keeps it (`--library`). The step pane's name field
+  as `library.json` and keeps it (`--library`). The step card's name field
   offers the activities of the step's system (`library.js` `pickerFor`): a
   pick sets the name, the system, `library_activity` and, when the step has
   none, the description, and the title shows the activity's code. Any
@@ -205,12 +202,12 @@ the folder.
 - **Runs.** Markers only, never nested: a Start while a run is open ends
   that run first. Case ids are deterministic (C9), so analyst steps stay
   attached across re-analysis. A recording without run markers has no runs.
-- **Leaving things out.** *Apps outside the process* (Steps toolbar,
+- **Leaving things out.** *Apps outside the process* (Process' bar,
   `step_filters`) and *Leave out of the analysis* (a Shift-drag on the
   Timeline, `excluded_ranges`) take events out before drafting. Both show
   hatched on the Timeline; a stretch left out offers *Include again*, cuts
-  its transaction's trace on both maps (C17) and is said once, first, in
-  Steps and the PDD's 4.1, where the reference steps done in it are not read
+  its transaction's trace on the map (C17) and is said once, first, on
+  Process and in the PDD's 4.1, where the reference steps done in it are not read
   as skipped. In a project without a recording the same Shift-drag offers
   *Not part of the process* (lane E, E4: a detour of a call): the same
   `excluded_ranges` entry, one click, no analysis, and nothing reads it
@@ -229,7 +226,7 @@ the folder.
   transaction ("start": first); its `time_range` stays where it was shown.
   One order rule, `viewer/step-order.js` `processOrder` and
   `step_context.process_order`, pinned by `shared/step-order-golden.json`,
-  read by Steps, both maps, the differences, the PDD and the stats; a
+  read by Process, both writers of the map, the differences, the PDD and the stats; a
   hidden step is never an anchor. Verbs: Alt+Up and Alt+Down on any step,
   *Place after a step...* (the step menu, the band menu, the Flow line; into
   another transaction too), *Back to its time*; the edits write the fewest
@@ -265,7 +262,7 @@ the folder.
   and a right-click's new transaction or step snap within 8 px to a step's
   start or the playhead (a step's side to any side); a marker never comes
   to a step's end, which would part its last action from it. The same
-  times are typed in Steps: an open transaction's *Starts at* and *Ends at*
+  times are typed on Process: the shown transaction's *Starts at* and *Ends at*
   (`steps-view.js` `_runTimesEl`), the selected step's start and end on its
   line of facts (a step
   without a time gets a start field); one rule set, `time-edits.js`. An
@@ -288,7 +285,7 @@ the folder.
   `screenshots/analyst/` (a video frame, a pasted image or a file;
   `step.pdd_screenshot` picks the one the PDD prints), notes in
   `analyst_notes` (on a step or a moment; out of the PDD's text and its map
-  pictures, on the Map, the map exports and the step map beside their step;
+  pictures, in the map exports and the step map beside their step;
   the old `notes` key round-trips), attachments
   in `attachments/` (listed in the PDD, and carried with it: a project with
   any exports its PDD as one zip, the PDD and `Attachments/`, the names
@@ -302,18 +299,18 @@ the folder.
   project opens (`analyst-ui.js` `adoptSmeFiles`, not on the undo stack).
 - **Step flow** (C17, AD-31). A step may carry `only_when` (a condition)
   and `links` (`[{ to: step_id | "end", when }]`: a loop back, a skip or an
-  early end), set in the step pane's Flow line (*Only when...*, *Decision...*,
+  early end), set in the step card's *What happens next* (*Condition*, *Decision*,
   its targets grouped back, ahead, another transaction's step and End).
-  A draft that gets either becomes `edited`. One edge rule for the live map
+  A draft that gets either becomes `edited`. One edge rule for the viewer
   (`process-map-levels.js`) and the step BPMN (`step_flow.py`), pinned by
-  `shared/flow-links-golden.json`. The live map draws Start and End circles,
-  the conditions on its lines and a dashed line for a path no transaction
-  took; the step BPMN gets exclusive gateways; the PDD prints the flow under
+  `shared/flow-links-golden.json`. The map draws the conditions on its lines
+  and, where something was recorded, a dashed line for a path no
+  transaction took; the step BPMN gets exclusive gateways; the PDD prints the flow under
   the step.
 - **System names** (C14): `shared/system-names.json` turns an application
   and a window title into the business system (Salesforce for a Chrome
   window on Salesforce), read by `app_names.py` and `system-names.js` for
-  the Timeline's legend, the step pane's System, the map boxes, the panel and the
+  the Timeline's legend, the step card's System, the map boxes and the
   PDD. Its site
   rule (2.0.1, `site_name`, `siteName`) names a browser window on a site no
   rule names by the site its title ends with, the browser's name dropped
@@ -331,24 +328,38 @@ the folder.
   brings it back (lane CC).
 - **One clock.** The viewer's times and the PDD's pointers read the time
   since the recording started (m:ss or h:mm:ss); the time of day shows only
-  in the Timeline's summary. A Steps row shows when its step starts. A
+  in the Timeline's summary. A row of Process' list shows when its step starts. A
   length reads one way in the viewer (`dom.js` `formatDuration`) and in the
   step map's documentation (`step_context.fmt_ms`): "under 1s",
   "42s", "2m 07s", "3m", "1h 04m"; never "0s", "28.9s" or "414ms", and
   never "2:17", which is a moment on the one clock.
-- **The step panel** (`views/step-panel.js`): two doors (a map box, a
-  Steps row; a task of the Map's picture is a map box too) open one panel
-  with every occurrence of the step: its moment, a small video,
-  screenshots, what was said, notes. How the transactions ran fits again
-  when the panel opens or closes beside it (`dfg-viewer.js` `resize`). On
-  the Map its head edits the step's name, system and description with the
-  editor's own handlers (`steps-view.js` `panelFieldCallbacks`; text read
-  only). It never opens on the Timeline (`opensOn`, lane PANE): there a
-  step opens in the pane beside the video. On Steps (plan D2) it shows only
-  what the editor lacks, the video and the occurrences (`partsOn`); from
-  1440 px of window width it stands beside the editor and follows the
-  selection, below it opens only on *Play* (`standsBeside`), in place of
-  the step list (`inList`, `.sp-in-list`), Escape giving the list back.
+- **Process** (C29, [ADR-0031](docs/adr/0031-the-process-place.md); the
+  level's key stays `steps`, `views/steps-view.js`). The map on top, the
+  selected step under it. A box is a step: a click selects it, a double-click
+  renames it, a right-click opens its menu.
+  - **Drawn at every change**, without an analysis: `map-draw.js` hands the
+    steps to `normalization/draw_map.py` (IPC `viewer:drawMap`, nothing
+    written), whose writer is the one of `process_map_step.bpmn`
+    (`bpmn_observed.py`); `screen_map.py` lays it out in one row, the usual
+    way straight, what happens only sometimes above it, a loop back under it.
+    `map-canvas.js` shows it with bpmn-js. What the map holds is decided in
+    Python, never in the viewer.
+  - **Chips** with two transactions or more: *The process* (every step once)
+    and each transaction (its way lit, `map-path.js`; its times and its
+    differences on the line under the bar).
+  - **An act reaches what is on screen** (`_inAll`): with *The process* shown,
+    hide, delete, merge, split, move, add, paste and group reach every
+    transaction; under a transaction's chip, and on the Timeline, that one.
+  - **Show as a list**: the same steps as rows, with the ticks (Merge, Hide,
+    Group into a sub-process) and a transaction's differences on them.
+  - **The step's card** (`step-editor.js`), in the order a reader needs: the
+    name, the system, who does it, *What the person does*, *What is entered or
+    used* (C26: the recorded fields, then `step.information`), *When something
+    goes wrong* (C27), *What happens next*, *Recorded*, what is attached. A
+    part with nothing in it is not drawn; the *Add* line names what the step
+    can still hold. *Change this step* holds what is done to the step.
+  - **Where it was seen** (`views/step-seen.js`), beside the card: the video at
+    its moment, the screenshots, one chip per time it was done, what was said.
 - **The Timeline's pane** (lane PANE, plan section 11.2,
   `views/timeline-pane.js`, the pure rows in `pane-lists.js`): beside the
   video, five tabs (`#tp-tabs`, a real tablist): *Steps (n)*,
@@ -359,10 +370,10 @@ the folder.
   a recording (the first one first; its name, *Starts at* and *Ends at*
   from `steps-view.js` `_runTimesEl`, *Rename*, *Delete transaction*: the
   Markers tab is gone). A row or a step's band opens the step in place,
-  drawn by the Steps editor's own code into another host
+  drawn by the step card's own code into another host
   (`steps-view.js` `renderStepInto`; one host holds the editor at a time,
   its parts carry ids) with *All steps*, *Previous*, *Next*, *Open in
-  Steps*, *Also happens in* (`step-panel.js` `occurrences`) and Steps'
+  Process*, *Also happens in* (`step-seen.js` `occurrences`) and the step's
   verbs (`stepVerbStates`). A step marked on the Timeline (S, Add step, a
   right-click, *Add step here*) opens there, its name focused only while
   the video is paused (`nameTakesFocus`), and takes the video's frame at
@@ -411,40 +422,15 @@ the folder.
   Home, End and Enter; `lane-keys.js`), screenshots close together one
   mark with their count (`shot-groups.js`), and I and O select a stretch
   (`stretch-keys.js`, `flow-view.js` `stretchKey`).
-- **The Steps page is an editor** (2.0.1, the owner's review): the toolbar
-  acts on the selected step (Split..., Merge with next, Hide step, the
-  sub-process verbs, Delete; `_syncStepVerbs`), the rows carry a
-  transaction's differences (`rowMarks`), and the selected step reads in
-  one column in the order of the work: name as the title, one line of
-  facts (with Play, into the step panel: beside it from 1440 px, in place
-  of the list below, plan D2; lane D6: its "in 3 of 4 transactions" a link
-  to the panel's rows from two transactions up, the door of a project
-  without a video), what you write (C26: *Information* after the
-  Description, the step's recorded fields marked *Recorded*, then the
-  analyst's lines `step.information`, `step-information.js`), the
-  screenshots, Recorded, what is attached (`step-editor.js`
-  `_renderStepDetail`).
-- **The map** (lane MV, `map-view.js`, `refmap-ui.js`). The Map shows the map
-  the PDD prints: the As-Is copy chosen for the PDD, else
-  `process_map_step.bpmn` (written by `--mine`), drawn by bpmn-js and linked
-  (`asis-view.js`): a task opens the step panel, a file its attachment, a
-  note its text; one header line says which. The step map
-  shows there in one row, its names readable (`process_map_screen.bpmn`, the
-  same elements); the page's rows stay for the PDD, the exports and a copy.
-  When that file is older than
-  `annotations.json` the Map analyzes first, once per change, keeping its
-  picture meanwhile. *Show how the transactions ran* is the second view: the
-  live map from the runs' visible steps, each box naming its system, with
-  frequencies and the paths no transaction took. *Edit as the As-Is map*
-  copies the process map into an editable As-Is or To-Be map (ADR-0019; the
-  pipeline never touches a copy), kept at its first change: leaving the
-  editor without one keeps nothing. In the editor, Ctrl+Z and Ctrl+Y are the
-  map's own (bpmn-js's keyboard, bound while it is open). A copy keeps the
-  signature of the maps its steps drew (`forked_from_steps`,
-  `asis-freshness.js`, lane FX2): once the steps draw another, the Map's line
-  and the Checklist's *Check the As-Is map* say so, and *Copy again* makes a
-  new copy, kept at its first change, which takes the old one's place in the
-  PDD.
+- **The edited maps** (ADR-0019, `refmap-ui.js`). *Draw the To-Be map* copies
+  `process_map_step.bpmn` into the editor (analyzed first when the steps are
+  newer), kept at its first change: leaving the editor without one keeps
+  nothing. In the editor, Ctrl+Z and Ctrl+Y are the map's own (bpmn-js's
+  keyboard, bound while it is open). The pipeline never touches a copy. No
+  As-Is copy is made any more: one from an earlier version opens read only
+  and is what the PDD prints until *Print the process map instead*; when the
+  steps change after it was made, Process and the Checklist say so
+  (`asis-freshness.js`, `forked_from_steps`).
 - **The richer step map** (C18, AD-32, as 2.0.1 amended it).
   `process_map_step.bpmn` names its main end after the Result and each early
   end after its `when`; a step done in a system is a plain task with a short
@@ -461,11 +447,11 @@ the folder.
   up or down leaves or enters a gateway at its top or bottom corner, and the
   map keeps its merge gateways. No colours and no legend since
   2.0.1: a label is text a process manager changes in any BPMN tool, where
-  no tool could change a colour. Without a chosen As-Is copy, the Map's
-  picture, Export's map image and the PDD's map picture are this file drawn
+  no tool could change a colour. Without a chosen As-Is copy,
+  Export's map image and the PDD's map picture are this file drawn
   by bpmn-js (the PDD's picture without the steps' notes, lane FX2; the
   system labels stay). A click on a system label does nothing
-  (`asis-links.js` `isSystemLabel`).
+  (`map-links.js` `isSystemLabel`).
 - **Sub-processes** (C19, AD-33).
   - **Storage.** A step's `sub_steps` array holds its sub-steps, nested and
     the same shape as steps. `annotations.steps` stays the main level, so a
@@ -474,8 +460,7 @@ the folder.
     recorded action (`action_key`, never `draft_key`); the cells of one
     sheet filled one after another are one sub-step, "Fill in columns A to
     F" (`<app>|<screen>|cells:A-F`, 2.0.1). A recorded step with fewer
-    than two actions has nothing to open: the step pane disables the verb
-    with its reason and the step menu leaves it out (a step added by hand
+    than two actions has nothing to open: the step's menu leaves the verb out (a step added by hand
     still opens, empty). *Group into a sub-process* adds a parent with
     `group: true`; a link it moves remembers where it was (`lifted_from`,
     `pointed_to`, lane FX2). *Dissolve* undoes either and gives each such
@@ -484,7 +469,8 @@ the folder.
     (`normalization/sub_process_maps.py`) list the project's maps. They are
     pinned by `shared/sub-process-maps-golden.json`: traces per visit, the
     hierarchical numbers, the order.
-  - **Where it shows.** Steps and Map share `State.mapPath`. The step BPMN
+  - **Where it shows.** The map, the list and the Timeline's steps lane share
+    `State.mapPath`; a double-click on the box opens it. The step BPMN
     draws each sub-process as a collapsed `bpmn:subProcess` (16 px taller
     than a task, so its name clears the + marker) with its own plane (ids
     prefixed `Sub<n>_`). The PDD prints one chapter per numbered
@@ -668,7 +654,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned -Force
 
 - UI bugs are invisible to the unit suites: validate behaviour in the real
   viewer. `e2e/run-all.js` runs the smokes: `session`, `overview`, `runs`,
-  `map-slim`, `transcript`, `panel`, `companion`, `subprocess`, `handoff`,
+  `process`, `transcript`, `panel`, `companion`, `subprocess`, `handoff`,
   `library`, `windows`, `demo`, `timeline-edit`, `process-place`, `video-chain` and `start` (each `<name>-smoke.js`;
   [e2e/README.md](e2e/README.md) says what each covers).
   `session-smoke.js` holds the map connectivity pin (one component, one entry
@@ -712,7 +698,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned -Force
   `viewer/ui-copy-guard.test.js` fails on an em or en dash in UI strings.
 - **Readable and reachable** (lane A-2): text is 12 px or more (11 px only
   for a mono clock time), a tooltip is one sentence of 90 characters or
-  fewer, an act has one name (*Play*, *Show on timeline*, *Open in Steps*),
+  fewer, an act has one name (*Play*, *Show on timeline*, *Open in Process*),
   and Ctrl+Plus, Ctrl+Minus and Ctrl+0 zoom the app (`app-zoom.js`);
   `type-floor-guard.test.js`, `tooltip-guard.test.js` and
   `ui-copy-guard.test.js` in `viewer/` fail otherwise.

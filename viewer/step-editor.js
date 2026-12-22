@@ -21,16 +21,16 @@
   const { filterActivities } = require("./library.js");
   // One composed human identity line per element (App Library pass, R1):
   // `<ControlType> · "<best identity>" · <window>`, the title of a recorded
-  // action's row in the step pane (2.0.1: the window is the Recorded line's
+  // action's row in the step card (2.0.1: the window is the Recorded line's
   // screen, so the row itself reads only what happened).
   const { identityLine } = require("./identity-line.js");
 
-  /* True while the step pane is being drawn again: a field removed from the
+  /* True while the step card is being drawn again: a field removed from the
      page then must not save what it held (a blur during the redraw). */
   let _rendering = false;
 
   /* A double-click renames the row its FIRST click landed on. That click
-     selects the row and the list is drawn again; the step panel may open
+     selects the row and the list is drawn again; where it was seen may show
      beside it, the list narrows and the rows move down, so the second click
      can land on the row above (or on no row at all). `_firstClick` is that
      first click, { stepId, at, onName }; the second click of the pair does
@@ -74,7 +74,7 @@
      (double-click to rename, with the shared name suggestions), the waste
      tag, the state chip and when the step starts on the one clock (2.0.1:
      the moment finds the step in the video; its duration is in its pane and
-     in the step panel, and the transaction's in its header) (the run says in one line how many
+     in the Seen in chips, and the transaction's in its header) (the run says in one line how many
      steps were named for the analyst: from the project's library, or from
      the name given to the same drafted step elsewhere in the project). P1.9: a row carries a chip only
      where it differs from its run: `opts.baseline` is the chip class the run's
@@ -271,7 +271,7 @@
   /* Why Split cannot act on a step, in the analyst's words, or "" when it
      can (lane FX3, validation pass 3, F16): Split cuts a step between two
      of its recorded actions (a click, a field typed), so it needs two. The
-     step pane offers it disabled with this reason; the step menu leaves it
+     step card offers it disabled with this reason; the step menu leaves it
      out; its key says it. */
   function splitBlocker(step) {
     const n = ((step && step.evidence && step.evidence.interaction_event_ids) || []).length;
@@ -281,14 +281,12 @@
       : "No action was recorded in this step, so it cannot be split: add a step beside it.";
   }
 
-  /* 2.0.1 (the owner's review): Recorded is open or closed as the analyst
-     last left it, on any step, kept on this computer; until then it is open
-     for a step of 15 actions or fewer. `kept`: "1", "0" or null. */
+  /* Recorded is open or closed as the analyst last left it, on any step, kept
+     on this computer; closed until they open it (ADR-0031: what is entered
+     says what the actions recorded). `kept`: "1", "0" or null. */
   const RECORDED_KEY = "pdt.recordedOpen";
   let _recordedChoice = null;
-  function recordedOpen(total, kept) {
-    return kept === "1" ? true : kept === "0" ? false : total <= 15;
-  }
+  function recordedOpen(kept) { return kept === "1"; }
   function _keptRecordedOpen() {
     try {
       const v = localStorage.getItem(RECORDED_KEY);
@@ -304,55 +302,31 @@
   /* What the Description field shows while it is empty. */
   const DESC_HINT = "What the person does in this step";
 
-  /* The selected step's editor (P1.7; 2.0.1, the owner's review of the Steps
-     page: an editor for the analyst, in the order the work goes, each fact
-     once). Nothing waits for a Save button: the name and (C25) Done by save
-     on Enter or when the field is left, the description when it is left,
-     No longer needed on its click;
-     each is one undoable edit. The verbs that change the step's shape are
-     the Steps toolbar's (steps-view.js), the scissors excepted.
+  /* The step's card (ADR-0031): one step, in the order a reader needs it, each
+     fact once, and a part with nothing in it not shown. Nothing waits for a
+     Save button: a field saves on Enter or when it is left, each save one
+     undoable edit.
        the head: the name as the title (C21: the library's picker under it),
-         the step's state and (C21) the code of the library activity it is
-         named from; then one line of facts: the system (C16, a field: the
-         recording's until the analyst types another), Done by (C25, a
-         field: the recording's role until the analyst types another), the screen, where the
-         step is, how long it took (2.0.3: its start and end as fields
-         when its time is the analyst's, `factsHtml`), in how many
-         transactions (lane D6: from two up a link to the step panel's rows,
-         `occurrencesHtml`), then Play
-         (with a video: the step in the step panel's video, the panel opening
-         again when it was closed; plan D2: below 1440 px it opens only so,
-         in the place of the step list) and Show on timeline;
-       what you write: the Description (C7; the drafting's narration is not
-         its hint: the actions are under Recorded) with what was said during
-         the step under it (C8), each sentence with Add, Information (C26:
-         `informationHtml`, the recorded fields, then the analyst's lines,
-         each change one undoable edit), Exceptions (C27: `exceptionsHtml`,
-         the analyst's entries, each change one undoable edit), the Flow line (C17:
-         Only when and Decision, each a sentence of fields) and No longer
-         needed (C25: the tick that keeps the waste flag; read only, its
-         words when ticked, nothing when not);
-       the step's screenshots, the one the PDD prints marked;
-       what it is made of: Recorded (a native <details>, open or closed as
-         the analyst last left it; open in a hand-off opened read only): how
-         many actions and where a draft ends, then the actions with the
-         control each acted on, each but the last with the scissors that
-         split the step after it;
-       what is attached: its attachments and notes, when it has some, and
-         one row of adds (views/analyst-ui.js).
-     One column of a readable width; the step panel (step-panel.js) adds
-     only what it lacks (plan D2): the step's video and every time the step
-     happened, each with its play. Callbacks (steps-view.js stepDetailCallbacks) carry
-     the facts, the state, the code, the Recorded line, the description, the
-     System field, the screenshots and what is attached, (C21) the name
-     field's picker: `picker` (library.js pickerFor) and
-     onPickActivity(stepId, activityId), and (C25) `doneBy` ({ placeholder,
-     role }: what the Done by field shows while empty, the recording's role),
-     onDoneBy(stepId, text) and onToggleWaste(stepId, on). Lane PANE: the same editor draws
-     the step opened in the Timeline's pane (views/timeline-pane.js), in its
-     own host: `onTimeline` leaves out Show on timeline (the step is on it),
-     and `afterFactsHtml` goes under the line of facts (the pane's Also
-     happens in). */
+         its state with Mark as checked while nobody checked it, the library
+         code, the way into its sub-steps, and Change this step (its menu:
+         split, merge, hide, move...); then one line of facts: the system and
+         Done by (fields), the screen, in how many transactions, how long it
+         took (2.0.3: its start and end as fields when its time is the
+         analyst's, `factsHtml`);
+       what the person does (the Description, C7), what is entered or used
+         (C26: the recorded fields, then the analyst's lines), the exceptions
+         (C27), what happens next (C17: where the process goes after it, its
+         decisions, and the condition it happens under), No longer needed
+         while it is ticked;
+       its attachments and notes, then Add: one row with everything the card
+         can hold and does not show yet;
+       Recorded, closed until opened: the actions with the control each acted
+         on, each but the last with the scissors that split the step after it.
+     The step's screenshots and what was said while it was done are drawn into
+     `shotsHost` and `saidHost` when the page has a place for them (the Process
+     page's right column, views/step-seen.js), else in the card (the step
+     opened in the Timeline's pane, `onTimeline`, whose Also happens in is
+     `afterFactsHtml`). Callbacks: steps-view.js stepDetailCallbacks. */
   function renderStepDetail(host, step, callbacks) {
     _rendering = true;
     try { _renderStepDetail(host, step, callbacks || {}); } finally { _rendering = false; }
@@ -374,32 +348,38 @@
           ${chip ? `<span class="step-chip step-chip-${escapeAttr(chip.cls)} step-state">${escapeHtml(chip.label)}</span>` : ""}
           ${chip && chip.cls === "draft" && callbacks.onCheck && !callbacks.readOnly ? `<button type="button" class="link-btn" id="btn-step-check" title="${escapeAttr(CHECK_TITLE)}">Mark as checked</button>` : ""}
           ${callbacks.code ? `<span class="step-code" id="step-code">${escapeHtml(callbacks.code)}</span>` : ""}
+          ${sub ? `<button type="button" id="btn-step-open-sub" title="Show the map of its own steps.">Open its sub-steps (${sub.count})</button>` : ""}
+          ${callbacks.onChange && !callbacks.readOnly ? `<button type="button" id="btn-step-change" aria-haspopup="menu" title="${escapeAttr(CHANGE_TITLE)}">Change this step ▾</button>` : ""}
         </div>
-        <p class="step-facts" id="step-facts">${callbacks.systemHtml || ""}${doneByHtml(step, callbacks)}${callbacks.factsHtml ? `<span class="step-facts-rest">${callbacks.factsHtml}</span>` : facts.length ? `<span class="step-facts-rest">${escapeHtml(facts.join(" · "))}</span>` : ""}${occurrencesHtml(callbacks)}${callbacks.recordingAvailable ? `<button type="button" class="link-btn" id="btn-step-watch" title="Play this step in the step panel">▶ Play</button>` : ""}${callbacks.onTimeline ? "" : `<button type="button" class="link-btn" id="btn-step-jump" title="Open the Timeline at the start of this step (the video too, when one is attached)">Show on timeline</button>`}</p>
+        <p class="step-facts" id="step-facts">${callbacks.systemHtml || ""}${doneByHtml(step, callbacks)}${callbacks.factsHtml ? `<span class="step-facts-rest">${callbacks.factsHtml}</span>` : facts.length ? `<span class="step-facts-rest">${escapeHtml(facts.join(" · "))}</span>` : ""}</p>
         ${callbacks.afterFactsHtml || ""}
       </div>
       <div class="step-body">
         <div class="step-write" id="step-doc">
-          <label class="step-field">Description <textarea id="step-desc" placeholder="${escapeAttr(DESC_HINT)}">${escapeHtml(desc)}</textarea></label>
-          ${saidDuringStepHtml(callbacks.transcriptSaid, desc)}
+          <label class="step-field"><span class="step-sect-title">What the person does</span> <textarea id="step-desc" placeholder="${escapeAttr(DESC_HINT)}">${escapeHtml(desc)}</textarea></label>
+          ${callbacks.saidHost ? "" : saidDuringStepHtml(callbacks.transcriptSaid, desc)}
           ${informationHtml(step, callbacks)}
           ${exceptionsHtml(step, callbacks)}
-          ${flowSectionHtml(step, callbacks.flow)}
+          ${flowSectionHtml(step, callbacks.flow, callbacks)}
           ${notNeededHtml(step, callbacks)}
         </div>
-        ${callbacks.shotsHtml ? `<div class="step-shots-part">${callbacks.shotsHtml}</div>` : ""}
-        <div class="step-made">
+        ${callbacks.shotsHtml && !callbacks.shotsHost ? `<div class="step-shots-part">${callbacks.shotsHtml}</div>` : ""}
+        ${callbacks.attachedHtml ? `<div class="step-attached">${callbacks.attachedHtml}</div>` : ""}
+        ${addsHtml(callbacks)}
+        ${interIds.length ? `<div class="step-made">
           ${recordedHtml(resolvedInter, interIds.length, {
             // 2.0.1: each action but the last has its scissors (a click
             // splits after that action; there is no split at a guess), and
             // after Merge with next the place where the two steps met is
             // marked. A hand-off opened read only shows the actions open.
             splittable: !sub, mergedAfter: callbacks.mergedAfterIndex, originMs: callbacks.originMs,
-            line: callbacks.recorded, open: callbacks.readOnly || recordedOpen(interIds.length, _keptRecordedOpen()),
+            line: callbacks.recorded, open: callbacks.readOnly || recordedOpen(_keptRecordedOpen()),
           })}
-        </div>
-        <div class="step-attached">${callbacks.attachedHtml || ""}</div>
+        </div>` : ""}
       </div>`;
+    const saidHost = callbacks.saidHost || host;
+    if (callbacks.saidHost) callbacks.saidHost.innerHTML = saidDuringStepHtml(callbacks.transcriptSaid, desc);
+    if (callbacks.shotsHost) callbacks.shotsHost.innerHTML = callbacks.shotsHtml || "";
     // 2.0.1: Recorded stays open or closed as the analyst last left it.
     // Lane PANE: the parts are looked up in `host`, which may be the Steps
     // editor's pane or the Timeline's pane (views/timeline-pane.js); one of
@@ -409,7 +389,7 @@
     if (recHead) recHead.addEventListener("click", () => _keepRecordedOpen(!recEl.open));
     // The name saves on Enter or when the field is left; Escape puts it back.
     // On the Timeline (lane PANE) Enter and Escape also leave the field, so
-    // Space plays on and S marks the next step, as the step panel's did.
+    // Space plays on and S marks the next step, as everywhere on the Timeline.
     wireNameField(host.querySelector("#step-name"), step, callbacks, { isRendering: () => _rendering, leave: !!callbacks.onTimeline });
     // The description saves when the field is left, and when a sentence of
     // the transcript is added to it.
@@ -430,10 +410,14 @@
       if (callbacks.onToggleWaste) callbacks.onToggleWaste(step.step_id, wasteEl.checked);
     });
     wireDoneBy(host.querySelector("#step-done-by"), step, callbacks);
-    wireSaidDuringStep(host, callbacks.transcriptSaid, commitDesc);
-    wireInformation(host, step, callbacks);
-    wireExceptions(host, step, callbacks);
-    wireFlow(host, step, callbacks);
+    wireSaidDuringStep(saidHost, callbacks.transcriptSaid, commitDesc, descEl);
+    // Add: each opens its part, the field to write in taking the focus.
+    const opens = Object.assign({ "btn-info-add": wireInformation(host, step, callbacks), "btn-exc-add": wireExceptions(host, step, callbacks) },
+      wireFlow(host, step, callbacks));
+    for (const id of Object.keys(opens)) {
+      const b = host.querySelector(".step-adds #" + id);
+      if (b && opens[id]) b.addEventListener("click", opens[id]);
+    }
     // C16: the System field, the screenshots, notes and attachments.
     if (callbacks.wireExtras) callbacks.wireExtras(host, () => _rendering);
     // The scissors after an action split the step there (Ctrl+Z undoes it).
@@ -444,35 +428,15 @@
         if (callbacks.onSplitAt && Number.isInteger(after)) callbacks.onSplitAt(after);
       });
     });
-    const jumpBtn = host.querySelector("#btn-step-jump");
-    if (jumpBtn) {
-      jumpBtn.addEventListener("click", () => callbacks.onJumpToFlow && callbacks.onJumpToFlow(step));
-      jumpBtn.disabled = !(step.time_range && step.time_range.start);
-    }
+    const openSub = host.querySelector("#btn-step-open-sub");
+    if (openSub) openSub.addEventListener("click", () => callbacks.onOpenSub && callbacks.onOpenSub(step));
+    const change = host.querySelector("#btn-step-change");
+    if (change) change.addEventListener("click", () => {
+      const r = change.getBoundingClientRect();
+      callbacks.onChange(step, r.left, r.bottom + 2);
+    });
     const checkBtn = host.querySelector("#btn-step-check");
     if (checkBtn) checkBtn.addEventListener("click", () => callbacks.onCheck(step.step_id));
-    const playBtn = host.querySelector("#btn-step-watch");
-    if (playBtn) {
-      playBtn.addEventListener("click", () => callbacks.onWatchStep && callbacks.onWatchStep(step));
-      playBtn.disabled = !(step.time_range && step.time_range.start);
-    }
-    // The "in N of M transactions" fact: the step panel at this step.
-    const occBtn = host.querySelector("#btn-step-occurrences");
-    if (occBtn) occBtn.addEventListener("click", () => callbacks.onShowOccurrences && callbacks.onShowOccurrences(step));
-  }
-
-  /* The line of facts' "in N of M transactions" (`callbacks.occurrences`:
-     { text, n }): with N of 2 or more, on Steps, a link that opens the step
-     panel at the step (its rows, one per transaction: the door of a project
-     without a video, which has no Play); on the Timeline (the step panel does
-     not open there) the same words as text; else nothing (the text is then
-     among the facts, steps-view.js stepFacts). */
-  const OCCURRENCES_TITLE = "Shows every time this step happened, one row per transaction.";
-  function occurrencesHtml(callbacks) {
-    const o = callbacks.occurrences;
-    if (!o || !o.text) return "";
-    if (callbacks.onTimeline) return `<span class="step-facts-occ">${escapeHtml(o.text)}</span>`;
-    return `<span class="step-facts-occ"><button type="button" class="link-btn" id="btn-step-occurrences" title="${escapeAttr(OCCURRENCES_TITLE)}">${escapeHtml(o.text)}</button></span>`;
   }
 
   /* C26: the Information section, after the Description: first the recorded
@@ -529,10 +493,9 @@
         `<span class="info-col" id="${INFO_COLS.goes_to}">${escapeHtml(W.goesTo)}</span><span class="info-col"></span></div>` +
         `<ul class="info-rows" id="step-info-rows">${rows}</ul>`
       : "";
-    const add = ro ? "" : `<button type="button" class="link-btn" id="btn-info-add" title="${escapeAttr(W.addTitle)}">${escapeHtml(W.add)}</button>`;
-    return `<div class="step-sect step-info" id="step-info" role="group" aria-labelledby="step-info-title">` +
-      `<div class="step-sect-head"><span class="step-sect-title" id="step-info-title">${escapeHtml(W.heading)}</span></div>` +
-      head + add + `</div>`;
+    return `<div class="step-sect step-info" id="step-info" role="group" aria-labelledby="step-info-title"${rows ? "" : " hidden"}>` +
+      `<div class="step-sect-head"><span class="step-sect-title" id="step-info-title">What is entered or used</span></div>` +
+      head + `</div>`;
   }
 
   /* Wire the Information section just drawn. Opening or closing the row
@@ -540,7 +503,7 @@
      through the steps view's redraw. */
   function wireInformation(host, step, callbacks) {
     const sect = host.querySelector("#step-info");
-    if (!sect || callbacks.readOnly) return;
+    if (!sect || callbacks.readOnly) return null;
     const open = _infoOpenFor(step);
     const id = step.step_id;
     const redraw = () => {
@@ -555,12 +518,6 @@
       wireInformation(host, step, callbacks);
     };
     const live = (el) => !_rendering && el && el.isConnected;
-    const addBtn = sect.querySelector("#btn-info-add");
-    if (addBtn) addBtn.addEventListener("click", () => {
-      if (!open.adding) { open.adding = true; open.draft = {}; }
-      _infoFocus = { stepId: id, id: INFO_IDS.name + "-new" };
-      redraw();
-    });
     for (const row of sect.querySelectorAll(".info-row[data-i]")) {
       const key = row.dataset.i;
       const inputs = Array.from(row.querySelectorAll(".info-input"));
@@ -630,9 +587,14 @@
       });
     }
     if (_infoFocus && _infoFocus.stepId === id) {
-      const el = sect.querySelector("#" + _infoFocus.id);
+      const el = host.querySelector("#" + _infoFocus.id);
       if (el) { _infoFocus = null; el.focus(); }
     }
+    return () => {
+      if (!open.adding) { open.adding = true; open.draft = {}; }
+      _infoFocus = { stepId: id, id: INFO_IDS.name + "-new" };
+      redraw();
+    };
   }
 
   /* C27: the Exceptions section, after Information: the analyst's entries,
@@ -682,16 +644,15 @@
         `<span class="exc-col" id="${EXC_COLS.then}">${escapeHtml(W.then)}</span><span class="exc-col"></span></div>` +
         `<ul class="exc-rows" id="step-exc-rows">${rows}</ul>`
       : "";
-    const add = ro ? "" : `<button type="button" class="link-btn" id="btn-exc-add" title="${escapeAttr(W.addTitle)}">${escapeHtml(W.add)}</button>`;
-    return `<div class="step-sect step-exc" id="step-exc" role="group" aria-labelledby="step-exc-title">` +
-      `<div class="step-sect-head"><span class="step-sect-title" id="step-exc-title">${escapeHtml(W.heading)}</span></div>` +
-      head + add + `</div>`;
+    return `<div class="step-sect step-exc" id="step-exc" role="group" aria-labelledby="step-exc-title"${rows ? "" : " hidden"}>` +
+      `<div class="step-sect-head"><span class="step-sect-title" id="step-exc-title">When something goes wrong</span></div>` +
+      head + `</div>`;
   }
 
   /* Wire the Exceptions section just drawn (wireInformation's pattern). */
   function wireExceptions(host, step, callbacks) {
     const sect = host.querySelector("#step-exc");
-    if (!sect || callbacks.readOnly) return;
+    if (!sect || callbacks.readOnly) return null;
     const open = _excOpenFor(step);
     const id = step.step_id;
     const redraw = () => {
@@ -707,12 +668,6 @@
     };
     const live = (el) => !_rendering && el && el.isConnected;
     const close = () => { open.adding = false; open.draft = {}; };
-    const addBtn = sect.querySelector("#btn-exc-add");
-    if (addBtn) addBtn.addEventListener("click", () => {
-      if (!open.adding) { open.adding = true; open.draft = {}; }
-      _excFocus = { stepId: id, id: EXC_IDS.when + "-new" };
-      redraw();
-    });
     for (const row of sect.querySelectorAll(".exc-row[data-i]")) {
       const key = row.dataset.i;
       const inputs = Array.from(row.querySelectorAll(".exc-input"));
@@ -779,20 +734,27 @@
       });
     }
     if (_excFocus && _excFocus.stepId === id) {
-      const el = sect.querySelector("#" + _excFocus.id);
+      const el = host.querySelector("#" + _excFocus.id);
       if (el) { _excFocus = null; el.focus(); }
     }
+    return () => {
+      if (!open.adding) { open.adding = true; open.draft = {}; }
+      _excFocus = { stepId: id, id: EXC_IDS.when + "-new" };
+      redraw();
+    };
   }
 
-  /* C25: No longer needed, the last line of what you write: a tick that keeps
-     the waste flag (step-scope.js isNotNeeded); in a project opened read
-     only its words when ticked, nothing when not. */
+  /* C25: No longer needed, the last line of what you write while the step
+     keeps the waste flag (step-scope.js isNotNeeded; its menu sets it): a tick
+     that takes it off again; in a project opened read only its words. */
   function notNeededHtml(step, callbacks) {
     const on = StepScope.isNotNeeded(step);
     if (callbacks.readOnly) {
       return on ? `<p class="step-not-needed" id="step-not-needed-text">${escapeHtml(NOT_NEEDED_LABEL)}</p>` : "";
     }
-    return `<label class="step-waste" title="${escapeAttr(NOT_NEEDED_TITLE)}"><input type="checkbox" id="flag-waste"${on ? " checked" : ""}> ${escapeHtml(NOT_NEEDED_LABEL)}</label>`;
+    // Ticked in the step's menu; the way back is here too.
+    if (!on) return "";
+    return `<label class="step-waste" title="${escapeAttr(NOT_NEEDED_TITLE)}"><input type="checkbox" id="flag-waste" checked> ${escapeHtml(NOT_NEEDED_LABEL)}</label>`;
   }
 
   /* C25: who does the step, on the line of facts after the system: a field
@@ -861,7 +823,7 @@
      puts back what it showed, and (C21) its picker takes its keys first (Up,
      Down, Enter on a row, Escape on an open list). opts: isRendering() (a
      blur while the field is drawn again saves nothing), listId (the
-     picker's list, the editor's by default), leave (the step panel: Enter
+     picker's list, the editor's by default), leave (a host that asks for it: Enter
      and Escape also leave the field, so the page's keys answer again). */
   function wireNameField(nameEl, step, callbacks, opts) {
     if (!nameEl) return;
@@ -1021,7 +983,6 @@
     removeLink: "Remove this link: the next step follows",
     inherited: "A condition set on another step holds here in every transaction: change it there.",
     // C22 (2.0.5): its place in the process, apart from its time.
-    placeAfter: "Put this step after another step of the process; its time on the Timeline stays.",
     backToTime: "Put this step back where its time puts it in the process",
   };
 
@@ -1058,6 +1019,15 @@
       "</span></li>";
   }
 
+  /* Where the process goes after the step, one row each (`rows`: [{ lead,
+     to }], steps-view.js _nextRows): "Usually · Enter the order",
+     "When the customer is new · Create the customer". */
+  function _flowNextHtml(rows) {
+    if (!rows || !rows.length) return "";
+    return '<ul class="flow-next" id="step-flow-line">' + rows.map((r) => '<li><span class="flow-next-lead">' + escapeHtml(r.lead) +
+      '</span><span class="flow-next-to">' + escapeHtml(r.to) + "</span></li>").join("") + "</ul>";
+  }
+
   function flowSectionHtml(step, flow) {
     if (!flow || !step) return "";
     const open = _flowOpenFor(step);
@@ -1067,38 +1037,44 @@
     // A condition set on the same step in another transaction holds here too
     // (C17): it reads as set there, and is changed there.
     const inherited = showCond ? "" : StepFlow.inheritedLine(flow.inherited);
-    const lineAttrs = ' id="step-flow-line"' + (inherited ? ' title="' + escapeAttr(FLOW_TITLES.inherited) + '"' : "");
-    const line = escapeHtml(inherited || flow.next || StepFlow.DEFAULT_LINE);
-    const onlyBtn = showCond || inherited ? "" : '<button type="button" class="link-btn" id="btn-flow-only-when" title="' +
-      escapeAttr(FLOW_TITLES.onlyWhen) + '">Only when…</button>';
-    const goBtn = '<button type="button" class="link-btn" id="btn-flow-go-to" title="' + escapeAttr(FLOW_TITLES.goTo) + '">Decision…</button>';
     // C22: where the step comes in the process, apart from its time.
-    const placeBtn = flow.canPlace === false ? "" : '<button type="button" class="link-btn" id="btn-flow-place" title="' +
-      escapeAttr(FLOW_TITLES.placeAfter) + '">Place after…</button>';
     const placedHtml = flow.placed
       ? '<p class="flow-placed" id="step-placed-line"><span class="step-placed">Placed</span> ' + escapeHtml(flow.placed) +
         (flow.canBack ? ' <button type="button" class="link-btn" id="btn-flow-back-to-time" title="' + escapeAttr(FLOW_TITLES.backToTime) +
           '">Back to its time</button>' : "") + "</p>"
       : "";
-    // Nothing set on the step: one line.
-    if (!showCond && !links.length && !open.link) {
-      return '<div class="step-sect step-flow" id="step-flow"><div class="step-sect-head step-flow-head">' +
-        '<span class="step-sect-title">Flow</span>' +
-        '<span class="flow-line"' + lineAttrs + ">" + line + "</span>" +
-        onlyBtn + goBtn + placeBtn + "</div>" + placedHtml + "</div>";
-    }
     const condHtml = showCond
-      ? '<div class="flow-cond"><label class="flow-cond-label" for="step-only-when">Only when</label>' +
+      ? '<div class="flow-cond"><label class="flow-cond-label" for="step-only-when">This step happens only when</label>' +
         '<input type="text" id="step-only-when" value="' + escapeAttr(cond) + '" placeholder="for example: a new customer" title="' +
           escapeAttr(FLOW_TITLES.condition) + '">' +
-        '<button type="button" class="link-btn" id="btn-flow-remove-condition" title="' + escapeAttr(FLOW_TITLES.removeCondition) + '">Remove</button></div>' +
-        '<p class="flow-line" id="step-flow-line">' + escapeHtml(flow.next || StepFlow.DEFAULT_LINE) + '</p>'
-      : '<p class="flow-line"' + lineAttrs + ">" + line + "</p>";
+        '<button type="button" class="link-btn" id="btn-flow-remove-condition" title="' + escapeAttr(FLOW_TITLES.removeCondition) + '">Remove</button></div>'
+      : inherited ? '<p class="flow-line" id="step-flow-inherited" title="' + escapeAttr(FLOW_TITLES.inherited) + '">' + escapeHtml(inherited) + "</p>" : "";
     const rows = links.map((l, i) => _linkRowHtml(i, l, flow.choices)).join("") +
       (open.link ? _linkRowHtml(links.length, null, flow.choices) : "");
     return '<div class="step-sect step-flow" id="step-flow"><div class="step-sect-head step-flow-head">' +
-      '<span class="step-sect-title">Flow</span>' + onlyBtn + goBtn + placeBtn + "</div>" + placedHtml +
-      condHtml + (rows ? '<ol class="flow-links">' + rows + "</ol>" : "") + "</div>";
+      '<span class="step-sect-title">What happens next</span></div>' + placedHtml + condHtml + _flowNextHtml(flow.rows) +
+      (rows ? '<ol class="flow-links">' + rows + "</ol>" : "") + "</div>";
+  }
+
+  /* Add: one row with what the card can hold (the reader's words); each opens
+     its part or its dialog. Not in a project opened read only. */
+  const CHANGE_TITLE = "Split, merge, hide or move this step, and more.";
+  const ADDS = [
+    ["btn-info-add", "Information", StepInfo.WORDS.addTitle, null],
+    ["btn-exc-add", "Exception", StepExc.WORDS.addTitle, null],
+    ["btn-flow-go-to", "Decision", FLOW_TITLES.goTo, "flow"],
+    ["btn-flow-only-when", "Condition", FLOW_TITLES.onlyWhen, "condition"],
+    ["btn-step-add-note", "Note", "Add a note to this step.", null],
+    ["btn-step-attach", "File", "Attach a file to this step.", null],
+    ["btn-step-add-shot", "Screenshot", "Add a frame of the video, a pasted image or a file.", null],
+  ];
+  function addsHtml(callbacks) {
+    const flow = callbacks.flow;
+    if (callbacks.readOnly) return "";
+    const can = { flow: !!flow, condition: !!flow && !flow.onlyWhen && !(flow.inherited || []).length };
+    return '<div class="step-adds" role="group" aria-label="Add to this step"><span class="step-adds-lead">Add</span>' +
+      ADDS.filter((a) => !a[3] || can[a[3]]).map(([id, label, title]) =>
+        '<button type="button" class="link-btn" id="' + id + '" title="' + escapeAttr(title) + '">' + escapeHtml(label) + "</button>").join("") + "</div>";
   }
 
   /* Wire the Flow line just drawn. A click that only opens or closes a field
@@ -1107,7 +1083,7 @@
   function wireFlow(host, step, callbacks) {
     const sect = host.querySelector("#step-flow");
     const flow = callbacks.flow;
-    if (!sect || !flow) return;
+    if (!sect || !flow) return {};
     const open = _flowOpenFor(step);
     const id = step.step_id;
     const redraw = () => {
@@ -1124,18 +1100,7 @@
     const live = (el) => !_rendering && el && el.isConnected;
     const onClick = (sel, fn) => { const el = sect.querySelector(sel); if (el) el.addEventListener("click", fn); };
 
-    onClick("#btn-flow-only-when", () => {
-      open.condition = true;
-      _flowFocus = { stepId: id, id: "step-only-when" };
-      redraw();
-    });
-    onClick("#btn-flow-go-to", () => {
-      open.link = true;
-      _flowFocus = { stepId: id, id: "flow-link-to-new" };
-      redraw();
-    });
     // C22: the step's place in the process.
-    onClick("#btn-flow-place", () => { if (callbacks.onPlaceAfter) callbacks.onPlaceAfter(id); });
     onClick("#btn-flow-back-to-time", () => { if (callbacks.onBackToTime) callbacks.onBackToTime(id); });
 
     // The condition: saved on Enter or when left; empty removes it.
@@ -1223,6 +1188,10 @@
       const el = sect.querySelector("#" + _flowFocus.id);
       if (el) { _flowFocus = null; el.focus(); }
     }
+    return {
+      "btn-flow-only-when": () => { open.condition = true; _flowFocus = { stepId: id, id: "step-only-when" }; redraw(); },
+      "btn-flow-go-to": () => { open.link = true; _flowFocus = { stepId: id, id: "flow-link-to-new" }; redraw(); },
+    };
   }
 
   /* C8: "Said during this step", under the Description, only while a
@@ -1251,8 +1220,7 @@
       `<span class="tr-more-chevron" aria-hidden="true"></span></summary>` +
       `<div class="tr-more-body">${body}</div></details>`;
   }
-  function wireSaidDuringStep(host, said, save) {
-    const desc = host.querySelector("#step-desc");
+  function wireSaidDuringStep(host, said, save, desc) {
     if (!said || !said.synced || !desc) return;
     const byId = new Map(said.sentences.map((s) => [s.id, s]));
     const buttons = Array.from(host.querySelectorAll("#step-said .tr-add"));
@@ -1320,7 +1288,7 @@
     return `${kind ? kind.replace(/_/g, " ") : "Event"}: ${label}`;
   }
 
-  /* The Recorded part of the step pane (2.0.1): its summary says what the
+  /* The Recorded part of the step card (2.0.1): its summary says what the
      recording holds of the step (`line`, steps-view.js: "6 actions on New
      order · took 7s · ends at Save order"), its body lists the actions and
      holds `actsHtml` (Merge with next); open when `open`. */
@@ -1380,7 +1348,7 @@
     describeInteraction, renderInteractionList, recordedHtml, recordedOpen, keepRecordedOpen: _keepRecordedOpen, splitBlocker,
     nameFieldHtml, activityListHtml, wireNameField, DESC_HINT,
     // C26 and lane D6, for the tests.
-    informationHtml, occurrencesHtml,
+    informationHtml, flowSectionHtml, addsHtml,
     // C27, for the tests.
     exceptionsHtml,
   };

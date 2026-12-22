@@ -27,19 +27,18 @@ every push.
 
 ## Hard invariants, and the guard that fails for each
 
-1. **The process map is one connected graph.** The live map the Map level
-   draws from the runs' steps (how the transactions ran, its second view)
-   has one component, one entry step and one final
-   step, reads left to right, and draws every path. The pin counts the step
-   boxes and the lines between them only: the Start and End circles join
-   every first and last step, so they would hide islands. *Guard:*
+1. **The process map is one connected graph.** The map on Process, drawn
+   from the runs' steps (contract C29), has one component, one entry step and
+   one final step, reads left to right, and draws every path. The pin counts
+   the step boxes and the lines between them only: the Start and End circles
+   join every first and last step, so they would hide islands. *Guard:*
    `e2e/session-smoke.js`, "the process map is one connected graph (1
    component, 1 entry step, 1 final step), every path drawn" and "the
-   process map reads left-to-right". **History:** a value-laden key once
-   fanned each run into its own disconnected piece. A box is a step's
-   value-free name (`process-map-levels.js` `mapNodeLabel`); never put a
-   per-record or per-value key into it. Not working on the map? Don't touch
-   `process-map-levels.js` or `dfg-viewer.js`.
+   process map reads left-to-right"; `normalization/test/test_screen_map.py`
+   for the layout (no box over another, no line through a box). **History:**
+   a value-laden key once fanned each run into its own disconnected piece. A
+   box is a step's value-free name (`process-map-levels.js` `mapNodeLabel`,
+   `bpmn_observed.py`); never put a per-record or per-value key into it.
 2. **Pipeline output is pinned by the session golden.**
    `normalization/golden_check.py` re-analyzes the 10 demo sessions in temp
    folders and compares a projection with `normalization/golden/`. *Guard:*
@@ -99,7 +98,7 @@ every push.
 7b. **A floor of 12 px; tooltips of 90 characters; one name per act** (lane
    A-2). Nothing a person reads is under 12 px, only a mono clock time 11 px;
    a tooltip is one sentence on what the click does, 90 characters or fewer;
-   *Play*, *Show on timeline*, *Open in Steps* are the only names of their
+   *Play*, *Show on timeline*, *Open in Process* are the only names of their
    acts, and no "playhead" or "pending" (nor "marker" in Help) reaches a PM.
    *Guards:* `viewer/type-floor-guard.test.js`, `viewer/tooltip-guard.test.js`
    and the A-2 tests of `viewer/ui-copy-guard.test.js`.
@@ -257,7 +256,7 @@ from a folder under `<userData>/handoffs/<project> v<N>/`, or is a hand-off
 unzipped by hand (its PDD and Technical details beside the project folder)
 (`State.getSession().readOnly === true`), the page carries `.app.read-only`,
 and every editing control is hidden (`styles.css`, beside
-`.annotations-unreadable`); the step pane's and the document's fields are
+`.annotations-unreadable`); the step card's and the document's fields are
 `readOnly` (a tick or a list `disabled`). The Checklist `#ov-next` is not
 drawn. A smoke that checks "nothing is written" snapshots the extracted
 folder (names, sizes, times, hashes) before and after
@@ -482,8 +481,8 @@ menu's play item is *Play* (it read *Watch*).
   `.tl-drag-time` in `#timeline`. Esc during the drag puts it back. A
   transaction's move is a marker change (the steps follow a moment later,
   D4); a step's saves at once.
-- Times typed in Steps (2.0.3): an open transaction's
-  `.run-group.open .run-times` holds `input.time-field[data-side="start"]`
+- Times typed in Process (2.0.3): an open transaction's
+  `#process-line .run-times` (Process) holds `input.time-field[data-side="start"]`
   and `[data-side="end"]` (nothing beside them, D4); the selected
   step's `#step-start` and `#step-end` in `#step-facts .step-facts-rest`
   (a step without a time: `#step-start`, and `#step-end` disabled until a
@@ -495,11 +494,11 @@ menu's play item is *Play* (it read *Watch*).
   0), no `#run-status` and `analysisBusy()` false instead of clicking.
 - Menus: every timeline right-click menu is `#tl-ctx-menu` (items by their
   text: "Start a transaction here…", "End the transaction here", "Add note
-  here…", "Add a step here", "Open in Steps" (lane A-2; it read "Jump to
+  here…", "Add a step here", "Open in Process" (lane A-2; it read "Jump to
   step here"); the transaction and step
   items start at a step's start or the playhead within 8 px of the click,
   2.0.3; a step's or a transaction's band gives the same items first, then
-  its name as `.tl-ctx-head` and its own: "Open in Steps", "Play" (where a
+  its name as `.tl-ctx-head` and its own: "Open in Process", "Play" (where a
   video shows the step's start; it read "Select + seek here"), "Delete
   step" or "Hide step"; "Go to its start", "Go to its end" (they read
   "Jump to start", "Jump to end"); on a
@@ -561,7 +560,7 @@ menu's play item is *Play* (it read *Watch*).
   `.tp-now` shown on `.tp-row.now`, `aria-current` on the selected one) and
   `.tp-here` (Starts here). A step opened in place: `.tp-nav` (`.tp-back`,
   `.tp-prev`, `.tp-next` with `aria-disabled` at the ends, `.tp-pos`,
-  `.tp-open-steps`), the Steps editor in `#tp-editor` (its own ids:
+  `.tp-open-steps`), the step card in `#tp-editor` (its own ids:
   `#step-name`, `#step-desc`...; `data-step-id` the step drawn; *Also
   happens in* `.tp-also` with `.tp-go[data-go]`), `.tp-verbs .tp-verb[data-verb="split"|"merge"|"hide"|"delete"]`.
   Notes `#tp-notes` (`.tp-add-note`, `.tp-note-row[data-note-id]` with
@@ -589,45 +588,41 @@ menu's play item is *Play* (it read *Watch*).
   level): inside a sub-process the breadcrumb `#steps-crumbs` (hidden at the
   main level) holds the crumbs `button.crumb[data-depth]` (each goes up), the
   current `.crumb.crumb-here` and `#btn-dissolve-level`; the blocks are
-  `#step-list .run-group.run-visit[data-case-id][data-visit]` (`data-visit`
+  the chips `#tx-chips .tx-chip[data-block]` (the block's key
   is `<case_id>#<n>`, n counting that transaction's visits from 0; titled
   "Transaction 2" or "Transaction 2, again"), the visit that gives the
   order `.pattern`.
-- The divider between the list `#steps-list-pane` and the step pane:
+- The divider between the list `#steps-list-pane` and the step's card (only
+  with *Show as a list*):
   `#steps-splitter` (`role="separator"`, `pane-splitter.js`; drag it, or
   focus it for Left, Right, Home and End; a double-click or Enter resets it;
   its share is `--split-share` on `.editor-split` and
   `localStorage["pdt.stepsSplit"]`; hidden at 1100px wide or less, where
   the panes stack).
-- The transactions `#step-list .run-group[data-case-id]`: the head
-  `.run-row` (a click opens the transaction; a right-click opens
-  `#run-ctx-menu` with the probe line `[data-act="copy-probe"]` on the first
-  transaction once every step is checked, and no menu otherwise); a row's
-  number `.step-num` is the PDD's, its chip `.step-chip` only "Not checked"
-  (once some step is checked) or "Hidden"; the selected step's
-  `#btn-step-check` (Mark as checked);
-  `.run-notes li[data-kind="left_out"]` (a stretch left out of the
-  analysis, no difference); `.run-show-hidden`. 2.0.1: the differences are
-  on the rows: `.step-row .step-diff.step-diff-<kind>` (`extra`, `order`,
-  `repeated`; its title the line the PDD's 4.1 prints) and a greyed row
-  `.step-ghost[data-ghost="skipped"|"not_done"]` (not a `.step-row`) where a step of
-  the reference is missing (run-differences.js `rowMarks`).
+- The blocks are chips `#tx-chips .tx-chip[data-block][data-case-id]`
+  (hidden with one block; `data-block` is `all:` for *The process*, a case id,
+  a visit's key or the steps outside; `aria-pressed` the one shown). A
+  right-click on a transaction's chip opens `#run-ctx-menu` with the probe
+  line `[data-act="copy-probe"]` on the first one once every step is checked.
+  `#process-line` says what the block did differently (`.process-diffs
+  li[data-kind]`, `left_out` a stretch left out); `#steps-check` counts the
+  steps not checked (*Show the next one*, *Mark all as checked*). On the rows:
+  `.step-num` the PDD's number, `.step-chip` only "Not checked" or "Hidden",
+  `.step-diff.step-diff-<kind>` (`extra`, `order`, `repeated`; its title the
+  line the PDD's 4.1 prints) and a greyed row
+  `.step-ghost[data-ghost="skipped"|"not_done"]` (not a `.step-row`).
 - The step rows `.step-row[data-step-id]` (double-click renames the row its
   first click landed on; right-click opens `#step-ctx-menu`; `.step-time`
   is when the step starts, m:ss on the one clock, 2.0.1; the tick
   `.multi-check`, a checkbox a keyboard reaches: Space ticks it). A
   sub-process row carries `data-sub-process="true"` and `.step-sub-open`
   ("▸ N sub-steps", a click opens its level).
-- The Steps toolbar's verbs on the selected step (2.0.1, `#step-verbs`,
-  hidden while none is selected or two or more are ticked; a verb that
-  cannot act is disabled with its reason in its title): `#btn-step-split`
-  (Recorded opens and its first scissors take the focus), `#btn-step-merge`,
-  `#btn-step-hide` (Hide step, or Unhide), `#btn-step-make-sub` (Open as a
-  sub-process, on a step of a transaction; disabled on a recorded step with
-  fewer than two actions, a sheet's cells filled one after another counting
-  as one) or on a sub-process `#btn-step-open-sub` and `#btn-step-dissolve`,
-  and `#btn-step-delete` (added steps only). With two or more ticked:
-  `#btn-merge-selected`, `#btn-delete-selected-steps`, `#btn-group-selected`.
+- What is done to a step: `#btn-step-change` (*Change this step*) in the card
+  opens `#step-ctx-menu` (`role="menu"`, its items `role="menuitem"`), the
+  menu a right-click on a row or a box opens too. With two or more rows
+  ticked: `#btn-merge-selected`, `#btn-delete-selected-steps`,
+  `#btn-group-selected`. With *The process* on screen each reaches every
+  transaction; under a transaction's chip only that one.
 - The step editor `#step-detail` (focus it before Ctrl+V; 2.0.1, one
   column): the head `.step-head`: `#step-name` (the title; Enter or leaving
   it saves; contract C21: a click, typing or Down opens the library's
@@ -638,13 +633,8 @@ menu's play item is *Play* (it read *Watch*).
   `#step-lib-note`, shown only while the name has the focus), `.step-state`
   (the step's chip), `#step-code` (the library activity's code, C21, when
   the step is named from one), the line of facts `#step-facts`: `#step-system`
-  (with `#step-system-list`), `.step-facts-rest`, lane D6's
-  `.step-facts-occ #btn-step-occurrences` ("in 3 of 4 transactions", only
-  when the step happened in two transactions or more; it opens the step
-  panel at the step without playing; text, no button, on the Timeline),
-  `#btn-step-watch` (Play, only with a video: the step in the step panel;
-  plan D2: below 1440 px it and `#btn-step-occurrences` are the panel's
-  doors on Steps) and `#btn-step-jump`; what
+  (with `#step-system-list`), `.step-facts-rest`, and on the Timeline in how many
+  transactions (text); what
   you write `#step-doc`: `#step-desc` (leaving it saves), `#step-said` (the
   sentences that start in the step's window, the step before bounding its
   lead), the Information section `#step-info` (contract C26: its heading
@@ -686,112 +676,41 @@ menu's play item is *Play* (it read *Watch*).
   [data-src="video_frame"|"paste"|"file"]`), `#btn-step-add-note`,
   `#btn-step-attach`.
 
-**The step panel** (`#step-panel`, `views/step-panel.js`; hidden until a
-door opens it): `#sp-name`, `#sp-about` (`.sp-system`, the flow line
-`#sp-flow` when one is set, `.sp-count`, without "about ... each" when the
-mean is under a second; `.sp-missing` alone for an As-Is
-task no step stands for), `#sp-video`, `#sp-body .sp-occ[data-step-id]`
-(`.sp-play`, `.sp-at`, `.sp-shot`), `#sp-video-note` (the one line when the
-video has no moment of the row: not covered, or no time; lane FX2), the
-foot `#btn-sp-steps` and, for a sub-process, `#btn-sp-open-sub` (the Map
-only), `#btn-sp-close`.
-Lane PANE: never on the Timeline. Plan D2, on Steps: only `#sp-video`,
-`#sp-video-note` and the rows (`.sp-play`, `.sp-at`, `.sp-nocover`);
-`#sp-name` is `.sr-only`, `#sp-about` hidden, no `.sp-lead`, `.sp-shot` or
-foot (`step-panel.js` `partsOn`). From 1440 px of window width
-(`standsBeside(window.innerWidth)`) it stands in `<main>` beside the level
-and follows the selected row; below, only `#btn-step-watch`,
-`#btn-step-occurrences` (lane D6) or a refused
-frame of the video of a step without a time opens it, moved into
-`#session-layout-steps .editor-split` as its first child, the split
-`.sp-in-list` (`#steps-list-pane` and `#steps-splitter` hidden;
-`step-panel.js` `inList()`), the focus on `#sp-video` (else
-`#btn-sp-close`); Escape in it or its close gives the list back and the
-focus to the door that opened it (`#btn-step-watch` or
-`#btn-step-occurrences`). Lane E-1, on the Map only: `#sp-name-edit` holds the name
-field `#sp-name-input` (its picker `#sp-activity-list`, its quiet line
-`#sp-lib-note`; `#sp-name` keeps the name, `.sr-only`), and `#sp-fields`
-holds the System field `#sp-system` (in `.sp-system`, the screen
-`.sp-screen` after it) and the description `#sp-desc`; the editor's ids
-(`#step-name`, `#step-system`, `#step-desc`) are never the panel's. *Use the
-video at m:ss* is `.step-use-video` in `#sp-body .sp-occ.focus`, and
-`#btn-step-use-video` in the editor's `#step-shots-sect`.
+**Where the step was seen** (`#step-seen`, `views/step-seen.js`, beside the
+card on Process; hidden with nothing to show): `#sp-video`, `#sp-video-note`
+(the one line when the video has no moment of the step), `#step-seen-shots`
+(on Process the screenshot cards `.step-shot-card` are here, not in
+`#step-detail`), `#btn-step-watch` (Play), `#btn-step-jump` (Show on
+timeline), `#step-seen-in .sp-occ[aria-pressed]` (one chip per time, "1 at
+0:29"), `#step-seen-said`.
 
-**Map** (`#session-layout-map`; lane MV: the map the PDD prints first, how
-the transactions ran one click away):
-- The one header line `#map-view-bar` (hidden while the live map says why
-  it draws nothing): `#map-view-title` ("Process map", the As-Is copy's
-  name, or "How the transactions ran"), `#btn-map-asis-edit`
-  (the chosen copy's Edit), `#map-view-stale` and `#btn-map-asis-recopy`
-  (lane FX2: shown while the chosen As-Is copy was made before the steps
-  changed, the line and *Copy again*), `#btn-map-show-runs` (Show how the
-  transactions ran) and `#btn-map-show-map` (the way back: Show the process
-  map, or Show the As-Is map). `#map-view-why` is the one line saying why the map the PDD
-  prints does not show. The Map analyzes first when that map is
-  `process_map_step.bpmn` and older than the steps:
-  `require("./refmap-ui.js").mapBusy()` is true while it runs and
-  `require("./views/flow-view.js").analysisBusy()` while any run is queued or
-  running; wait for both false before reading the map. The view chosen holds
-  per project in a window: a smoke that reads cytoscape clicks
-  `#btn-map-show-runs` first.
-- How the transactions ran: the host `#session-map-dfg-host`, drawn while it
-  shows; its cytoscape instance is
-  `host.__cy`, the edge tip `.dfg-edge-tip`; `#btn-session-map-zoom-fit`
-  (it fits the picture the PDD prints while that shows). The Start and End circles are
-  nodes with `data("kind") === "event"` and `role` `start-event` or
-  `end-event` (their ids start with the character `\u0001`, so no step
-  name takes them); a box is any other node. An edge carries `observed`
-  (false for a path set in Steps that no transaction took: dashed),
-  `label` (the condition as drawn, cut short) and `fullLabel`. While the
-  map cannot be drawn the host holds the message, with
-  `[data-map-cta="mark-runs"]` when no transaction is marked.
-- The level shown (contract C19, `State.getMapPath()`): with a sub-process,
-  the picker `#map-picker` (hidden without one): `#btn-map-picker` reads
-  "Map: " and `#map-picker-name`, and opens `#map-picker-popup` with one
-  `.map-pick[data-map]` per map (`data-map` its path as JSON; `.map-pick-num`,
-  `.map-pick-name`, the depth in the `--map-depth` style, the one shown
-  `.current`). A sub-process's box carries `data("sub") === true` (the +);
-  a `dbltap` on it opens its map. At a level the chosen As-Is copy has no
-  plane for, the picture is the process map's plane and `#map-view-why`
-  says so.
-- Beside `#btn-session-map-zoom-fit`: `#btn-session-map-reset-layout`
-  (Reset layout, lane CC), shown only while how the transactions ran shows
-  with a box dragged (a key `pdt.dfgLayout.<hash>` in `localStorage`); a
-  click forgets that level's arrangement and draws the map again.
-- The map the PDD prints first: `#session-map-asis`, the chosen As-Is copy,
-  else `process_map_step.bpmn` (`#map-view-title` says which). The map
-  itself is `#map-asis-canvas`, a bpmn-js
-  navigated viewer (`host.__bpmnViewer`; shapes
-  `.djs-element[data-element-id]`, the ones a click opens marked
-  `.pdt-link`, the system labels marked `.pdt-inert`: 2.0.1,
-  `TextAnnotation_system_<k>` above a task or a map's one
-  `TextAnnotation_system`, "System: <name>", `Sub<n>_` inside a plane;
-  C25's Done by labels likewise, `TextAnnotation_doneby_<k>` under a task
-  or a map's one `TextAnnotation_doneby`, "Done by: <who>";
-  the legend `TextAnnotation_legend` of a copy made before 2.0.1 is inert
-  too); a note (a step's notes are `TextAnnotation_<n>`, under its task)
-  opens the popover `#map-asis-note` (`.map-asis-pop-text`,
-  `.map-asis-pop-close`). C19: the plane shown is
-  `__bpmnViewer.get("canvas").getRootElement()` (a sub-process's id plus
-  `_plane`; the ids inside it start `Sub<n>_`); bpmn-js's crumbs above a
-  plane are `.bjs-breadcrumbs .bjs-crumb a`, its drill arrows
-  `.djs-overlays[data-container-id="<id>"] .bjs-drilldown`. Wait for the
-  canvas with `.djs-container > svg`: the arrows' icons are svgs that come
-  first in the page.
-- The edit act `#btn-fork-refmap` (disabled with its reason in its title
-  while the Map withholds the process map or no transaction has a visible
-  step, lane FX3): the editor opens on a new copy, kept at
-  its first change (a change in the map, its name or its role; a smoke that
-  needs the copy makes one, for example moves a system label, the first
-  element whose id starts `TextAnnotation_system`, with
-  `modeling.moveElements`, and waits for the 600 ms delayed write); closed
-  without one, nothing is kept (no `reference_maps` entry, no file in
-  `derived_maps/`). `#btn-toggle-refmaps` (`#refmap-count`)
-  shows `#refmap-panel`: `#refmap-list .refmap-row` with
-  `[data-rm-act="edit"|"dup"|"refork"|"del"]` (Delete asks with a
-  `.modal-confirm`, then the row and its file in `derived_maps/` go; Ctrl+Z
-  brings both back) and, under a copy the process map changed after,
-  `.refmap-row-note` (what Copy again gives); or `#refmap-empty`.
+**The map on Process** (contract C29; `e2e/process-page.js` drives it: `map()`,
+`boxes()`, `clickBox(name)`, `list()`, `select(id)`, `change(label)`):
+- `#map-asis-canvas[data-state]`, a bpmn-js navigated viewer
+  (`host.__bpmnViewer`). It is drawn again after every change: wait for
+  `data-state` `drawn` and `!require("./map-draw.js").busy()`, as the helper's
+  `drawn()` does. `#map-message` says why there is no map. Marks:
+  `.pdt-selected`, `.pdt-dim`, `.pdt-untaken`; the labels are `.pdt-inert`
+  (`TextAnnotation_system_<k>` over a box, `TextAnnotation_doneby_<k>` under
+  it).
+- `#btn-process-view` (*Show as a list*, `aria-pressed`), `#btn-map-whole`
+  (*Show the whole map*, only when the map is wider than its place).
+- A sub-process (contract C19, `State.getMapPath()`): a double-click on its
+  box opens its plane (`canvas.getRootElement()`, the ids inside start
+  `Sub<n>_`); `#steps-crumbs` goes back up.
+- `#map-view-bar` shows only while the PDD prints an As-Is map from an earlier
+  version: `#btn-map-open-asis` (it opens read only) and
+  `#btn-map-print-process`.
+- `#btn-fork-refmap` (*Draw the To-Be map*, or *Edit the To-Be map*; disabled
+  with its reason in its title without a map to copy): the editor opens on a
+  new copy, kept at its first change (a change in the map, its name or its
+  role; a smoke that needs the copy makes one, for example moves a system
+  label with `modeling.moveElements`, and waits for the 600 ms delayed
+  write); closed without one, nothing is kept. `#btn-toggle-refmaps`
+  (`#refmap-count`) shows `#refmap-panel`: `#refmap-list .refmap-row` with
+  `[data-rm-act]` (Delete asks with a `.modal-confirm`, then the row and its
+  file in `derived_maps/` go; Ctrl+Z brings both back) and
+  `.refmap-row-note`; or `#refmap-empty`.
 - The editor overlay `#refmap-editor-overlay`: `#refmap-editor-name`,
   `#refmap-editor-pdd` (None, As-Is map, To-Be map), `#refmap-editor-host`
   (bpmn-js shapes `.djs-element[data-element-id]`),
@@ -799,11 +718,11 @@ the transactions ran one click away):
   (and `Control+Y`) undoes (redoes) a map edit there; the viewer's own
   shortcuts do nothing underneath.
 
-**Help** `#help-modal`: `.help-nav-item[data-section="start"|"stepsphases"|"map"|"markers"|"capture"|"handoff"|"shortcuts"|"trouble"]`,
+**Help** `#help-modal`: `.help-nav-item[data-section="start"|"process"|"markers"|"capture"|"handoff"|"shortcuts"|"trouble"]`,
 `.help-section[data-section]`, `#btn-help-reanalyze` (Troubleshooting),
 `#help-version`, `#help-library` (contract C21: the app's library, "Library
 1: 9 applications, 0 activities", its file in the tooltip), `#btn-build-library`
-(Steps section), `#btn-help-close`.
+(Process section), `#btn-help-close`.
 
 **The Library builder** `#library-builder` (contract C21, Help, Build the
 library...; `views/library-builder-ui.js`): `#lb-intro`, `#btn-lb-add-projects`
@@ -823,17 +742,26 @@ step...*) `.modal-backdrop.modal-choose` (the list box `select.modal-list`,
 its values `after:<step_id>` and `first:<case_id>`, `.modal-ok`). The playback bar (`#playback-bar`, `#pb-play`,
 `#pb-scrub`) is gone since lane SCREEN: the Timeline's row plays.
 
+**Gone since 2026-12-22** (ADR-0031): the Map level (`#session-layout-map`,
+`data-level="map"`, `#session-map-dfg-host`, `#map-picker`,
+`#btn-map-show-runs`, `#btn-map-show-map`, `#btn-map-asis-recopy`,
+`#btn-session-map-zoom-fit`, `#btn-session-map-reset-layout`,
+`#map-asis-note`), cytoscape and `dfg-viewer.js`, `map-view.js`,
+`map-controller.js`, the step panel (`#step-panel`, `step-panel.js`), the
+toolbar of verbs (`#step-verbs`, `#btn-step-split`...), the open and closed
+transactions (`.run-group .run-row`), `process_map_screen.bpmn`. `asis-view.js`
+is `map-canvas.js`, `asis-links.js` is `map-links.js`.
+
 **Gone with the product edition** (a script that still looks one up must
 fail): the tab row and the Compare, Template and App Library views; the More
 menu; the command palette; the Analyze button; the Phases and Analysis
 levels; the map's notation tabs, level select, rare-path slider and Expert
 drawer; the data posture and Copy for LLM; the Flow Notes tab; the
 shortcuts overlay. Replaced since: the As-Is picture `#map-asis-img` (now
-the linked `#map-asis-canvas`) and `dfg-viewer.js` `exportSvg` (Export's
+`#map-asis-canvas`) and `dfg-viewer.js` `exportSvg` (Export's
 map image draws the step BPMN); lane MV: `#map-asis-title`,
 `#btn-map-show-asis` and `#map-asis-missing` (now `#map-view-title`,
-`#btn-map-show-map` and `#map-view-why`), and the live map as the Map's
-first view (now the second, how the transactions ran); *New from a video* and *New without a
+all gone since ADR-0031); *New from a video* and *New without a
 recording* in the Open menu are the New menu's two items. Gone since
 2026-09-24 (owner: a process is recorded once): the saved processes (C5),
 with *Save as this process*, the "Compared with saved process" line

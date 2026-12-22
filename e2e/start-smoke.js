@@ -279,19 +279,19 @@ function freshRecording(dest) {
   const TWENTY = Array.from({ length: 20 }, (_, i) => (i % 2 ? "- " : (i + 1) + ". ") + "Pasted step " + (i + 1) + (i % 3 ? ": detail " + (i + 1) : "")).join("\r\n");
   const pasteAndCount = async (text) => {
     await level("steps");
-    const before = await page.evaluate(() => (require("./state.js").getSession().annotations.steps || []).filter((s) => s.state === "manually_authored").length);
+    const before = await page.evaluate(() => (require("./state.js").getSession().annotations.steps || []).filter((s) => s.state === "manually_authored").map((s) => s.name)).then((names) => new Set(names).size);
     await page.click("#btn-paste-notes");
     await page.waitForSelector(".modal-prompt .modal-textarea", { timeout: T });
     await page.fill(".modal-prompt .modal-textarea", text);
     await page.click(".modal-prompt .modal-ok");
     await page.waitForSelector(".modal-prompt", { state: "detached", timeout: T });
     await wait(600);
-    const after = await page.evaluate(() => (require("./state.js").getSession().annotations.steps || []).filter((s) => s.state === "manually_authored").length);
+    const after = await page.evaluate(() => (require("./state.js").getSession().annotations.steps || []).filter((s) => s.state === "manually_authored").map((s) => s.name)).then((names) => new Set(names).size);
     return after - before;
   };
   const gr = {};
   try { gr.added = await pasteAndCount(TWENTY); } catch (e) { gr.err = errText(e); }
-  record("(g) in a recording, twenty lines pasted are twenty steps", !gr.err && gr.added === 20, JSON.stringify(gr));
+  record("(g) in a recording, twenty lines pasted are twenty steps of the process", !gr.err && gr.added === 20, JSON.stringify(gr));
 
   // ================= (d) a hand-off zip through the same entry =================
   const d = {};
@@ -348,7 +348,7 @@ function freshRecording(dest) {
     JSON.stringify(e.err || { clips: e.clips, parts: e.parts, level: e.level }));
   const gv = {};
   try { gv.added = await pasteAndCount(TWENTY); } catch (err) { gv.err = errText(err); }
-  record("(g) in a project made from a video, twenty lines pasted are twenty steps", !gv.err && gv.added === 20, JSON.stringify(gv));
+  record("(g) in a project made from a video, twenty lines pasted are twenty steps of the process", !gv.err && gv.added === 20, JSON.stringify(gv));
 
   // ================= (f) the drop's door =================
   const f = {};
@@ -399,7 +399,7 @@ function freshRecording(dest) {
     await opened(BLANK);
     await settled();
     await level("steps");
-    g.empty = await page.evaluate(() => ((document.querySelector("#step-list .run-empty, #step-list .empty-pane, #step-list") || {}).textContent || "").replace(/\s+/g, " ").trim());
+    g.empty = await page.evaluate(() => (document.getElementById("map-message").textContent || "").replace(/\s+/g, " ").trim());
     await shot("steps-empty");
     await page.click("#btn-paste-notes");
     await page.waitForSelector(".modal-prompt .modal-textarea", { timeout: T });
@@ -433,8 +433,8 @@ function freshRecording(dest) {
     await level("overview");
     g.ovTrigger = await page.evaluate(() => { const el = document.querySelector('[data-doc="trigger"]'); return el ? el.value : null; });
   } catch (err) { g.err = errText(err); }
-  record("(g) the empty Steps page of a project made from nothing names + Add step and Paste notes...",
-    !g.err && /\+ Add step adds one, and Paste notes\.\.\. adds one for each line of your notes\./.test(g.empty), g.empty || g.err);
+  record("(g) the empty Process page of a project made from nothing names Add step and Paste notes...",
+    !g.err && /No steps yet\. Add step adds one, and Paste notes\.\.\. one for each line of your notes\./.test(g.empty), g.empty || g.err);
   record("(g) Paste notes... opens on its box with the keyboard in it; the line under it says what it will make as the text changes",
     !g.err && g.focused && g.preview0.text === "Nothing to add yet" && !g.preview0.ok && g.preview1 === "1 step" &&
       g.preview2.text === "20 steps and 3 document fields: Trigger, Result, Volume and effort" && g.preview2.ok,
