@@ -8,6 +8,24 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **A step is written once** (contract C28, ADR-0030). Its name, description,
+  system, who does it, condition, *Go to*, information, exceptions and *No
+  longer needed* are the same in every transaction: change them on any of its
+  times, and all of them have it.
+  - There is no reference transaction to choose and nothing to confirm. A
+    step the recorder wrote reads *Not checked* until you change it or click
+    *Mark as checked*; *Show the next one* goes to the next step not
+    checked; *Mark all as checked* (Ctrl+Enter) does the rest at
+    once, and *Mark as not checked* takes it back.
+  - Renaming a step to another step's name makes them one step, and the app
+    says so. *This is a different step...* gives one time a name of its own.
+  - Steps, the Timeline and the step panel show the step's number in the PDD.
+  - A project made before this is brought along when it opens. Where two
+    transactions described a step differently, the second text is kept as a
+    note on the step.
+  - The PDD no longer speaks of a reference transaction: it names the
+    transaction, and counts the steps not yet checked.
+
 - **The PDD describes every step on the map.** Section 3.2 described the
   reference transaction only: a step done only in another transaction, such
   as *Create the new customer* in the demo, was on the map and in one line

@@ -411,9 +411,9 @@ async function laneLanesRecording(TMP) {
     n.row = await page.evaluate(() => [...document.querySelectorAll("#tl-row button, #tl-row .tl-message")].filter((e) => e.getClientRects().length)
       .map((e) => ({ id: e.id, w: Math.round(e.getBoundingClientRect().width), cut: e.tagName === "BUTTON" && e.scrollWidth > e.clientWidth + 1 })));
   } catch (e) { n.err = errText(e); }
-  record("(t8) in the recording the Lanes menu lists Transactions, Steps, Systems, Screenshots, Idle, then what the marks mean (the systems' colours, dashed: a draft step, the stretch left out), inside the window; the row cuts no button",
+  record("(t8) in the recording the Lanes menu lists Transactions, Steps, Systems, Screenshots, Idle, then what the marks mean (the systems' colours, dashed: a step not checked, the stretch left out), inside the window; the row cuts no button",
     !n.err && JSON.stringify(n.menu.rows) === '["Transactions","Steps","Systems","Screenshots","Idle"]' &&
-      JSON.stringify(n.menu.legend) === '["dashed: a draft step","left out of the analysis"]' && n.menu.systems >= 3 && n.menu.inside &&
+      JSON.stringify(n.menu.legend) === '["dashed: a step not checked","left out of the analysis"]' && n.menu.systems >= 3 && n.menu.inside &&
       n.row.every((x) => !x.cut), JSON.stringify(n));
   record("lane LANES (the recording): zero PAGE ERRORs", errs.length === 0, errs.slice(0, 5).join(" | "));
   await v.close();

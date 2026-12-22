@@ -8,13 +8,15 @@
  * The list pane shows the runs in time order (the cases from the markers).
  * One group is open at a time: a run, which lists its steps in time order,
  * or the collapsed-by-default "Outside runs" group for the steps no run
- * contains. The analyst confirms the REFERENCE run (annotations.pattern_run,
- * C3; fix its boundaries, name its steps, Confirm run); the other runs are
- * reviewed, never confirmed (AD-28): a run counts as reviewed once it was
+ * contains. Contract C28: a step is written once, whichever transaction it is
+ * read in (process-model.js): an edit reaches every time it was done, its
+ * number is the document's, and the one mark a row carries is "Not checked",
+ * on a step the recorder wrote that nobody changed or marked as checked. The
+ * first run with a step (or a stored annotations.pattern_run, C3) gives the
+ * order the others are compared with; a run counts as reviewed once it was
  * opened (annotations.opened_runs). The app counts the boundary fixes made to
- * the reference run (merge, split, add, hide); once it is confirmed, the
- * probe line is in its right-click menu. Renaming a step that carries a
- * draft_key names the same-key drafts of the project at once. The step
+ * that run (merge, split, add, hide); once every step is checked, the probe
+ * line is in its right-click menu. The step
  * pane's name field offers the activities of the step's system from the
  * project's activity library (contract C21, library.js): a pick names the
  * step from the library.
@@ -23,8 +25,7 @@
  * drafts of the other runs (one undo), and a draft hidden there can be hidden
  * in all runs (a toast offers it). Every other run is compared with the
  * pattern run (run-differences.js, the algorithm the PDD's section 6.1
- * uses): an open run lists its differences, a run's meta counts them. Undo
- * confirm takes Confirm run back; a drafted step is hidden, never deleted (the
+ * uses): an open run lists its differences, a run's meta counts them. A drafted step is hidden, never deleted (the
  * next Analyze would draft it again). (Saved processes, contract C5, left the
  * app on 2026-09-24: a process is recorded once; the remembered step names,
  * C4, on 2026-09-25: the activity library names steps now.)
@@ -33,16 +34,16 @@
  * list shows one level at a time (State.mapPath, a path of map nodes; [] the
  * main level): inside a sub-process a breadcrumb names the way down and goes
  * up, and the list has one block per visit of the sub-process ("Transaction
- * 2", "Transaction 2, again"), the reference transaction's first visit marked
- * and compared with the others as a transaction is at the main level. A
+ * 2", "Transaction 2, again"), compared with the first one as a transaction is at
+ * the main level. A
  * sub-process row opens its level ("▸ N sub-steps"); Open as a sub-process,
  * Group into a sub-process and Dissolve sub-process make and undo one
  * (sub-process-verbs.js), and every verb here works at the level shown.
  *
  * The model is runs-model.js (pure, unit-tested); this module renders it and
  * owns the step verbs (rename / save / split / merge / hide / delete / add /
- * bulk hide or delete / confirm run / undo confirm / use as pattern / the
- * sub-process verbs, a pick from the library) and the Apps outside the
+ * bulk hide or delete / mark as checked / a different step / the sub-process
+ * verbs, a pick from the library) and the Apps outside the
  * process dialog.
  * Cross-surface helpers (ensureAnnoShape, persistAnnotations,
  * jumpToStepInFlow, watchStep) are injected by
@@ -57,6 +58,7 @@ const FieldRefusal = require("../field-refusal.js");
 const { confirmModal, promptModal, chooseModal, holdFocus } = require("../modals.js");
 const State = require("../state.js");
 const Session = require("../session.js");
+const ProcessModel = require("../process-model.js");
 const PdtSteps = require("../step-editor.js");
 const RunsModel = require("../runs-model.js");
 const RunDiff = require("../run-differences.js");
@@ -73,6 +75,7 @@ const SPM = require("../sub-process-maps.js");
 const SPV = require("../sub-process-verbs.js");
 const { processLabel, mapNodeLabel } = require("../process-map-levels.js");
 const RO = require("../read-only.js");
+const Readiness = require("../readiness.js");
 const Library = require("../library.js");
 const TE = require("../time-edits.js");
 const MarkerEdits = require("../marker-edits.js");
@@ -329,13 +332,12 @@ function _openGroup(key) {
   if (!path.length) _markOpened(key);
 }
 
-/* AD-28: a run other than the reference run is reviewed once it has been
-   opened after the reference run was confirmed (its differences from the
-   confirmed steps show when it opens); it is not confirmed itself. The run
-   is kept in annotations.opened_runs (its case_id), written directly: opening
-   a run is not an edit, so it is not undone (session.js keeps the list across
-   an undo) and the analysis keeps the key as it is (C10). Nothing is written
-   while an analysis runs (it reloads the file when it ends). */
+/* A run other than the first is reviewed once it has been opened after every
+   step was checked (its differences from the first show when it opens). The
+   run is kept in annotations.opened_runs (its case_id), written directly:
+   opening a run is not an edit, so it is not undone (session.js keeps the
+   list across an undo) and the analysis keeps the key as it is (C10). Nothing
+   is written while an analysis runs (it reloads the file when it ends). */
 function _markOpened(caseId) {
   const s = State.getSession();
   const anno = s && s.annotations;
@@ -343,7 +345,7 @@ function _markOpened(caseId) {
   if (!anno || typeof caseId !== "string" || caseId === OUTSIDE || RO.isReadOnly(s)) return;
   const model = _model();
   const p = RunsModel.patternRun(anno, model.runs);
-  if (!p.record || !p.record.confirmed_at) return;
+  if (Readiness.uncheckedSteps(anno, model.runs, p.run).length) return;
   if (!model.runs.some((r) => r.caseId === caseId) || (p.run && p.run.caseId === caseId)) return;
   const opened = Array.isArray(anno.opened_runs) ? anno.opened_runs : [];
   if (opened.includes(caseId)) return;
@@ -394,11 +396,25 @@ function _plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
 /* ===== What the runs are compared with ================================= */
 
-/* The reference every other run is compared with: the pattern run, or null
-   without one. */
+/* The run every other one is compared with: the pattern run, or null without
+   one; `numbers` are the steps' numbers in the document. */
 function _reference(pattern) {
   if (!pattern.run) return null;
-  return { kind: "pattern", steps: pattern.run.visible, noun: RunDiff.REFERENCE_RUN, caseId: pattern.run.caseId };
+  return { kind: "pattern", steps: pattern.run.visible, noun: pattern.run.title, caseId: pattern.run.caseId, numbers: stepNumbersAt([]) };
+}
+
+/* The numbers the steps of level `path` carry, in the list, the Timeline's
+   pane and on its bands: the document's (sub-process-maps.js stepNumbers),
+   a Map of step_id. A step outside the transactions has none, unless nothing
+   is marked and the document lists every step in time order. */
+function stepNumbersAt(path) {
+  const model = _model();
+  if (!model.runs.length) {
+    return new Map(model.outside.filter((s) => s.state !== "hidden").map((s, i) => [s.step_id, String(i + 1)]));
+  }
+  const s = State.getSession();
+  const pattern = RunsModel.patternRun((s && s.annotations) || {}, model.runs);
+  return SPM.stepNumbers(_txs(model), path || [], _refIndex(model, pattern));
 }
 
 /* The stretches of `run` left out of the analysis (annotations.excluded_ranges
@@ -421,7 +437,7 @@ function _runDiffs(ref, run) {
   if (ref.kind === "pattern" && run.caseId === ref.caseId) {
     return leftOut.length ? [{ kind: "left_out", text: RunDiff.leftOutText(leftOut, originMs, RunDiff.RUN_UNIT) }] : null;
   }
-  return RunDiff.differences(ref.steps, run.visible, { reference: ref.noun, unit: RunDiff.RUN_UNIT, leftOut, originMs,
+  return RunDiff.differences(ref.steps, run.visible, { reference: ref.noun, numbers: ref.numbers, unit: RunDiff.RUN_UNIT, leftOut, originMs,
     at: leftOut.length ? StepOrder.placeMoments(run.visible) : undefined });
 }
 
@@ -460,7 +476,7 @@ function _appendDiffLists(body, after, diffs) {
 function _rowMarks(ref, run) {
   if (!ref || (ref.kind === "pattern" && run.caseId === ref.caseId)) return null;
   const leftOut = _leftOut(run);
-  return RunDiff.rowMarks(ref.steps, run.visible, { reference: ref.noun, unit: RunDiff.RUN_UNIT,
+  return RunDiff.rowMarks(ref.steps, run.visible, { reference: ref.noun, numbers: ref.numbers, unit: RunDiff.RUN_UNIT,
     leftOut, originMs: recordingStartMs(State.getSession()), at: leftOut.length ? StepOrder.placeMoments(run.visible) : undefined });
 }
 
@@ -641,11 +657,11 @@ function _renderCrumbs(model, pattern, path) {
 }
 
 /* The list inside a sub-process (C19): one block per visit, in transaction
-   order, the reference transaction's first visit marked and compared with
-   the others. */
+   order, the others compared with the first transaction's first visit. */
 function renderLevelList(host, model, pattern, containers, open, visible) {
   if (!host) return;
   host.innerHTML = "";
+  _appendCheckLine(host, model, pattern);
   const refVisit = _refVisit(containers, pattern);
   for (const c of containers) host.appendChild(_visitGroupEl(c, pattern, refVisit, open, visible));
 }
@@ -660,51 +676,34 @@ function _visitDuration(c) {
 
 /* One visit of the sub-process: a transaction's block, with the same facts
    as at the main level (its steps, its time, its differences from the
-   reference visit) and, on the reference transaction's first visit, its
-   status and Confirm transaction (C19: it confirms every level). */
+   first transaction's first visit). */
 function _visitGroupEl(c, pattern, refVisit, open, visible) {
   const run = c.run;
   const isOpen = open === c.key;
   const isRef = c === refVisit;
-  const rec = isRef ? pattern.record : null;
-  const confirmed = isRef && RunsModel.patternConfirmed(rec, run);
+  const words = refVisit ? { reference: refVisit.run.title, numbers: stepNumbersAt(State.getMapPath()), unit: RunDiff.RUN_UNIT } : null;
   const g = document.createElement("div");
   g.className = "run-group run-visit" + (isOpen ? " open" : "") + (isRef ? " pattern" : "");
   g.dataset.caseId = run.caseId;
   g.dataset.visit = c.key;
   const n = c.visible.length;
   const diffs = refVisit && !isRef
-    ? RunDiff.differences(refVisit.visible, c.visible, { reference: RunDiff.REFERENCE_RUN, unit: RunDiff.RUN_UNIT }) : null;
+    ? RunDiff.differences(refVisit.visible, c.visible, words) : null;
   const dur = _visitDuration(c);
   const meta = _plural(n, "step", "steps") + (dur != null ? " · " + StepFacts.formatMs(dur) : "") +
     _diffMeta(diffs, !!diffs);
-  // As at the main level: Confirm only while the transaction holds a draft.
-  const owed = isRef && RunsModel.holdsDraft(run.members);
-  const status = !isRef ? null : !n ? "empty" : confirmed ? "confirmed" : owed ? "draft" : null;
   const rm = refVisit && !isRef
-    ? RunDiff.rowMarks(refVisit.visible, c.visible, { reference: RunDiff.REFERENCE_RUN, unit: RunDiff.RUN_UNIT }) : null;
+    ? RunDiff.rowMarks(refVisit.visible, c.visible, words) : null;
   g.innerHTML = _groupHead(isOpen,
     '<span class="run-title">' + escapeHtml(run.title + (c.index ? ", again" : "")) + "</span>" +
     '<span class="run-label"' + (run.label ? ' title="' + escapeAttr(run.label) + '"' : "") + ">" + escapeHtml(run.label) + "</span>" +
-    _badges(isRef, status) +
     '<span class="run-meta">' + escapeHtml(meta) + "</span>", "");
   _wireHead(g, c.key);
   if (!isOpen) return g;
-  if (isRef && RunsModel.canReopen(run, rec, true)) {
-    _addUndoConfirm(g, UNDO_CONFIRM_LEVEL_TITLE, () => reopenRunAction(run.caseId));
-  }
   const hidden = c.members.length - n;
   const body = _groupBody(visible, hidden,
-    hidden ? "Every step here is hidden." : "No steps yet: + Add step adds one here.",
-    status || RunsModel.runStatus(c.members), rm);
+    hidden ? "Every step here is hidden." : "No steps yet: + Add step adds one here.", rm);
   const acts = body.querySelector(".run-actions");
-  const buttons = [];
-  if (isRef && !confirmed && owed && run.visible.length > 0) {
-    buttons.push(_actionBtn("confirm-run", "Confirm transaction", "primary",
-      "Accept the remaining drafted steps of this transaction, at every level (Ctrl+Enter).",
-      () => confirmRunAction(run.caseId)));
-  }
-  for (const b of buttons.reverse()) acts.insertBefore(b, acts.firstChild);
   _appendDiffLists(body, acts, diffs);
   g.appendChild(body);
   return g;
@@ -790,44 +789,69 @@ function renderRunsList(host, model, pattern, visible, stats, ref) {
     note.querySelector("button").addEventListener("click", () => ov.openMarkersInFlow());
     host.appendChild(note);
   }
+  _appendCheckLine(host, model, pattern);
   for (const run of model.runs) host.appendChild(_runGroupEl(run, model, pattern, visible, stats, ref));
   if (model.outside.length) host.appendChild(_outsideGroupEl(model, visible));
 }
 
-const OTHER_RUN_TITLE = "Right-click to use this transaction as the reference transaction";
-// Undo confirm, the inverse of Confirm transaction (it read Reopen
-// transaction until the owner's review).
-const UNDO_CONFIRM_TITLE = "Turn the confirmed steps back into drafts; your edited and added steps stay.";
-const UNDO_CONFIRM_LEVEL_TITLE = "Turn the confirmed steps back into drafts at every level; your own steps stay.";
-
-/* The reference transaction's badges in its head, Reference and its status,
-   as one unit (`.run-badges`) that Undo confirm joins: where the head is too
-   narrow for one line, they go under the name together. "" when there is
-   neither. */
-function _badges(isRef, status) {
-  if (!isRef && !status) return "";
-  return '<span class="run-badges">' +
-    (isRef ? '<span class="run-pattern-badge">Reference</span>' : "") +
-    (status ? '<span class="run-status run-status-' + status + '">' + escapeHtml(RunsModel.STATUS_LABELS[status]) + "</span>" : "") +
-    "</span>";
+/* Contract C28: the visible steps nobody has checked, one time of each: those
+   the document lists, in its order, then the ones outside the transactions.
+   A project the analysis has not converted yet lists every time. */
+function _unchecked(model, pattern) {
+  const s = State.getSession();
+  const anno = (s && s.annotations) || {};
+  const checked = RunsModel.checkedTest(anno.steps || []);
+  const out = ProcessModel.hasModel(anno) ? Readiness.uncheckedSteps(anno, model.runs, pattern.run) : [];
+  const seen = new Set(out.map((x) => x.process_step || x.step_id));
+  for (const x of RunsModel.visibleTree(anno.steps || [])) {
+    const id = x.process_step || x.step_id;
+    if (checked(x) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(x);
+  }
+  return out;
 }
 
-/* Undo confirm on the open reference transaction: a quiet link beside its
-   Confirmed badge in the head (right after the status, in the badges' unit).
-   The head opens and closes the transaction, so the link keeps its click and
-   its keys to itself. */
-function _addUndoConfirm(group, title, onClick) {
-  const head = group.querySelector(".run-row .run-badges");
-  if (!head) return;
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "link-btn run-undo-confirm";
-  b.dataset.act = "reopen-run";
-  b.title = title;
-  b.textContent = "Undo confirm";
-  b.addEventListener("click", (e) => { e.stopPropagation(); onClick(); });
-  b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); });
-  head.appendChild(b);
+const CHECK_ALL = "Mark all as checked";
+const CHECK_ALL_TITLE = "Accept every step not checked yet as it is, in every transaction (Ctrl+Enter)";
+
+/* Whether a visible step, at any level, was checked. Until one is, the line
+   over the list says it for all of them and no row repeats it. */
+function _anyChecked() {
+  const steps = ((State.getSession() || {}).annotations || {}).steps || [];
+  return RunsModel.visibleTree(steps).some(RunsModel.checkedTest(steps));
+}
+
+/* Show the next one, on that line: the next step not checked after the selected
+   one, in the document's order and round to the first; its level shows and its
+   transaction opens (the arrival Open in Steps has). */
+function showNextUncheckedAction() {
+  const s = State.getSession();
+  if (!s) return;
+  const model = _model();
+  const list = _unchecked(model, RunsModel.patternRun(s.annotations || {}, model.runs));
+  if (!list.length) return;
+  const sel = _findStep(State.getSelectedStepId());
+  const idOf = (x) => x.process_step || x.step_id;
+  const at = sel ? list.findIndex((x) => idOf(x) === idOf(sel)) : -1;
+  State.setSelectedStepId(list[(at + 1) % list.length].step_id);
+  State.setPendingStepReveal();
+  renderStepsLevel();
+}
+
+/* The one line over the list while steps the recorder wrote are not checked:
+   how many, the way to the next one, and Mark all as checked. */
+function _appendCheckLine(host, model, pattern) {
+  if (RO.isReadOnly(State.getSession())) return;
+  const n = _unchecked(model, pattern).length;
+  if (!n) return;
+  const line = document.createElement("div");
+  line.className = "steps-check";
+  line.id = "steps-check";
+  line.innerHTML = "<span>" + escapeHtml(_plural(n, "step", "steps") + (_anyChecked() || n === 1 ? " not checked" : ", none checked yet")) + "</span>";
+  line.appendChild(_actionBtn("next-unchecked", "Show the next one", "link-btn", "Selects the next step that is not checked, in whichever transaction it was done.", () => showNextUncheckedAction()));
+  line.appendChild(_actionBtn("check-all", CHECK_ALL, "", CHECK_ALL_TITLE, () => checkAllAction()));
+  host.appendChild(line);
 }
 
 function _groupHead(isOpen, innerHtml, titleAttr) {
@@ -848,11 +872,9 @@ function _wireHead(group, key) {
   });
 }
 
-/* The open group's steps and its "Show hidden steps (N)" switch. `baseline`
-   is the chip class the run's status stands for (a row with that chip shows
-   none, P1.9), null for the steps outside runs. `rm`: its differences from
+/* The open group's steps and its "Show hidden steps (N)" switch. `rm`: its differences from
    the reference on its rows (2.0.1, run-differences.js rowMarks), or null. */
-function _groupBody(visible, hiddenCount, emptyText, baseline, rm, signIn) {
+function _groupBody(visible, hiddenCount, emptyText, rm, signIn) {
   const body = document.createElement("div");
   body.className = "run-body";
   const acts = document.createElement("div");
@@ -897,7 +919,10 @@ function _groupBody(visible, hiddenCount, emptyText, baseline, rm, signIn) {
     {
       nameListId: NAME_LIST_ID,
       onBeginRename: () => _fillNameList(),
-      baseline: baseline || null,
+      // C28: which steps nobody checked, and each step's number.
+      checked: _anyChecked() || RO.isReadOnly(State.getSession())
+        ? RunsModel.checkedTest((State.getSession().annotations || {}).steps || []) : null,
+      numbers: stepNumbersAt(State.getMapPath()),
       // Lane HV: a hand-off opened read only renames nothing.
       readOnly: RO.isReadOnly(State.getSession()),
       // C19: a sub-process row opens its level ("▸ N sub-steps").
@@ -931,9 +956,6 @@ function _runGroupEl(run, model, pattern, visible, stats, ref) {
   const isOpen = _ui.open === run.caseId;
   const isPattern = !!(pattern.run && pattern.run.caseId === run.caseId);
   const rec = isPattern ? pattern.record : null;
-  const patternConfirmed = !!(rec && rec.confirmed_at);
-  // C19: it reads confirmed only while no level below holds a draft.
-  const reads = isPattern && RunsModel.patternConfirmed(rec, run);
   const g = document.createElement("div");
   g.className = "run-group" + (isOpen ? " open" : "") + (isPattern ? " pattern" : "");
   g.dataset.caseId = run.caseId;
@@ -945,36 +967,19 @@ function _runGroupEl(run, model, pattern, visible, stats, ref) {
   const rm = _rowMarks(ref, run);
   const meta = _plural(n, "step", "steps") + (run.durationMs != null ? " · " + StepFacts.formatMs(run.durationMs) : "") +
     _diffMeta(diffs, !isPattern);
-  // AD-28: only the reference run is confirmed, so only it carries a status,
-  // read from its confirmation (C3); the other runs are reviewed by opening
-  // them. P3.8: "Use as reference run" is a once-a-session choice, so it
-  // lives in the run's right-click menu, as the probe line of the confirmed
-  // reference run does.
-  // Only a reference run that holds a draft has something to confirm: one
-  // whose steps were all added or edited by the analyst reads neither
-  // confirmed nor a draft, and offers no Confirm transaction.
-  const owed = isPattern && RunsModel.holdsDraft(run.members);
-  const status = !isPattern ? null : !run.visible.length ? "empty" : reads ? "confirmed" : owed ? "draft" : null;
   // Lane HV: a hand-off opened read only offers none of the run's acts.
   const ro = RO.isReadOnly(State.getSession());
-  const canUsePattern = !ro && !isPattern && run.members.length > 0;
   g.innerHTML = _groupHead(isOpen,
     '<span class="run-title">' + escapeHtml(run.title) + "</span>" +
     '<span class="run-label"' + (run.label ? ' title="' + escapeAttr(run.label) + '"' : "") + ">" + escapeHtml(run.label) + "</span>" +
-    // Lane E-1: a project of one transaction has nothing it is the reference
-    // among, so its one transaction carries no Reference badge.
-    _badges(isPattern && model.runs.length >= 2, status) +
-    '<span class="run-meta">' + escapeHtml(meta) + "</span>", canUsePattern ? OTHER_RUN_TITLE : "");
+    '<span class="run-meta">' + escapeHtml(meta) + "</span>", "");
   _wireHead(g, run.caseId);
-  if (!ro && isOpen && isPattern && RunsModel.canReopen(run, rec, isPattern)) {
-    _addUndoConfirm(g, UNDO_CONFIRM_TITLE, () => reopenRunAction(run.caseId));
-  }
-  if (canUsePattern || (!ro && isPattern && patternConfirmed)) {
+  // The P1 probe's line, once every step was checked.
+  if (!ro && rec && rec.confirmed_at) {
     g.querySelector(".run-row").addEventListener("contextmenu", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (canUsePattern) showRunContextMenu(run.caseId, e.clientX, e.clientY);
-      else _showProbeMenu(RunsModel.probeLine(stats, model.runs, run, rec), e.clientX, e.clientY);
+      _showProbeMenu(RunsModel.probeLine(stats, model.runs, run, rec), e.clientX, e.clientY);
     });
   }
   if (!isOpen) return g;
@@ -982,17 +987,9 @@ function _runGroupEl(run, model, pattern, visible, stats, ref) {
   const recorded = ((State.getSession() || {}).events || []).length > 0;
   const body = _groupBody(visible, run.hiddenCount,
     run.hiddenCount ? "Every step of this transaction is hidden." : recorded ? "No steps in this transaction."
-      : "No steps yet: + Add step adds one, and Paste notes... adds one for each line of your notes.", status || run.status, rm,
+      : "No steps yet: + Add step adds one, and Paste notes... adds one for each line of your notes.", rm,
     run.members.some((x) => x.state === "hidden" && x.sign_in === true));
   const acts = body.querySelector(".run-actions");
-  const canConfirm = !ro && isPattern && !reads && owed && run.visible.length > 0;
-  const buttons = [];
-  if (canConfirm) {
-    buttons.push(_actionBtn("confirm-run", "Confirm transaction", "primary", ACT_TITLES.confirm,
-      () => confirmRunAction(run.caseId)));
-  }
-  // Its inverse, Undo confirm, is beside the Confirmed badge (_addUndoConfirm).
-  for (const b of buttons.reverse()) acts.insertBefore(b, acts.firstChild);
   // 2.0.3: when it starts and ends, typed.
   const times = _runTimesEl(run);
   if (times) acts.insertBefore(times, acts.firstChild);
@@ -1013,7 +1010,7 @@ function _outsideGroupEl(model, visible) {
     '<span class="run-meta">' + escapeHtml(_plural(vis.length, "step", "steps")) + "</span>",
     "Steps that start outside every marked transaction");
   _wireHead(g, OUTSIDE);
-  if (isOpen) g.appendChild(_groupBody(visible, hidden, "Every step outside the transactions is hidden.", null));
+  if (isOpen) g.appendChild(_groupBody(visible, hidden, "Every step outside the transactions is hidden."));
   return g;
 }
 
@@ -1028,13 +1025,13 @@ function _actionBtn(act, label, cls, title, onClick) {
   return b;
 }
 
-/* The probe line (the owner's P1 instrument), in the confirmed reference
-   run's right-click menu: the line itself, which a click copies. */
+/* The probe line (the owner's P1 instrument), in the first run's right-click
+   menu once every step was checked: the line itself, which a click copies. */
 function _showProbeMenu(p, x, y) {
   const why = p.source === "analysis"
     ? "Drafted steps: how many steps the analysis drafted for this transaction."
     : p.source === "designation"
-      ? "Drafted steps: the steps it had when it became the reference transaction."
+      ? "Drafted steps: the steps it had at the first change to them."
       : "The drafted step count is not recorded.";
   // Lane A-2: what a boundary fix is, the P1 runbook says
   // (docs/To-Do/P1-DRAFT-PROBE-RUNBOOK.md); the tooltip says what the count is.
@@ -1054,16 +1051,15 @@ function _copyText(text) {
 }
 
 /* The detail pane when no step is selected: what to do with the open group. */
-const GUIDE_PATTERN =
-  "This is the reference transaction. Check its steps against the video or the screenshots, fix the boundaries " +
-  "(merge, split, add, hide) and name the steps, then click Confirm transaction.";
-const GUIDE_PATTERN_DONE = "This transaction is confirmed.";
-// A reference transaction with no drafted step: nothing to confirm.
-const GUIDE_PATTERN_OWN = "This is the reference transaction.";
-const GUIDE_OTHER = "Check how this transaction differs from the reference transaction, and fix a step where needed.";
+const GUIDE_CHECK =
+  "Check the steps against the video or the screenshots: fix the boundaries (merge, split, add, hide) and name " +
+  "them. A step you change is checked; mark the others as checked when they are right as they are.";
+const GUIDE_PICK = "Select a step to see it or change it.";
+const GUIDE_LOOK = "Select a step to see it.";   // read only
+const _guideOther = (ref) => "Check what this transaction did differently from " + ref + ", and fix a step where needed.";
 // A transaction with no step that nothing compares it with: an empty
 // project's one transaction before its first step (C16), or an empty
-// reference transaction.
+// first transaction.
 const GUIDE_FIRST_STEP = "Add the first step with + Add step.";
 // 2.0.3: how a step comes in, when its transaction starts just after it.
 const GUIDE_OUTSIDE =
@@ -1074,8 +1070,8 @@ const GUIDE_OUTSIDE =
 /* Lane HV: the guides of a hand-off opened read only, which say what shows
    and never what to change. */
 const GUIDE_READ_ONLY = {
-  [GUIDE_PATTERN]: "This is the reference transaction. It was not confirmed when this version was handed off.",
-  [GUIDE_OTHER]: "",
+  [GUIDE_CHECK]: "Some steps had not been checked when this version was handed off.",
+  [GUIDE_PICK]: "Select a step to see it.",
   [GUIDE_FIRST_STEP]: "This transaction has no steps.",
   [GUIDE_OUTSIDE]: "These steps start outside every marked transaction.",
   [GUIDE_LEVEL]: "The steps of this sub-process in this transaction.",
@@ -1083,7 +1079,7 @@ const GUIDE_READ_ONLY = {
 /* Lane MW: the same, for a project open for editing in another window,
    which is no handed off version. */
 const GUIDE_ELSEWHERE = Object.assign({}, GUIDE_READ_ONLY, {
-  [GUIDE_PATTERN]: "This is the reference transaction. It is not confirmed yet.",
+  [GUIDE_CHECK]: "Some steps have not been checked yet.",
 });
 
 function renderRunGuide(host, model, pattern, ref) {
@@ -1097,17 +1093,16 @@ function renderRunGuide(host, model, pattern, ref) {
   } else if (key) {
     const run = model.runs.find((r) => r.caseId === key);
     const isPattern = !!(run && pattern.run && pattern.run.caseId === key);
-    const done = isPattern && RunsModel.patternConfirmed(pattern.record, run);
     head = run ? run.title + (run.label ? " (" + run.label + ")" : "") : "Transaction";
-    // No step yet and no reference transaction to compare it with (or it is
-    // the reference): the one act is adding the first step.
+    // No step yet and no other transaction to compare it with (or it is the
+    // first): the one act is adding the first step.
     const firstStep = !!(run && !run.members.length && (!pattern.run || isPattern));
     paras = firstStep ? [GUIDE_FIRST_STEP]
-      : isPattern ? (done ? [GUIDE_PATTERN_DONE] : !RunsModel.holdsDraft(run.members) ? [GUIDE_PATTERN_OWN]
-        : [GUIDE_PATTERN]) : [GUIDE_OTHER];
+      : isPattern || !pattern.run ? [RO.isReadOnly(State.getSession()) ? GUIDE_LOOK : _unchecked(model, pattern).length ? GUIDE_CHECK : GUIDE_PICK]
+        : RO.isReadOnly(State.getSession()) ? [GUIDE_LOOK] : [_guideOther(pattern.run.title)];
     const diffs = run && !firstStep && !isPattern ? _runDiffs(ref, run) : null;
     if (diffs && !RunDiff.differenceCount(diffs)) {
-      paras.unshift("It has no differences from " + RunDiff.REFERENCE_RUN + ".");
+      paras.unshift("It has no differences from " + pattern.run.title + ".");
     }
   } else {
     paras = [model.runs.length ? "Pick a transaction on the left to see its steps." : "Pick a step on the left."];
@@ -1214,6 +1209,9 @@ function stepDetailCallbacks(selected, interactionsById) {
   return {
     onRename: (stepId, name) => inlineRenameStep(stepId, name, false),
     onDescription: describeStepAction,
+    // C28: whether anybody checked the step, and the act that says so.
+    checked: !selected || RunsModel.checkedTest((((State.getSession() || {}).annotations || {}).steps) || [])(selected),
+    onCheck: (stepId) => checkStepAction(stepId),
     // C25: whether the step is no longer needed, and who does it.
     onToggleWaste: (stepId, on) => setNotNeededAction(stepId, on),
     onDoneBy: (stepId, text) => setDoneByAction(stepId, text),
@@ -1441,6 +1439,7 @@ function _flowFor(step) {
   if (!place) return null;
   const list = place.visible;
   const others = _otherSteps(places, list);
+  const numbers = stepNumbersAt(path);
   const inherited = [];
   if (!StepFlow.onlyWhen(step)) {
     const node = mapNodeLabel(step);
@@ -1456,12 +1455,12 @@ function _flowFor(step) {
     inherited,
     links: StepFlow.links(step).map((l) => ({
       to: l.to, when: typeof l.when === "string" ? l.when : "",
-      reading: StepFlow.linkReading(list, step, l, others),
+      reading: StepFlow.linkReading(list, step, l, others, numbers),
       // 2.0.1: the words before the row's fields.
       verb: StepFlow.linkVerb(list, step, l, others),
       missing: StepFlow.linkPlace(list, step, l, others).kind === "missing",
     })),
-    choices: StepFlow.linkChoices(list, step, [...others].map(([value, name]) => ({ value, name }))),
+    choices: StepFlow.linkChoices(list, step, [...others].map(([value, name]) => ({ value, name })), numbers),
     next: StepFlow.nextLine(list, step),
     // C22: where it comes in the process when that is not where its time
     // puts it, and the way back; read only offers neither.
@@ -1588,7 +1587,10 @@ function _applyRename(anno, step, name, found) {
   const keyed = (typeof step.draft_key === "string" && step.draft_key) || (typeof step.action_key === "string" && step.action_key);
   const pl = keyed ? String(name).trim() : processLabel(name);
   if (pl) step.process_label = pl;
-  const propagated = step.draft_key ? RunsModel.propagateName(anno.steps || [], step, name)
+  // C28: the name reaches the step's other times as it is saved
+  // (process-model.js settle).
+  const one = ProcessModel.hasModel(anno) && !!step.process_step;
+  const propagated = one ? 0 : step.draft_key ? RunsModel.propagateName(anno.steps || [], step, name)
     : step.action_key ? RunsModel.propagateActionName(anno.steps || [], step, name)
     : RunsModel.propagateMergedName(anno.steps || [], step, oldName, name);
   let occurrences = 0;
@@ -1600,7 +1602,17 @@ function _applyRename(anno, step, name, found) {
       State.setMapPath(cur);
     }
   }
-  return { propagated, occurrences, fromLibrary: !!hit };
+  if (!one) return { propagated, occurrences, fromLibrary: !!hit };
+  const joined = ProcessModel.settle(anno).joined.length > 0;
+  return { propagated: 0, occurrences: 0, times: ProcessModel.timesOf(anno.steps, step).length - 1, joined, fromLibrary: !!hit };
+}
+
+/* A step of a project that holds its process steps (C28): `r` is
+   _applyRename's result. */
+function _renamedText(r, name) {
+  if (r.joined) return "“" + name + "” is one step now, wherever it was done. Ctrl+Z undoes it.";
+  if (!r.times) return "";
+  return "The other " + (r.times === 1 ? "time it was done has" : r.times + " times it was done have") + " the name too.";
 }
 
 function _renamedToast(propagated, occurrences) {
@@ -1627,10 +1639,13 @@ async function inlineRenameStep(stepId, newName, advance) {
   // Tab moves on to the row below, in the list the analyst sees.
   const goNext = advance === true || advance === "next";
   const next = goNext ? _nextRow(stepId) : null;
-  const { propagated, occurrences, fromLibrary } = _applyRename(anno, step, newName);
+  const r = _applyRename(anno, step, newName);
+  const { propagated, occurrences, fromLibrary } = r;
   let saved = true;
   try { await persistAnnotations(anno, fromLibrary ? "name the step from the library" : "rename step"); } catch (_) { saved = false; }   // already shown
-  if (saved && fromLibrary) toast(_libraryToast(propagated, occurrences), "success");
+  const more = _renamedText(r, String(step.name || "").trim());
+  if (saved && fromLibrary) toast(more ? "Named from the library. " + more : _libraryToast(propagated, occurrences), "success");
+  else if (saved && more) toast(r.joined ? more : "Renamed. " + more, "success");
   else if (saved && (propagated || occurrences)) toast(_renamedToast(propagated, occurrences), "success");
   if (next) {
     State.setSelectedStepId(next.step_id);
@@ -1654,10 +1669,11 @@ async function pickActivityAction(stepId, activityId) {
   const step = _findStep(stepId);
   const found = Library.findActivity(_library(), activityId);
   if (!step || !found) return;
-  const { propagated, occurrences } = _applyRename(anno, step, found.activity.name, found);
+  const r = _applyRename(anno, step, found.activity.name, found);
+  const more = _renamedText(r, String(step.name || "").trim());
   let saved = true;
   try { await persistAnnotations(anno, "name the step from the library"); } catch (_) { saved = false; }   // already shown
-  if (saved) toast(_libraryToast(propagated, occurrences), "success");
+  if (saved) toast(more ? "Named from the library. " + more : _libraryToast(r.propagated, r.occurrences), "success");
 }
 
 /* Start the inline rename of the selected step, when its row is on screen. */
@@ -1800,14 +1816,14 @@ async function deleteStep(stepId) {
   // C22: the steps placed after it keep their place.
   _handOver([stepId]);
   if (step) _dropAddedShots(anno, new Set(SPM.allSteps([step]).map((s) => s.step_id)));
-  SPM.removeSteps(anno.steps, [stepId]);
+  const taken = SPM.removeSteps(anno.steps, [stepId]);
   if (back) {
     const prev = anno.steps.find((s) => s && s.step_id === back.id);
     prev.time_range = { start: prev.time_range.start, end: new Date(back.endMs).toISOString() };
     AC.markEdited(prev);
   }
   // C17: the links that went to it go too (Ctrl+Z brings both back).
-  const dropped = StepFlow.dropLinksTo(anno.steps, [stepId]).length;
+  const dropped = StepFlow.dropLinksTo(anno.steps, [stepId], taken).length;
   if (State.getSelectedStepId() === stepId) State.setSelectedStepId(null);
   await persistAnnotations(anno, 'delete step');
   toast(dropped ? "Step deleted. " + _linksDroppedText(dropped, false) : "Step deleted", "success");
@@ -3051,8 +3067,10 @@ function _placeChoices(step) {
   const p = _placeOf(step.step_id);
   if (!p) return [];
   const origin = recordingStartMs(State.getSession());
+  const loc = _locate(step.step_id);
+  const numbers = stepNumbersAt(loc ? loc.path : []);
   const item = (s, n) => ({ value: "after:" + s.step_id,
-    label: n + ". " + (String(s.name || "").trim() || "(unnamed step)") + (AC.hasTime(s) ? " (" + sinceStart(s.time_range.start, origin) + ")" : ""),
+    label: (numbers.get(s.step_id) || n) + ". " + (String(s.name || "").trim() || "(unnamed step)") + (AC.hasTime(s) ? " (" + sinceStart(s.time_range.start, origin) + ")" : ""),
     title: "Comes after this step" });
   if (!p.main) {
     const list = StepOrder.processOrder(p.steps);
@@ -3197,12 +3215,13 @@ async function deleteSelectedSteps() {
     RunsModel.recordFix(anno, runs, s.case_id, f.kind, f.delta);
   }
   _handOver(hide.concat(remove).map((s) => s.step_id));
+  const taken = SPM.allSteps(remove);
   RunsModel.hideSteps(hide);
   const removeIds = new Set(remove.map((s) => s.step_id));
   _dropAddedShots(anno, new Set(SPM.allSteps(remove).map((s) => s.step_id)));
   SPM.removeSteps(anno.steps, removeIds);
   // C17: the links that went to them go too, in the same edit.
-  const dropped = StepFlow.dropLinksTo(anno.steps, hide.concat(remove).map((s) => s.step_id)).length;
+  const dropped = StepFlow.dropLinksTo(anno.steps, hide.concat(remove).map((s) => s.step_id), taken).length;
   const idSet = new Set(ids);
   if (idSet.has(State.getSelectedStepId()) && !_ui.showHidden) State.setSelectedStepId(null);
   State.getMultiSelectedStepIds().clear();
@@ -3213,66 +3232,81 @@ async function deleteSelectedSteps() {
     (dropped ? ". " + _linksDroppedText(dropped, true) : ""), "success");
 }
 
-/* ===== Run verbs: confirm, use as pattern (C2, C3) ==================== */
+/* ===== Checked, and one step or two (contract C28) ===================== */
 
-async function confirmRunAction(caseId) {
-  const session = State.getSession();
-  if (!session) return;
-  const anno = ensureAnnoShape(session.annotations);
+async function _checkSteps(steps, label) {
+  const anno = ensureAnnoShape(State.getSession().annotations);
   const model = _model();
-  const run = model.runs.find((r) => r.caseId === caseId);
-  if (!run) return;
-  const r = RunsModel.confirmRun(anno, model.runs, caseId, new Date().toISOString());
-  try { await persistAnnotations(anno, "confirm transaction"); } catch (_) { return; }   // already shown
-  toast(run.title + " confirmed" +
-    (r.converted ? ": " + _plural(r.converted, "drafted step", "drafted steps") + " accepted" : "") +
-    ". Ctrl+Z undoes it.", "success");
+  const pattern = RunsModel.patternRun(anno, model.runs);
+  const left = _unchecked(model, pattern).filter((s) => !steps.includes(s)).length;
+  const n = RunsModel.markChecked(anno, model.runs, steps, !left, new Date().toISOString());
+  if (!n) return 0;
+  try { await persistAnnotations(anno, label); } catch (_) { return 0; }   // already shown
+  return n;
 }
 
-/* "Undo confirm" (item 4; it read Reopen transaction until the owner's
-   review), the inverse of Confirm run: the run's confirmed steps are drafts
-   again, edited and added ones stay; on the pattern run the confirmation
-   (and its probe line) goes until the run is confirmed again, and the
-   draft-fix counts are kept. One edit, so Ctrl+Z confirms it again. */
-async function reopenRunAction(caseId) {
+/* Mark as checked: the step is right as the recorder wrote it, whichever
+   transaction it is read in. */
+async function checkStepAction(stepId) {
   const session = State.getSession();
-  if (!session) return;
-  const anno = ensureAnnoShape(session.annotations);
-  const model = _model();
-  const run = model.runs.find((r) => r.caseId === caseId);
-  if (!run) return;
-  const r = RunsModel.reopenRun(anno, model.runs, caseId);
-  if (!r.reopened && !r.patternReopened) return;
-  try { await persistAnnotations(anno, "undo confirm"); } catch (_) { return; }   // already shown
-  toast(run.title + " is no longer confirmed" +
-    (r.reopened ? ": " + _plural(r.reopened, "step is a draft", "steps are drafts") + " again" : "") +
-    ". Ctrl+Z confirms it again.", "success");
+  const step = session && !RO.isReadOnly(session) ? _findStep(stepId) : null;
+  if (!step) return;
+  if (await _checkSteps([step], "mark as checked")) toast("Marked as checked. Ctrl+Z undoes it.", "success");
 }
 
-async function usePatternAction(caseId) {
+/* Its inverse, for a step that was only marked. */
+async function uncheckStepAction(stepId) {
   const session = State.getSession();
-  if (!session) return;
+  const step = session && !RO.isReadOnly(session) ? _findStep(stepId) : null;
+  if (!step) return;
   const anno = ensureAnnoShape(session.annotations);
+  if (!RunsModel.markUnchecked(anno, step)) return;
+  try { await persistAnnotations(anno, "mark as not checked"); } catch (_) { return; }   // already shown
+  toast("Marked as not checked. Ctrl+Z undoes it.", "success");
+}
+
+/* Mark all as checked: every step not checked yet, at every level. */
+async function checkAllAction() {
+  const session = State.getSession();
+  if (!session || RO.isReadOnly(session)) return;
   const model = _model();
-  const run = model.runs.find((r) => r.caseId === caseId);
-  if (!run) return;
-  const cur = RunsModel.patternRun(anno, model.runs);
-  if (cur.run && cur.run.caseId === caseId && cur.record) return;
-  // Something to lose: the current pattern's count or its confirmation.
-  const f = cur.record ? RunsModel.probeLine(session.stats, model.runs, cur.run, cur.record) : null;
-  if (cur.record && cur.run && (cur.record.confirmed_at || (f && f.total > 0))) {
-    const ok = await confirmModal({
-      title: "Use " + run.title.toLowerCase() + " as the reference transaction?",
-      message: cur.run.title + " is the reference transaction now. Its boundary fix count" +
-        (cur.record.confirmed_at ? " and its confirmation are" : " is") + " replaced.",
-      detail: "Ctrl+Z undoes it.",
-      okLabel: "Use as reference transaction",
-    });
-    if (!ok) return;
+  const pattern = RunsModel.patternRun(session.annotations || {}, model.runs);
+  const n = await _checkSteps(_unchecked(model, pattern), "mark all as checked");
+  if (n) toast(_plural(n, "step", "steps") + " marked as checked. Ctrl+Z undoes it.", "success");
+}
+
+/* This is a different step...: one time leaves the step it was read as and
+   becomes a step of its own, under the name asked for (one name is one step,
+   so it needs another; the name of a third step makes it that one). One
+   undoable edit; giving it the old name again is the way back. */
+async function differentStepAction(stepId) {
+  const session = State.getSession();
+  if (!session || RO.isReadOnly(session)) return;
+  const old = _findStep(stepId);
+  if (!old) return;
+  const was = String(old.name || "").trim();
+  const typed = await promptModal({
+    title: "This is a different step",
+    message: "Here it is not “" + was + "”. What is it called?",
+    detail: "Only this one time changes. The others stay as they are.",
+    placeholder: "Its name", okLabel: "Make it a step of its own",
+  });
+  const name = String(typed == null ? "" : typed).trim();
+  if (!name || !State.getSession()) return;
+  const step = _findStep(stepId);
+  if (!step) return;
+  if (name.toLowerCase() === was.toLowerCase()) {
+    toast("It needs another name: steps with one name are one step.", "error");
+    return;
   }
-  RunsModel.usePattern(anno, model.runs, caseId);
-  try { await persistAnnotations(anno, "use as reference transaction"); } catch (_) { return; }   // already shown
-  toast(run.title + " is now the reference transaction. The boundary fix count starts at zero.", "success");
+  const anno = ensureAnnoShape(State.getSession().annotations);
+  RunsModel.dropDraftIdentity(step);
+  step.name = name;
+  step.process_label = name;
+  delete step.library_activity;
+  _markEdited(step);
+  try { await persistAnnotations(anno, "make it a different step"); } catch (_) { return; }   // already shown
+  toast("“" + name + "” is a step of its own now. Ctrl+Z undoes it.", "success");
 }
 
 /* ===== Keyboard (renderer.js) ========================================= */
@@ -3309,14 +3343,10 @@ function renameSelectedStep() {
   return true;
 }
 
-/* Ctrl+Enter: confirm the open run, when it is on screen and has something
-   to confirm. */
-function confirmOpenRun() {
-  // The open block, at any level (C19: a visit of the reference transaction
-  // carries Confirm transaction too).
-  const group = document.querySelector("#step-list .run-group.open");
-  if (!group || !group.dataset.caseId || !group.querySelector('[data-act="confirm-run"]')) return false;
-  confirmRunAction(group.dataset.caseId);
+/* Ctrl+Enter: Mark all as checked, when it is on screen. */
+function checkAllFromKeyboard() {
+  if (!document.querySelector('#step-list [data-act="check-all"]')) return false;
+  checkAllAction();
   return true;
 }
 
@@ -3621,8 +3651,7 @@ function initStepsView(deps) {
   if ($("#steps-splitter")) PaneSplitter.wire($("#steps-splitter"));
 }
 
-/* A run's right-click menu (P3.8): on another run "Use as reference run",
-   the once-a-session choice; on the confirmed reference run its probe line.
+/* A run's right-click menu: the probe line, once every step was checked.
    items = [{ act, label, title, run }]. The same inline-styled menu as the
    step menu below. */
 function _runMenu(items, x, y) {
@@ -3662,12 +3691,6 @@ function _runMenu(items, x, y) {
   // event, and an Escape pressed right away must close the menu.
   document.addEventListener("mousedown", dismiss, true);
   document.addEventListener("keydown", dismiss, true);
-}
-
-function showRunContextMenu(caseId, x, y) {
-  _runMenu([{ act: "use-pattern", label: "Use as reference transaction",
-    title: "Make this the transaction you confirm, the one the others are compared with.",
-    run: () => usePatternAction(caseId) }], x, y);
 }
 
 /* Lane HV: the step menu's items a hand-off opened read only keeps. */
@@ -3760,6 +3783,11 @@ function showStepContextMenu(stepId, x, y) {
   }
   // C25: the step editor's No longer needed (the waste flag), and its inverse.
   addSep();
+  const steps = (session.annotations || {}).steps || [];
+  if (step.state !== "hidden" && !RunsModel.checkedTest(steps)(step)) addItem("Mark as checked", () => checkStepAction(stepId));
+  else if (step.state !== "hidden" && RunsModel.canUncheck(steps, step)) addItem("Mark as not checked", () => uncheckStepAction(stepId));
+  // C28: one time that is really another step leaves the step.
+  if (ProcessModel.timesOf(steps, step).length > 1) addItem("This is a different step…", () => differentStepAction(stepId));
   const notNeeded = StepScope.isNotNeeded(step);
   addItem(notNeeded ? "Mark as needed" : "Mark as no longer needed",
     () => setNotNeededAction(stepId, !notNeeded));
@@ -3784,34 +3812,23 @@ function showStepContextMenu(stepId, x, y) {
 }
 
 /* Lane PANE: what the Timeline's pane (views/timeline-pane.js) lists and
-   offers, read as Steps reads it: the runs model, the reference transaction,
-   and whether Confirm transaction and Undo confirm show (_runGroupEl's
-   rules, the transaction open or not). */
+   offers, read as Steps reads it: the runs model, the first transaction with
+   a step, and how many steps nobody has checked. */
 function paneProject() {
   const sess = State.getSession();
   const model = _model();
   const pattern = RunsModel.patternRun((sess && sess.annotations) || {}, model.runs);
-  const run = pattern.run || null;
-  const rec = pattern.record || null;
-  const ro = RO.isReadOnly(sess);
-  const reads = !!run && RunsModel.patternConfirmed(rec, run);
   return {
-    model, pattern, refCaseId: run ? run.caseId : null, implicitId: AC.implicitRunId(sess && sess.stats),
-    canConfirm: !ro && !!run && !reads && RunsModel.holdsDraft(run.members) && run.visible.length > 0,
-    canUndoConfirm: !ro && !!run && RunsModel.canReopen(run, rec, true),
+    model, pattern, refCaseId: pattern.run ? pattern.run.caseId : null, implicitId: AC.implicitRunId(sess && sess.stats),
+    unchecked: _unchecked(model, pattern).length,
   };
 }
-
-/* The titles of Steps' own acts, for the pane's buttons of the same acts. */
-const ACT_TITLES = {
-  confirm: "Accept this transaction's remaining drafted steps as they are (Ctrl+Enter).",
-  undoConfirm: UNDO_CONFIRM_TITLE,
-};
 
 module.exports = {
   // Lane PANE: the Timeline's pane draws and edits a step with the editor's
   // own code, and offers Steps' own acts.
-  renderStepInto, stepVerbStates, applyVerbState, paneProject, ACT_TITLES, confirmRunAction, reopenRunAction,
+  renderStepInto, stepVerbStates, applyVerbState, paneProject, stepNumbersAt,
+  CHECK_ALL, CHECK_ALL_TITLE, checkAllAction, checkStepAction, differentStepAction,
   beginSplit, toggleStepHidden, runTimesEl: (run) => _runTimesEl(run), isStepOpen: (s) => _stepOpen(s),
   initStepsView, renderStepsLevel, beginRenameOnSelected, addManualStep, pasteNotes,
   deleteSelectedSteps, deleteStep, splitStep, mergeStepWithNext, mergeSelectedSteps,
@@ -3825,7 +3842,7 @@ module.exports = {
   // C19: the level shown, and the way into a sub-process (the step panel).
   goToLevel, openSubProcessAction,
   // Keyboard: act only on what the list shows (RP-12).
-  visibleSelectedStepId, moveSelection, renameSelectedStep, confirmOpenRun, moveSelectedStep, moveStep,
+  visibleSelectedStepId, moveSelection, renameSelectedStep, checkAllFromKeyboard, moveSelectedStep, moveStep,
   // G-4 label hygiene -- pure, exported for unit testing.
   stripSplitSuffix, mergeStepObjects,
 };

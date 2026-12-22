@@ -447,6 +447,10 @@ def _read_map_images(manifest) -> dict[tuple[str, ...], Path]:
     return out
 
 
+# The states that say an analyst looked at a step (contract C28).
+CHECKED_STATES = ("confirmed", "edited", "manually_authored")
+
+
 class _Level:
     """One map of the project as the document reads it (contract C19, a
     map of sub_process_maps.map_tree): its path of nodes, its number ("2",
@@ -580,6 +584,7 @@ class _Session:
             for key in {_align_key(u) for u in units}:
                 self.key_runs[key] += 1
 
+        self._checked: set | None = None            # is_checked's, read when first asked
         # C19: the maps of the project (sub_process_maps.map_tree) over the
         # transactions 3.2 prints from, the reference one giving the order;
         # without a reference transaction, the steps 3.2 lists are the one
@@ -780,6 +785,21 @@ class _Session:
         steps = self.levels[0].steps
         return next((n for n, st in enumerate(steps, start=1) if st is member), None) or next(
             (n for n, st in enumerate(steps, start=1) if same_process_step(st, member)), None)
+
+    def is_checked(self, step) -> bool:
+        """Whether the analyst checked a step (contract C28): changed it,
+        added it or marked it as checked, in any transaction
+        (viewer/runs-model.js checkedTest)."""
+        if self._checked is None:
+            self._checked, left = set(), list(self.annotations.get("steps") or [])
+            while left:
+                st = left.pop()
+                if not isinstance(st, dict):
+                    continue
+                left += st.get("sub_steps") or []
+                if st.get("state") in CHECKED_STATES and isinstance(st.get("process_step"), str):
+                    self._checked.add(st["process_step"])
+        return step.get("state") in CHECKED_STATES or step.get("process_step") in self._checked
 
     def analyst_description(self, step) -> str:
         """The step's description when the analyst wrote it. A draft's
@@ -1359,14 +1379,13 @@ def _write_steps(doc, s):
         reference = s.run_label(s.pattern_index)
         others = s.levels[0].elsewhere()
         if others and len(others) == len(steps):
-            doc.add_paragraph(f"{reference}, the reference transaction, has no steps. "
+            doc.add_paragraph(f"{reference} has no steps. "
                               f"The steps are shown as done in {_done_in(s, s.levels[0])}.")
         elif others:
-            doc.add_paragraph(f"The steps of the process, in order. {reference} is the reference "
-                              f"transaction. {_only_elsewhere(others)}")
+            doc.add_paragraph(f"The steps of the process, in order. {_only_elsewhere(others, reference)}")
         elif not s.implicit:
-            doc.add_paragraph(f"The steps as done in {reference}, the reference transaction.")
-        _drafts_line(doc, s.levels[0])
+            doc.add_paragraph("The steps of the process, in order.")
+        _unchecked_line(doc, s, s.levels[0])
     if not steps:
         if not s.recorded:
             doc.add_paragraph("No steps have been added to this project yet.")
@@ -1382,36 +1401,28 @@ def _done_in(s, level) -> str:
     return _joined(s.run_label(t) for t in sorted({level.transaction_of(st) for st in level.steps}))
 
 
-def _only_elsewhere(numbers, level=None) -> str:
-    """The sentence that names the printed steps the reference transaction
-    did not do: "Step 2 is done only in another transaction.", "Steps 2, 4
-    and 5 are done only in other transactions."."""
+def _only_elsewhere(numbers, reference, level=None) -> str:
+    """The sentence that names the printed steps the transaction the order is
+    read from did not do: "Transaction 1 did not do step 2.", "Transaction 1
+    did not do steps 2, 4 and 5."."""
     labels = [_step_number(n, level) for n in numbers]
-    if len(labels) == 1:
-        return f"Step {labels[0]} is done only in another transaction."
-    return f"Steps {_joined(labels)} are done only in other transactions."
+    return f"{reference} did not do {'step' if len(labels) == 1 else 'steps'} {_joined(labels)}."
 
 
-def _drafts_line(doc, level) -> None:
-    """How many of the printed steps the analyst has not confirmed yet, when
-    any: in the reader's words (the SME reads it), not the app's. "2 of these
-    3 steps", and when none is confirmed "these 3 steps" or "this step"
-    (never "1 of these 1 step", seen on a one-step recording). Only the
-    reference transaction is confirmed (AD-28), so beside steps done only in
-    other transactions the line says whose steps it counts: "2 of the
-    reference transaction's 3 steps"."""
-    steps = [st for st in level.steps if level.transaction_of(st) == level.reference]
-    drafts = sum(1 for st in steps if st.get("state") == "auto_suggested")
-    if not drafts:
+def _unchecked_line(doc, s, level) -> None:
+    """How many of the printed steps the analyst has not checked yet (contract
+    C28: changed, added or marked as checked in some transaction), when any:
+    in the reader's words (the SME reads it), not the app's. "2 of these 3
+    steps", and when none is checked "these 3 steps" or "this step" (never "1
+    of these 1 step", seen on a one-step recording)."""
+    left = sum(1 for st in level.steps if not s.is_checked(st))
+    if not left:
         return
-    if len(steps) < len(level.steps):
-        whose = f"the reference transaction's {_plural(len(steps), 'step')}"
-        which = f"{drafts} of {whose}" if drafts < len(steps) else whose
-    elif drafts < len(steps):
-        which = f"{drafts} of these {_plural(len(steps), 'step')}"
+    if left < len(level.steps):
+        which = f"{left} of these {_plural(len(level.steps), 'step')}"
     else:
-        which = "this step" if drafts == 1 else f"these {drafts} steps"
-    doc.add_paragraph(f"The analyst has not yet confirmed {which}.")
+        which = "this step" if left == 1 else f"these {left} steps"
+    doc.add_paragraph(f"The analyst has not yet checked {which}.")
 
 
 def _level_rows(s, level) -> list[tuple[str, str]]:
@@ -1486,11 +1497,11 @@ def _write_sub_processes(doc, s):
             continue
         others = lv.elsewhere()
         if len(others) == len(steps):
-            doc.add_paragraph("The reference transaction did none of these steps. They are shown as "
+            doc.add_paragraph(f"{s.run_label(s.pattern_index)} did none of these steps. They are shown as "
                               f"done in {_done_in(s, lv)}.")
         elif others:
-            doc.add_paragraph(_only_elsewhere(others, lv))
-        _drafts_line(doc, lv)
+            doc.add_paragraph(_only_elsewhere(others, s.run_label(s.pattern_index), lv))
+        _unchecked_line(doc, s, lv)
         for number, step in enumerate(steps, start=1):
             _write_step(doc, s, step, number, steps, lv)
 
@@ -2075,15 +2086,13 @@ def _write_differences(doc, s):
                 if i != s.pattern_index:
                     same.append(s.run_label(i))
                 continue
-            label = s.run_label(i) + (" (the reference transaction)"
-                                      if i == s.pattern_index else "")
-            doc.add_paragraph().add_run(label).bold = True
+            doc.add_paragraph().add_run(s.run_label(i)).bold = True
             for line in lines:
                 doc.add_paragraph(line, style="List Bullet")
         if len(s.runs) == 1:
             doc.add_paragraph("Only one transaction was recorded.")
         elif same:
-            doc.add_paragraph(f"No differences from the reference transaction: {_joined(same)}.")
+            doc.add_paragraph(f"No differences from {s.run_label(s.pattern_index)}: {_joined(same)}.")
 
 
 # ---- 5. Data ------------------------------------------------------------------

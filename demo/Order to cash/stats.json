@@ -242,7 +242,7 @@
   "rework_loops": [],
   "screenshot_hashes": [],
   "meta": {
-    "normalization_run_at": "2026-12-22T11:12:48.286254+00:00",
+    "normalization_run_at": "2026-12-22T12:42:41.040641+00:00",
     "taxonomy_version": "v1",
     "taxonomy_path": "D:\\Game Development\\Process Mining\\process-discovery-tracker\\normalization\\taxonomy.yaml",
     "taxonomy_report": [
@@ -377,10 +377,10 @@
     "marker_edits_applied": 0,
     "step_count": 19,
     "step_state_breakdown": {
-      "auto_suggested": 6,
+      "auto_suggested": 5,
       "manually_authored": 1,
       "edited": 8,
-      "confirmed": 0,
+      "confirmed": 1,
       "hidden": 4
     },
     "draft_summary": {
@@ -398,8 +398,8 @@
         "run_end": 0
       },
       "name_source": {
-        "remembered": 15,
-        "draft": 6
+        "remembered": 17,
+        "draft": 4
       },
       "commit_identity": {
         "automation_id": 14,

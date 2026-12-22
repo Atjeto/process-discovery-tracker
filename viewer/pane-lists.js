@@ -34,7 +34,7 @@ const WORDS = {
   noDescription: "no description yet",
   noTime: "no time yet",
   open: "open",
-  draft: "Draft",
+  draft: "Not checked",
   onStep: "On the step: ",
   atMoment: "At a moment, on no step",
   onProject: "On the whole project",
@@ -82,9 +82,9 @@ function listedSteps(groups) {
 
 /* Whether a step has no name of its own yet: still "Step N" (what Add step
    and + Add step give, readiness.js hasNoOwnName), empty, or a drafted name
-   nobody confirmed (a draft). */
-function noNameYet(step) {
-  return !!step && (Readiness.hasNoOwnName(step) || RunsModel.DRAFT_STATES.has(step.state));
+   of a step nobody checked. */
+function noNameYet(step, unchecked) {
+  return !!step && (Readiness.hasNoOwnName(step) || !!unchecked);
 }
 
 /* Whether a step has no description yet: none, or only the recorder's
@@ -96,9 +96,9 @@ function noDescriptionYet(step, narration) {
 
 /* The line under a row's name: the system, else "No system yet", then
    " · no name yet" and " · no description yet" where they apply. */
-function metaLine(step, system, narration) {
+function metaLine(step, system, narration, unchecked) {
   return (_text(system) || WORDS.noSystem) +
-    (noNameYet(step) ? " · " + WORDS.noName : "") +
+    (noNameYet(step, unchecked) ? " · " + WORDS.noName : "") +
     (noDescriptionYet(step, narration) ? " · " + WORDS.noDescription : "");
 }
 
@@ -119,17 +119,19 @@ function offersStartsHere(step, ctx) {
 }
 
 /* A row of the Steps tab: { id, num, name, meta, draft, when, startsHere }.
-   `look`: systemOf(step), narration(step), startText(step), isOpen(step);
+   `look`: systemOf(step), narration(step), startText(step), isOpen(step),
+   unchecked(step), number(step) (its number in the document, "" for a step it does
+   not list; its place in the group without the function);
    `ctx`: as offersStartsHere. */
 function stepRow(step, index, look, ctx) {
   const l = look || {};
   const call = (fn, d) => (typeof fn === "function" ? fn(step) : d);
   return {
     id: step.step_id,
-    num: index + 1,
+    num: typeof l.number === "function" ? l.number(step) || "" : index + 1,
     name: _text(step.name) || "(unnamed step)",
-    meta: metaLine(step, call(l.systemOf, ""), call(l.narration, false)),
-    draft: RunsModel.DRAFT_STATES.has(step.state),
+    meta: metaLine(step, call(l.systemOf, ""), call(l.narration, false), call(l.unchecked, false)),
+    draft: call(l.unchecked, false),
     when: whenText(step, call(l.startText, ""), call(l.isOpen, false)),
     startsHere: offersStartsHere(step, ctx),
   };
@@ -158,17 +160,15 @@ function stepsHint(ctx) {
 }
 
 /* The acts above the Steps tab's list: Paste notes... (not read only), Add
-   step (no video and no recording, not read only), Confirm transaction and
-   Undo confirm (where Steps offers them: `canConfirm`, `canUndoConfirm`, a
-   recording, not read only). */
+   step (no video and no recording, not read only), Mark all as checked
+   (`canCheck`: a step is not checked yet, not read only). */
 function listActs(ctx) {
   const c = ctx || {};
   const ro = !!c.readOnly;
   return {
     pasteNotes: !ro,
     addStep: !ro && !c.hasVideo && !c.recorded,
-    confirm: !ro && !!c.recorded && !!c.canConfirm,
-    undoConfirm: !ro && !!c.recorded && !!c.canUndoConfirm,
+    check: !ro && !!c.canCheck,
   };
 }
 

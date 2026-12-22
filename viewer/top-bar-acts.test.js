@@ -56,8 +56,8 @@ test("a recording: the next act names the Checklist's stage, its first letter in
   for (const s of stripped.annotations.steps) s.case_id = null;
   assert.equal(next(stripped), "Next: mark the transactions");
   const sess = recording();
-  assert.equal(next(sess), "Next: confirm the reference transaction");
-  for (const s of sess.annotations.steps) if (s.case_id === "c1") s.state = "confirmed";
+  assert.equal(next(sess), "Next: check the steps");
+  for (const s of sess.annotations.steps) s.state = "confirmed";
   sess.annotations.pattern_run = { case_id: "c1", confirmed_at: "2026-05-17T10:00:00Z" };
   assert.equal(pathState(sess).next, "review");
   assert.equal(next(sess), "Next: review the other transactions");

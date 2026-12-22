@@ -113,7 +113,11 @@ def _keys_of(step: dict) -> list[str]:
 def same_process_step(a: dict, b: dict) -> bool:
     """Whether `b`, a step of another transaction, is the process step `a`:
     one map node, one name (case and spacing aside), or a draft that `a`, a
-    merged step, holds (unless `b` was opened as a sub-process of its own)."""
+    merged step, holds (unless `b` was opened as a sub-process of its own).
+    In a project that holds its process steps (contract C28) the two times
+    say it themselves: one `process_step`."""
+    if a.get("process_step") and b.get("process_step"):
+        return a["process_step"] == b["process_step"]
     if node_of(a) == node_of(b) or (_name_key(a) and _name_key(a) == _name_key(b)):
         return True
     held, own = a.get("draft_keys"), _keys_of(b)

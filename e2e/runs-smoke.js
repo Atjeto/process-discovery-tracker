@@ -8,12 +8,14 @@
  * with the current pipeline (4 marked runs, 30 drafted steps), and pins the
  * verbs of the Steps level the way an analyst uses them. A person reads a
  * run as a transaction (AD-29): the Steps level's words are checked as it
- * shows them ("Transaction 1", "Confirm transaction", the list's one line
- * that says what a transaction is):
- *   - the runs list: 4 runs in time order, run 1 the reference run (the only
- *     run with a status), open with its drafted steps (a row carries a chip
- *     only where it differs from its run); "Use as reference run" (the run's
- *     right-click menu) and its Ctrl+Z;
+ * shows them ("Transaction 1", the line that says how many steps are not
+ * checked):
+ *   - the runs list: 4 runs in time order, run 1 open with its drafted steps,
+ *     each with its number in the PDD; no reference to choose, nothing to
+ *     confirm (C28);
+ *   - one step, one text (C28): a rename to another step's name makes the two
+ *     one step, This is a different step... takes one time out, each with its
+ *     Ctrl+Z;
  *   - names: a rename of a run-1 draft in the step pane (Enter saves it, no
  *     Save button) names the same-key drafts of the other runs at once (still
  *     drafts, name_source "remembered"; the run says in one line how many of
@@ -27,9 +29,9 @@
  *     deleting an added step take a count back;
  *   - the keyboard: Up / Down / Enter on the open run, and no shortcut acting
  *     on a step the list does not show (RP-12);
- *   - Confirm run: the states, the Confirmed status and the probe line in the
- *     reference run's right-click menu, whose click puts it on the clipboard;
- *     runs 2 to 4 offer no Confirm (AD-28), and opening them records them in
+ *   - Mark as checked and Mark all as checked: the states, the line and the
+ *     chips, and the probe line in run 1's right-click menu, whose click puts
+ *     it on the clipboard; opening runs 2 to 4 records them in
  *     annotations.opened_runs;
  *   - Re-analyze (Help, Troubleshooting: the one analysis by hand, AD-22; its
  *     confirm dialog answered and the run awaited, never assumed): the
@@ -45,14 +47,14 @@
  *     one line, it is not counted, and ONE Ctrl+Z takes all of it back;
  *   - a draft hidden in the pattern run: the toast offers Hide in all runs,
  *     which hides the same drafts elsewhere (not counted; one Ctrl+Z);
- *   - the differences review against the confirmed pattern run (the demo's
+ *   - the differences review against run 1 (the demo's
  *     own extra step in run 2 and skipped step in run 3, run 4 identical);
- *   - Undo confirm (beside the Confirmed badge) and its Ctrl+Z;
+ *   - Mark as not checked (a step's right-click menu) and its Ctrl+Z;
  *   - a drafted step is hidden, never deleted (no Delete for it, the bulk
  *     button hides), and the hidden drafts survive the analysis;
  *   - a SECOND temp copy of the demo, SEEDED with an extra step and a skipped
  *     step in run 4, opened in the same viewer: its transactions are compared
- *     with its own reference transaction only (saved processes, contract C5,
+ *     with its own first transaction only (saved processes, contract C5,
  *     left the app on 2026-09-24: a process is recorded once).
  * The divider between the transactions and the selected step: a mouse drag
  * moves it and is remembered, a double-click or Enter gives the usual widths
@@ -197,7 +199,6 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     caseId: g.dataset.caseId || null, group: g.dataset.group || null,
     open: g.classList.contains("open"), pattern: g.classList.contains("pattern"),
     title: ((g.querySelector(".run-title") || {}).textContent || "").trim(),
-    status: ((g.querySelector(".run-status") || {}).textContent || "").trim(),
     fixes: ((g.querySelector(".run-fixes") || {}).textContent || "").trim(),
     namesNote: ((g.querySelector(".run-names-note") || {}).textContent || "").trim(),
     meta: ((g.querySelector(".run-meta") || {}).textContent || "").trim(),
@@ -205,11 +206,12 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     // each with the line the PDD's 4.1 prints as its title.
     diffs: [...new Set([...g.querySelectorAll('.step-row:not(.step-ghost) .step-diff, .step-ghost[data-ghost="skipped"]')]
       .map((el) => (el.getAttribute("title") || "").trim()))].sort(),
-    // The open transaction's acts: its buttons, and Undo confirm in its head.
+    // The open transaction's acts: its buttons.
     acts: [...g.querySelectorAll(".run-actions > button, .run-row button[data-act]")].map((b) => b.dataset.act),
     showHidden: (() => { const cb = g.querySelector('[data-act="show-hidden"]'); return cb ? { checked: cb.checked, label: (cb.parentElement.textContent || "").trim() } : null; })(),
     rows: [...g.querySelectorAll(".step-row")].map((r) => ({
       id: r.dataset.stepId, state: r.dataset.state,
+      num: ((r.querySelector(".step-num") || {}).textContent || "").trim(),
       name: ((r.querySelector(".step-name") || {}).textContent || "").trim(),
       chip: ((r.querySelector(".step-chip") || {}).textContent || "").trim(),
       tags: r.querySelectorAll(".step-remembered").length,
@@ -217,8 +219,11 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     })),
   })));
   const group = async (caseId) => (await runsState()).find((g) => g.caseId === caseId) || null;
+  // The line over the list while steps are not checked ("" when none is).
+  const checkLine = () => page.evaluate(() => ((document.querySelector("#steps-check > span") || {}).textContent || "").trim());
+  const waitLine = (want) => page.waitForFunction((w) => ((document.querySelector("#steps-check > span") || {}).textContent || "").trim() === w, want, { timeout: T });
   const groupSel = (caseId) => '#step-list .run-group[data-case-id="' + caseId + '"]';
-  // The probe line lives in the confirmed reference run's right-click menu
+  // The probe line lives in run 1's right-click menu once every step is checked
   // ("Copy: <line>"); "" when the run's menu offers none.
   const probeOf = async (caseId) => {
     await page.locator(groupSel(caseId) + " > .run-row").click({ button: "right", timeout: T });
@@ -272,24 +277,26 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
   {
     const st = await runsState();
     const r1 = st[0] || {};
-    const badge = await page.$eval(groupSel(RUNS[0]) + " .run-pattern-badge", (b) => (b.textContent || "").trim()).catch(() => null);
     // AD-29: the list's title and the one line under it say what a transaction is.
     const pane = await page.evaluate(() => ({
       title: ((document.querySelector("#session-layout-steps .editor-list-pane .editor-pane-title") || {}).textContent || "").replace(/\s+/g, " ").trim(),
       note: ((document.getElementById("runs-pane-note") || {}).textContent || "").trim(),
-      confirm: ((document.querySelector('#step-list .run-group.open [data-act="confirm-run"]') || {}).textContent || "").trim(),
+      line: ((document.querySelector("#steps-check > span") || {}).textContent || "").trim(),
+      act: ((document.querySelector('#steps-check [data-act="check-all"]') || {}).textContent || "").trim(),
+      old: document.querySelectorAll('.run-pattern-badge, .run-group .run-status, [data-act="confirm-run"], [data-act="reopen-run"]').length,
     }));
-    const okPane = pane.title === "Transactions · 4" && pane.note === "" && pane.confirm === "Confirm transaction";
-    record("AD-29: the Steps list is headed Transactions · 4 (2.0.1: no standing line under it in a recording; Help says what a transaction is); the reference transaction's button reads Confirm transaction",
+    const okPane = pane.title === "Transactions · 4" && pane.note === "" && pane.line === "8 steps, none checked yet" &&
+      pane.act === "Mark all as checked" && pane.old === 0;
+    record("AD-29 + C28: the Steps list is headed Transactions · 4; one line over it says 8 steps, none checked yet, with Mark all as checked; no reference badge, no status and no Confirm transaction anywhere",
       okPane, JSON.stringify(pane));
     const ok = st.length === 4 && st.map((g) => g.caseId).join() === RUNS.join() &&
       st.map((g) => g.title).join() === "Transaction 1,Transaction 2,Transaction 3,Transaction 4" &&
-      r1.pattern && st.filter((g) => g.pattern).length === 1 && r1.open && st.filter((g) => g.open).length === 1 &&
-      r1.rows.length === 7 && r1.rows.every((r) => r.chip === "") && r1.status === "Draft" &&
-      st.slice(1).every((g) => g.status === "") && badge === "Reference" &&
-      r1.fixes === "" && !r1.acts.includes("use-pattern");
-    record("Steps shows the 4 transactions in time order; transaction 1 is the reference transaction (its badge reads Reference, the only one with a status), open with its 7 drafted steps (no chip on a row that matches its Draft transaction, no live fix counter)", ok,
-      JSON.stringify({ badge, runs: st.map((g) => ({ t: g.title, pattern: g.pattern, open: g.open, status: g.status, rows: g.rows.length, fixes: g.fixes })) }));
+      r1.open && st.filter((g) => g.open).length === 1 &&
+      r1.rows.length === 7 && r1.rows.every((r) => r.chip === "") &&
+      r1.rows.map((r) => r.num).join() === "1,2,3,4,5,7,8" &&
+      r1.fixes === "" && r1.acts.length === 0;
+    record("Steps shows the 4 transactions in time order; transaction 1 open with its 7 drafted steps, each with its number in the PDD (6 is the step only transaction 2 did), no chip on a row while none is checked and no live fix counter", ok,
+      JSON.stringify({ rows: r1.rows, acts: r1.acts, runs: st.map((g) => ({ t: g.title, open: g.open, rows: g.rows.length, fixes: g.fixes })) }));
     if (!ok) await shot(page, "fail-runs-list.png");
   }
 
@@ -314,32 +321,18 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     if (!ok) await shot(page, "fail-runs-row-rename.png");
   }
 
-  // ---- 3. Use as pattern and its inverse (Ctrl+Z) ----------------------------
+  // ---- 3. no reference to choose (C28) ----------------------------------------
   {
-    let err = null, moved = null, back = null, diskMoved = null, diskBack = null;
+    let err = null, items = null;
     try {
       await openRun(R3);
-      moved = { buttonOnRun: (await group(R3)).acts.includes("use-pattern") };
       await page.locator(groupSel(R3) + " > .run-row").click({ button: "right", timeout: T });
-      moved.label = ((await page.locator('#run-ctx-menu [data-act="use-pattern"]').textContent({ timeout: T })) || "").trim();
-      await page.locator('#run-ctx-menu [data-act="use-pattern"]').click({ timeout: T });
-      await page.waitForFunction((sel) => document.querySelector(sel).classList.contains("pattern"), groupSel(R3), { timeout: T });
-      moved.pattern = (await runsState()).filter((g) => g.pattern).map((g) => g.caseId);
-      diskMoved = (await waitDisk(ANNO, (a) => a.pattern_run && a.pattern_run.case_id === R3)).pattern_run;
-      await page.keyboard.press("Control+z");
-      await page.waitForFunction((sel) => document.querySelector(sel).classList.contains("pattern"), groupSel(R1), { timeout: T });
-      back = (await runsState()).filter((g) => g.pattern).map((g) => g.caseId);
-      diskBack = (await waitDisk(ANNO, (a) => !a.pattern_run)).pattern_run;
+      await wait(300);
+      items = await page.$$eval("#run-ctx-menu > *", (els) => els.map((e) => (e.textContent || "").trim()));
+      await page.keyboard.press("Escape");
     } catch (e) { err = errText(e); }
-    const ok = !err && moved && moved.buttonOnRun === false && moved.label === "Use as reference transaction" &&
-      JSON.stringify(moved.pattern) === JSON.stringify([R3]) &&
-      diskMoved && diskMoved.case_id === R3 &&
-      diskMoved.confirmed_at === null && diskMoved.drafted_steps === 6 &&
-      JSON.stringify(diskMoved.draft_fixes) === JSON.stringify({ merge: 0, split: 0, add: 0, drop: 0 }) &&
-      JSON.stringify(back) === JSON.stringify([R1]) && diskBack === undefined;
-    record("C3 + P3.8: Use as reference transaction (the transaction's right-click menu, no button on the open one) makes transaction 3 the reference (pattern_run written); Ctrl+Z makes transaction 1 the reference again",
-      ok, JSON.stringify({ err, moved, diskMoved, back, diskBack }));
-    if (!ok) await shot(page, "fail-runs-use-pattern.png");
+    record("C28: a transaction's right-click offers no Use as reference transaction, and nothing is written for looking",
+      !err && Array.isArray(items) && items.length === 0 && !readJson(ANNO).pattern_run, JSON.stringify({ err, items }));
   }
 
   // ---- 4. rename a run-1 draft: named in runs 2 to 4 at once -----------------
@@ -418,6 +411,79 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
       ok3, JSON.stringify(sugg && { list: sugg.list, paneList: sugg.paneList, first: opts.slice(0, 4), n: opts.length, err: sugg.err }));
   }
 
+  // ---- 4b. one step, one text (contract C28, ADR-0030) --------------------------
+  {
+    const searches = (a) => RUNS.map((r) => stepsOf(a, r).find((s) => s.step_id === searchIds[r]) || {});
+    const SAVE = "Salesforce - Order: Save order", OWN = "Look up the delivery address", TEXT = "Finds the customer by the number on the order.";
+    const C = {};
+    try {
+      // A description written in transaction 2 is the step's everywhere.
+      await openRun(R2);
+      await rowById(searchIds[R2]).click({ timeout: T });
+      await page.locator("#step-desc").fill(TEXT, { timeout: T });
+      await page.locator("#step-desc").press("Tab");
+      const d = await waitDisk(ANNO, (a) => searches(a).every((s) => s.description === TEXT));
+      C.described = searches(d).map((s) => s.description === TEXT);
+      C.entry = (d.process_steps || []).filter((e) => e.name === NAME_SEARCH).map((e) => e.description);
+      await openRun(R1);
+      await rowById(searchIds[R1]).click({ timeout: T });
+      C.shown = await page.locator("#step-desc").inputValue({ timeout: T });
+      C.entries = d.process_steps.length;
+      // This is a different step...: one time leaves; the others stay.
+      await openRun(R3);
+      await rowById(searchIds[R3]).click({ button: "right", timeout: T });
+      await page.locator("#step-ctx-menu div", { hasText: /^This is a different step…$/ }).click({ timeout: T });
+      C.ask = ((await page.locator(".modal-prompt").textContent({ timeout: T })) || "").replace(/\s+/g, " ").trim();
+      await page.locator(".modal-prompt .modal-input").fill(OWN, { timeout: T });
+      await page.locator(".modal-prompt .modal-ok").click({ timeout: T });
+      const own = await waitDisk(ANNO, (a) => searches(a)[2].name === OWN);
+      C.own = { names: searches(own).map((s) => s.name), entries: own.process_steps.length,
+        apart: searches(own)[2].process_step !== searches(own)[0].process_step };
+      // Renamed back to the step's name, it is that step again.
+      await rowById(searchIds[R3]).locator(".step-name").dblclick({ timeout: T });
+      await page.locator("#step-list .step-name-edit").fill(NAME_SEARCH, { timeout: T });
+      await page.locator("#step-list .step-name-edit").press("Enter");
+      await waitToast(/is one step now/);
+      C.joinToast = (await toastText()).text;
+      const back = await waitDisk(ANNO, (a) => searches(a)[2].name === NAME_SEARCH && searches(a)[2].process_step === searches(a)[0].process_step);
+      C.back = { same: new Set(searches(back).map((s) => s.process_step)).size === 1, entries: back.process_steps.length };
+      // Two Ctrl+Z: the rename, then the step of its own.
+      await page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+      await page.keyboard.press("Control+z");
+      await waitDisk(ANNO, (a) => searches(a)[2].name === OWN);
+      await page.keyboard.press("Control+z");
+      const z = await waitDisk(ANNO, (a) => searches(a)[2].name === NAME_SEARCH);
+      C.undone = { same: new Set(searches(z).map((s) => s.process_step)).size === 1, state: searches(z)[2].state, entries: z.process_steps.length };
+      // Two steps of one transaction given one name are one step, done twice.
+      await openRun(R1);
+      const saveId = await rowByName(R1, SAVE).getAttribute("data-step-id", { timeout: T });
+      await rowById(saveId).locator(".step-name").dblclick({ timeout: T });
+      await page.locator("#step-list .step-name-edit").fill(NAME_SEARCH, { timeout: T });
+      await page.locator("#step-list .step-name-edit").press("Enter");
+      const two = await waitDisk(ANNO, (a) => !a.steps.some((s) => s.name === SAVE));
+      C.two = { named: two.steps.filter((s) => s.name === NAME_SEARCH).length, entries: two.process_steps.length };
+      await page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+      await page.keyboard.press("Control+z");
+      const y = await waitDisk(ANNO, (a) => a.steps.filter((s) => s.name === SAVE).length === 4);
+      C.apartAgain = { saves: y.steps.filter((s) => s.name === SAVE).length, entries: y.process_steps.length };
+      // The description goes too, so the checks after this start as before.
+      await page.keyboard.press("Control+z");
+      await waitDisk(ANNO, (a) => searches(a).every((s) => s.description !== TEXT));
+    } catch (e) { C.err = errText(e); }
+    const okOne = !C.err && C.described.every(Boolean) && C.shown === TEXT && JSON.stringify(C.entry) === JSON.stringify([TEXT]) && C.entries === 8;
+    record("C28: a description written on a step in transaction 2 is the step's in every transaction, stored once (process_steps: 8 for 30 times)",
+      okOne, JSON.stringify({ err: C.err, described: C.described, shown: C.shown, entry: C.entry, entries: C.entries }));
+    const okOwn = !C.err && /Here it is not “Look up/.test(C.ask || "") && C.own.names.join("|") === [NAME_SEARCH, NAME_SEARCH, OWN, NAME_SEARCH].join("|") &&
+      C.own.apart && C.own.entries === 9 && /“Look up.*” is one step now, wherever it was done/.test(C.joinToast || "") &&
+      C.back.same && C.back.entries === 8 && C.undone.same && C.undone.state === "auto_suggested" && C.undone.entries === 8;
+    record("C28: This is a different step... asks its name and takes that one time out; renamed back it joins the step again, and the toast says so; Ctrl+Z undoes each",
+      okOwn, JSON.stringify({ err: C.err, ask: C.ask, own: C.own, joinToast: C.joinToast, back: C.back, undone: C.undone }));
+    record("C28: a step renamed to another step's name is that step, in every transaction (8 times it was done, 7 steps); Ctrl+Z parts them",
+      !C.err && C.two.named === 8 && C.two.entries === 7 && C.apartAgain.saves === 4 && C.apartAgain.entries === 8,
+      JSON.stringify({ err: C.err, two: C.two, again: C.apartAgain }));
+    if (!(okOne && okOwn)) await shot(page, "fail-runs-one-step.png");
+  }
+
   // ---- 5. the draft-fix counter (C3) ------------------------------------------
   {
     await openRun(R1);
@@ -439,7 +505,7 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     const g = await group(R1);
     const merged = g.rows.find((r) => r.name === MERGED);
     const pr = disk && disk.pattern_run;
-    const ok = !err && merged && merged.chip === "Edited" && pr && pr.case_id === R1 && pr.confirmed_at === null &&
+    const ok = !err && merged && merged.chip === "" && g.rows.filter((r) => r.chip === "Not checked").length === 4 && pr && pr.case_id === R1 && pr.confirmed_at === null &&
       pr.drafted_steps === 7 && JSON.stringify(pr.draft_fixes) === JSON.stringify({ merge: 1, split: 0, add: 0, drop: 0 });
     record("C3: Merge with next on the pattern run counts one merge (pattern_run written: run 1, drafted_steps 7)",
       ok, JSON.stringify({ err, merged, pattern_run: pr, fixes: g.fixes }));
@@ -581,10 +647,10 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
       await waitRows(R1, 6);
       await waitFixes(fx(1, 0, 0, 0));
     } catch (e) { err5 = errText(e); }
-    const ok5 = !err5 && added && added.after >= 0 && added.index === added.after + 1 && added.row.chip === "Added" && addedDisk &&
+    const ok5 = !err5 && added && added.after >= 0 && added.index === added.after + 1 && added.row.chip === "" && addedDisk &&
       addedDisk.case_id === R1 && addedDisk.state === "manually_authored" &&
       addedDisk.time_range === null && addedDisk.order === 1 && addedDisk.placed_after === searchIds[R1];
-    record("C3 + C16 + C22: + Add step lands in the open run as a step without a time (Added chip, run 1, order 1), right after the selected step (placed after it), and counts an add; deleting it takes the add back",
+    record("C3 + C16 + C22: + Add step lands in the open run as a step without a time (checked, since the analyst wrote it: no chip; run 1, order 1), right after the selected step (placed after it), and counts an add; deleting it takes the add back",
       ok5, JSON.stringify({ err: err5, added, disk: addedDisk && { case_id: addedDisk.case_id, state: addedDisk.state,
         time_range: addedDisk.time_range, order: addedDisk.order, placed_after: addedDisk.placed_after } }));
     if (!(ok4 && ok5)) await shot(page, "fail-runs-fixes.png");
@@ -633,35 +699,51 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     await page.evaluate(() => { require("./state.js").setSelectedStepId(null); require("./views/steps-view.js").renderStepsLevel(); });
   }
 
-  // ---- 7. Confirm run and the probe line --------------------------------------
+  // ---- 7. Mark as checked, Mark all as checked and the probe line --------------
   const PROBE = "Transaction 1: 7 drafted steps, 1 boundary fix (merge 1, split 0, add 0, hide 0)";
   {
-    let err = null, probe = null;
+    let err = null, probe = null, one = null;
     try {
-      await page.locator(groupSel(R1) + ' [data-act="confirm-run"]').click({ timeout: T });
-      await page.waitForFunction((sel) => ((document.querySelector(sel + " .run-status") || {}).textContent || "").trim() === "Confirmed",
-        groupSel(R1), { timeout: T });
+      const before = await checkLine();
+      const openId = await rowByName(R1, "Salesforce - Account lookup: Open customer record").getAttribute("data-step-id", { timeout: T });
+      await rowById(openId).click({ timeout: T });
+      const btn = page.locator("#btn-step-check");
+      const label = ((await btn.textContent({ timeout: T })) || "").trim();
+      await btn.click({ timeout: T });
+      await waitLine("3 steps not checked");
+      const g = await group(R1);
+      one = { before, label, gone: await page.locator("#btn-step-check").count() === 0,
+        chip: (g.rows.find((r) => r.id === openId) || {}).chip, left: g.rows.filter((r) => r.chip === "Not checked").length,
+        record: (readJson(ANNO).pattern_run || {}).confirmed_at };
+      // Show the next one: each step left in turn, then round to the first.
+      one.next = [];
+      for (let i = 0; i < 4; i++) {
+        await page.locator('#steps-check [data-act="next-unchecked"]').click({ timeout: T });
+        one.next.push(await page.evaluate(() => {
+          const row = document.querySelector("#step-list .step-row.selected");
+          return { id: row && row.dataset.stepId, shown: !!row && row.checkVisibility(), check: !!document.getElementById("btn-step-check") };
+        }));
+      }
+      await page.locator('#steps-check [data-act="check-all"]').click({ timeout: T });
+      await waitLine("");
       probe = await probeOf(R1);
     } catch (e) { err = errText(e); }
     const disk = await waitDisk(ANNO, (a) => a.pattern_run && a.pattern_run.confirmed_at);
     const r1 = stepsOf(disk, R1).filter((s) => s.state !== "hidden");
     const states = r1.map((s) => s.state).sort().join(",");
     const g = await group(R1);
+    record("C28: Mark as checked beside a step's name checks it in every transaction: the line counts one less, its chip and the button go, the record stays open; Show the next one selects the three left in turn, then the first again",
+      !err && one.before === "4 steps not checked" && one.label === "Mark as checked" && one.gone && one.chip === "" && one.left === 3 && one.record === null &&
+        one.next.every((x) => x.shown && x.check) && new Set(one.next.map((x) => x.id)).size === 3 && one.next[3].id === one.next[0].id,
+      JSON.stringify({ err, one }));
     const ok = !err && states === "confirmed,confirmed,confirmed,confirmed,edited,edited" &&
-      g.status === "Confirmed" && probe === PROBE && !g.fixes &&
+      probe === PROBE && !g.fixes && g.rows.length === 6 && g.rows.every((r) => r.chip === "") &&
       typeof disk.pattern_run.confirmed_at === "string" && !isNaN(Date.parse(disk.pattern_run.confirmed_at)) &&
       JSON.stringify(disk.pattern_run.draft_fixes) === JSON.stringify({ merge: 1, split: 0, add: 0, drop: 0 }) &&
       !(await group(R2)).rows.some((r) => r.state === "confirmed");
-    record("C2/C3: Confirm transaction turns run 1's remaining drafts into confirmed, reads Confirmed, and its right-click menu holds the probe line \"" + PROBE + "\"",
-      ok, JSON.stringify({ err, states, status: g.status, probe, pattern_run: disk.pattern_run }));
+    record("C28: Mark all as checked checks the rest, takes the line and every chip away, and run 1's right-click menu holds the probe line \"" + PROBE + "\"",
+      ok, JSON.stringify({ err, states, chips: g.rows.map((r) => r.chip), probe, pattern_run: disk.pattern_run }));
     if (!ok) await shot(page, "fail-runs-confirm.png");
-    // P1.9: a row carries a chip only where it differs from its run. In the
-    // confirmed run the confirmed rows carry none; the edited ones stand out.
-    const chips = (g.rows || []).map((r) => r.state + ":" + r.chip);
-    const chipsOk = chips.length === 6 &&
-      chips.filter((c) => c === "confirmed:").length === 4 && chips.filter((c) => c === "edited:Edited").length === 2;
-    record("P1.9: in the confirmed run only the rows that differ carry a chip (the 2 edited ones), the 4 confirmed ones none",
-      chipsOk, JSON.stringify(chips));
 
     let clip = null;
     try {
@@ -682,7 +764,7 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
   {
     const WANT = {
       [R2]: ["Extra step: " + NAME_NOTEPAD + " (after " + MERGED + ").", "Repeated: " + MERGED + ", 2 times."],
-      [R3]: ["Skipped: Outlook - Order confirmation: Send (step 6 of the reference transaction)."],
+      [R3]: ["Skipped: Outlook - Order confirmation: Send (step 7)."],
       [R4]: [],
     };
     let err = null;
@@ -699,62 +781,58 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     const metas = RUNS.map((r) => metaDiffs((st.find((g) => g.caseId === r) || {}).meta));
     const ok = !err && [R2, R3, R4].every((r) => JSON.stringify(seen[r]) === JSON.stringify(WANT[r].slice().sort())) &&
       metas.join() === ",2 differences,1 difference,no differences";
-    record("L12b item 3 (2.0.1: on the rows): each other transaction marks its differences from the confirmed reference transaction on its rows (2: an extra step and a repeated one, 3: a greyed skipped step, 4: none), each mark titled with the PDD's line, and its head counts them",
+    record("L12b item 3 (2.0.1: on the rows): each other transaction marks its differences from transaction 1 on its rows (2: an extra step and a repeated one, 3: a greyed skipped step, 4: none), each mark titled with the PDD's line, and its head counts them",
       ok, JSON.stringify({ err, seen: [R2, R3, R4].map((r) => seen[r]), metas }));
     if (!ok) await shot(page, "fail-runs-differences.png");
-    // AD-28: only the reference run is confirmed; opening another run is its
+    // AD-28: opening another run is its
     // review, kept in annotations.opened_runs (the Overview's Other runs).
     const opened = await waitDisk(ANNO, (a) => [R2, R3, R4].every((r) => (a.opened_runs || []).includes(r)));
-    const okNoConfirm = !err && [R2, R3, R4].every((r) => Array.isArray(acts[r]) &&
-      !acts[r].includes("confirm-run") && !acts[r].includes("reopen-run")) &&
+    const okNoConfirm = !err && [R2, R3, R4].every((r) => Array.isArray(acts[r]) && acts[r].length === 0) &&
       [R2, R3, R4].every((r) => (opened.opened_runs || []).includes(r)) && !(opened.opened_runs || []).includes(R1);
-    record("AD-28: transactions 2 to 4 offer no Confirm transaction (nor Reopen); opening each is recorded in annotations.opened_runs, never the reference one",
+    record("AD-28: transactions 2 to 4 have nothing to confirm; opening each is recorded in annotations.opened_runs, never the first one",
       okNoConfirm, JSON.stringify({ acts: [R2, R3, R4].map((r) => acts[r]), opened: opened && opened.opened_runs }));
     await openRun(R2);
     await shot(page, "runs-smoke-differences.png");
   }
 
-  // ---- 7c. L12b item 4: Undo confirm, the inverse of Confirm run ------------------
-  // (It read Reopen transaction until the owner's review: a quiet link now,
-  // in the head beside the Confirmed badge.)
+  // ---- 7c. Mark as not checked, the inverse of Mark as checked (C28) -------------
   {
-    let err = null, g = null, disk = null, back = null, gBack = null, probeGone = null, probeBack = null, reopenLabel = null, beside = null;
+    let err = null, disk = null, back = null, probeGone = null, probeBack = null, line = null, lineBack = null, chips = null, editedOffers = null;
+    const itemsOf = async (id) => {
+      await rowById(id).click({ button: "right", timeout: T });
+      await page.waitForSelector("#step-ctx-menu", { timeout: T });
+      return page.$$eval("#step-ctx-menu > div", (els) => els.map((d) => (d.textContent || "").trim()).filter(Boolean));
+    };
     try {
       await openRun(R1);
-      reopenLabel = ((await page.locator(groupSel(R1) + ' [data-act="reopen-run"]').textContent({ timeout: T })) || "").trim();
-      beside = await page.evaluate((sel) => {
-        const b = document.querySelector(sel + ' > .run-row [data-act="reopen-run"]');
-        const prev = b && b.previousElementSibling;
-        return !!(prev && prev.classList.contains("run-status") && prev.textContent.trim() === "Confirmed") && !!b.title;
-      }, groupSel(R1));
-      await page.locator(groupSel(R1) + ' [data-act="reopen-run"]').click({ timeout: T });
+      editedOffers = (await itemsOf(searchIds[R1])).filter((x) => /checked/.test(x));
+      await page.keyboard.press("Escape");
+      const id = await rowByName(R1, "Salesforce - Order: Save order").getAttribute("data-step-id", { timeout: T });
+      await itemsOf(id);
+      await page.locator("#step-ctx-menu div", { hasText: /^Mark as not checked$/ }).click({ timeout: T });
       disk = await waitDisk(ANNO, (a) => a.pattern_run && a.pattern_run.confirmed_at === null);
-      await page.waitForFunction((sel) => ((document.querySelector(sel + " .run-status") || {}).textContent || "").trim() === "Draft",
-        groupSel(R1), { timeout: T });
-      g = await group(R1);
+      await waitLine("1 step not checked");
+      line = await checkLine();
+      chips = (await group(R1)).rows.filter((r) => r.chip).map((r) => r.name + ":" + r.chip);
       probeGone = await probeOf(R1);
       await page.keyboard.press("Control+z");
       back = await waitDisk(ANNO, (a) => a.pattern_run && typeof a.pattern_run.confirmed_at === "string");
-      await page.waitForFunction((sel) => ((document.querySelector(sel + " .run-status") || {}).textContent || "").trim() === "Confirmed",
-        groupSel(R1), { timeout: T });
-      gBack = await group(R1);
+      await waitLine("");
+      lineBack = await checkLine();
       probeBack = await probeOf(R1);
     } catch (e) { err = errText(e); }
     const states = (a) => stepsOf(a || { steps: [] }, R1).filter((s) => s.state !== "hidden").map((s) => s.state).sort().join(",");
-    const ok = !err && reopenLabel === "Undo confirm" && beside &&
-      states(disk) === "auto_suggested,auto_suggested,auto_suggested,auto_suggested,edited,edited" &&
+    const ok = !err && states(disk) === "auto_suggested,confirmed,confirmed,confirmed,edited,edited" &&
       JSON.stringify(disk.pattern_run.draft_fixes) === JSON.stringify({ merge: 1, split: 0, add: 0, drop: 0 }) &&
-      g && g.status === "Draft" && probeGone === "" && g.fixes === "" &&
-      g.acts.includes("confirm-run") && !g.acts.includes("reopen-run") && !g.acts.includes("save-process") &&
-      states(back) === "confirmed,confirmed,confirmed,confirmed,edited,edited" &&
-      gBack && gBack.status === "Confirmed" && probeBack === PROBE && gBack.acts.includes("reopen-run");
-    record("L12b item 4: Undo confirm, a link beside the Confirmed badge, turns run 1's confirmed steps back into drafts (the edited ones stay), clears confirmed_at, takes the probe line out of its menu and keeps the count; Ctrl+Z confirms it again",
-      ok, JSON.stringify({ err, reopenLabel, beside, reopened: states(disk), fixes: g && g.fixes, status: g && g.status, acts: g && g.acts,
-        probeGone, back: states(back), probeBack }));
+      line === "1 step not checked" && JSON.stringify(chips) === JSON.stringify(["Salesforce - Order: Save order:Not checked"]) &&
+      editedOffers.length === 0 && probeGone === "" &&
+      states(back) === "confirmed,confirmed,confirmed,confirmed,edited,edited" && lineBack === "" && probeBack === PROBE;
+    record("C28: Mark as not checked (the step menu; not on a step the analyst changed) takes the mark back: the line and its chip return, confirmed_at clears, the count is kept; Ctrl+Z marks it again",
+      ok, JSON.stringify({ err, unmarked: states(disk), line, chips, editedOffers, probeGone, back: states(back), lineBack, probeBack }));
     if (!ok) await shot(page, "fail-runs-reopen.png");
   }
 
-  // ---- 8. a rename in run 2 after confirming: the confirmed step keeps its name --
+  // ---- 8. a rename in run 2 after checking: every time of the step has it --
   let excelIds = {};
   {
     let err = null;
@@ -768,10 +846,10 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     const disk = await waitDisk(ANNO, (a) => [R3, R4].every((r) => stepsOf(a, r).some((s) => s.draft_key === KEY_EXCEL && s.name === NAME_EXCEL)));
     const per = RUNS.map((r) => stepsOf(disk, r).find((s) => s.draft_key === KEY_EXCEL) || {});
     excelIds = Object.fromEntries(RUNS.map((r, i) => [r, per[i].step_id]));
-    const ok = !err && per[0].state === "confirmed" && per[0].name === "Excel - Order Tracking.xlsx: Save workbook" &&
+    const ok = !err && per[0].state === "confirmed" && per[0].name === NAME_EXCEL &&
       per[1].state === "edited" && per[1].name === NAME_EXCEL &&
       [per[2], per[3]].every((s) => s.state === "auto_suggested" && s.name === NAME_EXCEL && s.name_source === "remembered");
-    record("a rename in run 2 names runs 3 and 4 at once, while the confirmed pattern step keeps its name",
+    record("C28: a rename in run 2 names the step in every transaction, the checked one of run 1 too (it stays checked)",
       ok, JSON.stringify({ err, per: per.map((s) => [s.state, s.name]) }));
   }
 
@@ -839,17 +917,17 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
       "confirmed:Salesforce - Account lookup: Open customer record",
       "confirmed:Salesforce - Order: Save order",
       "edited:va01: Check document + va01: Create sales order",
-      "confirmed:Excel - Order Tracking.xlsx: Save workbook",
+      "confirmed:" + NAME_EXCEL,
       "confirmed:Outlook - Order confirmation: Send",
     ];
-    await page.waitForFunction((sel) => ((document.querySelector(sel + " .run-status") || {}).textContent || "").trim() === "Confirmed",
-      groupSel(R1), { timeout: T }).catch(() => {});
+    await waitLine("").catch(() => {});
+    const line1 = await checkLine();
     const g1 = await group(R1);
     const probe1 = await probeOf(R1).catch((e) => "error: " + errText(e));
-    const ok1 = JSON.stringify(names1) === JSON.stringify(want1) && g1 && g1.status === "Confirmed" && probe1 === PROBE &&
+    const ok1 = JSON.stringify(names1) === JSON.stringify(want1) && g1 && line1 === "" && probe1 === PROBE &&
       disk.pattern_run && disk.pattern_run.confirmed_at;
-    record("after Re-analyze: run 1's confirmed and edited steps survived with their names; it still reads Confirmed with the same probe line",
-      ok1, JSON.stringify({ names1, status: g1 && g1.status, probe: probe1 }));
+    record("after Re-analyze: run 1's checked and edited steps survived with their names; no step is left to check, with the same probe line",
+      ok1, JSON.stringify({ names1, line1, probe: probe1 }));
 
     const re = (r, key) => stepsOf(disk, r).find((s) => s.draft_key === key) || {};
     const redrafted = [re(R2, KEY_SEARCH), re(R3, KEY_SEARCH), re(R4, KEY_SEARCH), re(R3, KEY_EXCEL), re(R4, KEY_EXCEL)];
@@ -1008,15 +1086,15 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
     const WANT = {
       [R2]: ["Extra step: Notepad - Internal mappings.txt (after va01: Create sales order).",
         "Repeated: va01: Check document, 2 times.", "Repeated: va01: Create sales order, 2 times."],
-      [R3]: ["Skipped: Outlook - Order confirmation: Send (step 7 of the reference transaction)."],
+      [R3]: ["Skipped: Outlook - Order confirmation: Send (step 9)."],
       [R4]: ["Extra step: Call the customer (after Salesforce - Account lookup: Open customer record).",
-        "Skipped: Salesforce - Order: Save order (step 3 of the reference transaction)."],
+        "Skipped: Salesforce - Order: Save order (step 4)."],
     };
     const ok = !err && [R2, R3, R4].every((r) => JSON.stringify(seen[r]) === JSON.stringify(WANT[r].slice().sort())) &&
       metas(st).join() === ",3 differences,1 difference,2 differences" &&
       shown && !shown.text && shown.acts === 0 &&
       fs.readFileSync(path.join(S2, "annotations.json"), "utf-8") === before;
-    record("L12b item 3 (C5 removed): a second copy of the demo (seeded with an extra and a skipped step) compares its transactions with its own reference transaction, names no saved process and offers no act for one; opening it changes no file",
+    record("L12b item 3 (C5 removed): a second copy of the demo (seeded with an extra and a skipped step) compares its transactions with its own first transaction, names no saved process and offers no act for one; opening it changes no file",
       ok, JSON.stringify({ err, seen: [R2, R3, R4].map((r) => seen[r]), metas: metas(st), shown }));
     if (!ok) await shot(page, "fail-runs-second-session.png");
   }
@@ -1264,11 +1342,11 @@ const isCarried = (s) => s.state === "edited" && !s.draft_key && s.name === MERG
       P.cancelled = (readJson(A2).marker_edits || []).length === n0;
     } catch (e) { err = errText(e); }
     const H = P.heads || [];
-    record("lane PANE item 5: in a recording the pane's Steps tab groups the steps under each transaction's header, the reference first (Reference), each with its Starts at and Ends at fields, Rename (\"Changes the name of this transaction.\") and Delete transaction, and Confirm transaction above the list",
-      !err && H.length === RUNS.length && H[0].caseId === R1 && H[0].ref && H.slice(1).every((h) => !h.ref) && H.every((h) => h.start && h.end && h.rows > 0) &&
+    record("lane PANE item 5: in a recording the pane's Steps tab groups the steps under each transaction's header, the first one first, each with its Starts at and Ends at fields, Rename (\"Changes the name of this transaction.\") and Delete transaction, and Mark all as checked above the list",
+      !err && H.length === RUNS.length && H[0].caseId === R1 && H.every((h) => !h.ref) && H.every((h) => h.start && h.end && h.rows > 0) &&
         H.every((h) => h.rename === "Changes the name of this transaction." &&
           h.del === "Deletes this transaction: its stretch is no longer one of its own. Ctrl+Z brings it back.") &&
-        P.tools.some((t) => t.startsWith("Confirm transaction|")) && P.tools[0].startsWith("Paste notes...|"),
+        P.tools.some((t) => t.startsWith("Mark all as checked|")) && P.tools[0].startsWith("Paste notes...|"),
       JSON.stringify({ err, heads: H, tools: P.tools }));
     record("lane PANE item 3: a drafted step opened from its band says, under its line of facts, Also happens in, a line per other transaction (\"Transaction 2 (...) at m:ss\") with Go there; Go there opens that one in place",
       !err && !!P.also && P.also.lead === "Also happens in" && P.also.under && P.also.lines.length >= 1 &&

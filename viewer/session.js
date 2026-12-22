@@ -30,6 +30,7 @@ const RO = require("./read-only.js");
 // Property access (not destructuring) so the unit tests can stub Dom.toast.
 const Dom = require("./dom.js");
 const AC = require("./analyst-content.js");
+const ProcessModel = require("./process-model.js");
 
 /* Injected by renderer.js. */
 let renderSessionPills = () => {};
@@ -141,6 +142,8 @@ async function saveAnnotationsWithUndo(annotations, label, extra) {
   const session = State.getSession();
   if (!session || !session.sessionFolder) return null;
   const sf = session.sessionFolder;
+  // Contract C28: an edit of one time of a step is an edit of the step.
+  ProcessModel.settle(annotations);
   const snap = snapshotAnnotations(annotations);
   const tag = extra && typeof extra.tag === "string" && extra.tag ? extra.tag : null;
   return _serial(async () => {
@@ -200,6 +203,7 @@ async function saveAnnotationsDirect(annotations, what) {
   const session = State.getSession();
   if (!session || !session.sessionFolder) return null;
   const sf = session.sessionFolder;
+  ProcessModel.settle(annotations);
   const snap = snapshotAnnotations(annotations);
   return _serial(async () => {
     const r = await writeAnnotations(sf, annotations, what);

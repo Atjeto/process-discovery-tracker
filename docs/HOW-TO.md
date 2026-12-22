@@ -23,8 +23,7 @@ on this computer, in every window.
 1. The SME records the process a few times: each pass is a transaction, for
    example one order.
 2. PDT drafts the steps of each transaction and draws the process map.
-3. You fix and name the steps of one transaction, the reference transaction,
-   and confirm it.
+3. You fix and name the steps, each once, and mark them as checked.
 4. You write the document fields, and PDT writes the PDD with the map: the
    process written down, for the SME to confirm and for whoever asks about
    it.
@@ -63,15 +62,15 @@ Help, *Recording keys*, lists what to tell the SME before they record.
 
 ## Your first hour
 
-The Overview's *Checklist* lists the main acts below and ticks each one when
-it is done; its button takes you to the next. For a recording the acts are
-*Mark the transactions*, *Confirm the reference transaction*, *Review the
-other transactions*, *Write the document* and *Hand off*. For a project made
-from a video or from nothing they are *Add the steps*, *Write the steps* (a
-name of its own and a description for each step), *Review the other
-transactions* when it has two or more, *Write the document* and *Hand off*.
-On the Timeline, Steps and the Map, the top bar shows the next act, such as
-*Next: write the steps (1 of 7)*, and a click on it opens the Checklist.
+The Overview's *Checklist* lists the main acts below and ticks each one when it
+is done; its button takes you to the next. For a recording the acts are *Mark
+the transactions*, *Check the steps*, *Review the other transactions*, *Write
+the document* and *Hand off*. For a project made from a video or from nothing
+they are *Add the steps*, *Write the steps* (a name of its own and a
+description for each step), *Review the other transactions* when it has two or
+more, *Write the document* and *Hand off*. On the Timeline, Steps and the Map,
+the top bar shows the next act, such as *Next: write the steps (1 of 7)*, and a
+click on it opens the Checklist.
 
 1. **Attach the video and the transcript.** On the Overview, click *Attach a
    video...* in the *Video* row and pick the video. PDT opens the Timeline:
@@ -90,15 +89,14 @@ On the Timeline, Steps and the Map, the top bar shows the next act, such as
    screenshots show the screen where the video would be: click the
    timeline, or press Left or Right, and the screenshot of that moment
    shows.
-3. **Name the steps of the reference transaction, or pick them from the
-   library.** In Steps, transaction 1 is the reference transaction. Where
-   the recorder cut a step wrongly, split or merge it first (see *Everyday
-   tasks*). Then click each step and type its name, the title of the
-   selected step: the step that ends at *Save order* becomes *Enter the
-   order*.
-   The same drafted step in the other transactions takes the name too. Where
-   the library has activities for the step's system, the *Name* field lists
-   them: pick one instead of typing.
+3. **Name the steps, or pick them from the library.** In Steps, open
+   transaction 1. Where the recorder cut a step wrongly, split or merge it
+   first (see *Everyday tasks*). Then click each step and type its name, the
+   title of the selected step: the step that ends at *Save order* becomes
+   *Enter the order*. A step is written once: its name, its description and the
+   rest are the same in every transaction it was done in, and its number is the
+   one the PDD gives it. Where the library has activities for the step's
+   system, the *Name* field lists them: pick one instead of typing.
 4. **Write short descriptions.** *Description*, under the step's name, is
    the text the PDD prints under the step. One or two sentences are enough,
    for example on *Add the order to the tracking sheet*: *Type the new order
@@ -138,27 +136,27 @@ On the Timeline, Steps and the Map, the top bar shows the next act, such as
    transaction 3 did, when *the search finds no account*, and ends early
    after *Enter the order* when *the customer's credit is blocked*. The map
    draws them all.
-6. **Confirm the transaction.** Click *Confirm transaction* (Ctrl+Enter).
-   The steps you did not change are accepted as they are. *Undo confirm*,
-   beside the *Confirmed* badge, takes it back. A transaction with no drafted
-   step, such as one you added by hand, has nothing to confirm: it shows no
-   *Confirm transaction*, and the Checklist ticks the act.
-7. **Look at how the other transactions differ.** Open transactions 2, 3 and
-   4 in Steps. Their rows show how each differs from the reference
-   transaction: *Extra*, *Again* or *Moved* on a step, and a greyed
-   *Skipped* row where a step of the reference transaction is missing
-   (point at one to read it whole). A missing step that has a condition
-   reads *Not done* instead, which is no difference. The Checklist asks you
-   to open only the transactions that differ. Transaction 2 has two
-   extra steps: the printed confirmation and the Notepad lookup.
-   Transaction 3 has one: *Create the new customer*. The PDD describes an
-   extra step in the place it was done, so write its description too.
-   Transaction 4 has no
-   differences, and a line says that part of it was left out of the
+6. **Check the steps.** A step the recorder wrote says *Not checked* until you
+   change it or click *Mark as checked* beside its name. *Show the next one*,
+   above the transactions, takes you to the next step not checked. *Mark all as
+   checked* (Ctrl+Enter), above the transactions, accepts the ones that are left
+   as they are. When no step is left, the Checklist ticks the act. To take a mark
+   back, right-click the step and choose *Mark as not checked*.
+7. **Look at how the other transactions differ.** Open transactions 2, 3 and 4
+   in Steps. Their rows show how each differs from transaction 1: *Extra*,
+   *Again* or *Moved* on a step, and a greyed *Skipped* row where a step of
+   transaction 1 is missing (point at one to read it whole). A missing step
+   that has a condition reads *Not done* instead, which is no difference. The
+   Checklist asks you to open only the transactions that differ. Transaction 2
+   has two extra steps: the printed confirmation and the Notepad lookup.
+   Transaction 3 has one: *Create the new customer*. The PDD describes an extra
+   step in the place it was done, so write its description too. Transaction 4
+   has no differences, and a line says that part of it was left out of the
    analysis (the stretch where the SME started on the wrong customer). Where
-   the recorder drafted the same work as another step, give it the name of the
-   reference transaction's step: it then counts as that step. The other
-   transactions are not confirmed.
+   the recorder wrote the same work as another step, give it the name of the
+   first one: the two are then one step, and a text that differed is kept as a
+   note. Where it took two different steps for one, right-click the wrong one,
+   choose *This is a different step...* and name it.
 8. **Fill the document fields on the Overview.** Open *Document* and write
    each field: title, purpose, scope, trigger, result, key contacts,
    business rules, exceptions, volume and effort, and the improvement and
@@ -425,30 +423,28 @@ On the Timeline, Steps and the Map, the top bar shows the next act, such as
 3. PDT makes *Order to cash enter a customer order v1.zip* next to the
    project folder and opens its folder. Send that zip to the developers.
 
-**What a reader will miss.** When the PDD of this version leaves something
-out, the dialog says so above the note: steps that are still drafts, steps
-with no name of their own, no description, no picture or no system, a
-decision that does not say when, empty document fields, or an As-Is map made
-before the steps changed. Click a line to go where it is fixed (nothing is
-handed off), or click *Hand off anyway*. Once everything before the hand-off
-is done, or after a version was handed off, the same list shows under the
-Checklist on the Overview: click *A reader of the next version will miss* to
-open it.
+**What a reader will miss.** When the PDD of this version leaves something out,
+the dialog says so above the note: steps nobody has checked, steps with no name
+of their own, no description, no picture or no system, a decision that does not
+say when, empty document fields, or an As-Is map made before the steps changed.
+Click a line to go where it is fixed (nothing is handed off), or click *Hand
+off anyway*. Once everything before the hand-off is done, or after a version
+was handed off, the same list shows under the Checklist on the Overview: click
+*A reader of the next version will miss* to open it.
 
-**What the zip holds.** The whole project folder, without the backup copies
-of the working file and the analysis log. At its top: *Start here.txt*,
-which says what each file is; the PDD, *Order to cash enter a customer order
-v1 PDD.docx*; the Technical details, *Order to cash enter a customer order v1
-Technical details.xlsx*; and the process map as a picture that opens in a
-browser (*Order to cash enter a customer order v1 map.svg*) and as BPMN 2.0
-for ADONIS, Camunda, Bizagi and similar tools (*Order to cash enter a
-customer order v1 map.bpmn*). The Technical details is a
-spreadsheet for the developers: every click and entry of the reference
-transaction with the control it acted on, the fields typed in each
-transaction, the information each step uses or enters with an example,
-and the applications. A project made from a video or from nothing
-recorded none of that, so its zip has the Technical details only when its
-steps list information.
+**What the zip holds.** The whole project folder, without the backup copies of
+the working file and the analysis log. At its top: *Start here.txt*, which says
+what each file is; the PDD, *Order to cash enter a customer order v1 PDD.docx*;
+the Technical details, *Order to cash enter a customer order v1 Technical
+details.xlsx*; and the process map as a picture that opens in a browser (*Order
+to cash enter a customer order v1 map.svg*) and as BPMN 2.0 for ADONIS,
+Camunda, Bizagi and similar tools (*Order to cash enter a customer order v1
+map.bpmn*). The Technical details is a spreadsheet for the developers: every
+click and entry of each step with the control it acted on, the fields typed in
+each transaction, the information each step uses or enters with an example, and
+the applications. A project made from a video or from nothing recorded none of
+that, so its zip has the Technical details only when its steps list
+information.
 
 **How a developer opens it.** In PDT, choose *Open*, *Open a zip...* and
 pick the zip. It opens read only: everything can be looked at
@@ -507,7 +503,7 @@ app.
   the transaction.
 - **"The analysis failed, so the steps and the map are not drafted."** The
   log at the top says why. Choose Help, *Troubleshooting*, *Re-analyze*:
-  your confirmed, edited, added and hidden steps are kept.
+  the steps you checked, changed, added or hid are kept.
 - **"The As-Is map was made before the steps changed: check it, or Copy
   again."** On the Map, edit your As-Is map to match the steps, or click
   *Copy again* for a new copy of the process map as it is now.
@@ -520,8 +516,8 @@ app.
 | Request | The name and code of the request the project is for, written in the document's *Request* field. The Overview shows it on the project line. |
 | SME | The subject matter expert who does the process and records it. |
 | Transaction | One pass through the process, for example one order. |
-| Step | One piece of work in a transaction, for example *Enter the order*. |
-| Reference transaction | The transaction you name, fix and confirm. The PDD describes its steps, and each step only another transaction did in the place it was done. |
+| Step | One piece of work in the process, for example *Enter the order*. It is written once, whichever transactions did it. |
+| Not checked | A step as the recorder wrote it, which nobody has changed or marked as checked yet. |
 | Sub-process | A step with steps of its own. |
 | Placed | A step you put elsewhere in the process than its time on the Timeline, for example a correction the SME gave later in the video. |
 | Process map | The map PDT draws from the steps. |

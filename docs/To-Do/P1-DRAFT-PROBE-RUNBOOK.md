@@ -29,17 +29,16 @@ demo cannot fail the way a real process fails.
 1. Open the project in the viewer.
 2. Go to Steps. The recorder has drafted transaction 1's steps under the
    drafting rule (one step per screen visit, ending at its commit action).
-3. Confirm transaction 1: fix a drafted step's boundaries where they are
+3. Check transaction 1: fix a drafted step's boundaries where they are
    wrong (merge two drafts that should be one step, split one draft that
    should be two, add a step the draft missed, drop a step that should not
    exist).
    Rename freely wherever a drafted name is unclear or wrong; renaming is
    not a boundary fix and is not counted.
-4. Click Confirm transaction. Then right-click the reference transaction in
+4. Click *Mark all as checked*. Then right-click transaction 1 in
    Steps: its menu shows the probe line and copies it, in the form
    "Transaction 1: N drafted steps, M boundary fixes (merge a, split b, add
-   c, hide d)". (This line, and the Confirm transaction action that
-   produces it, is contract C3 (the
+   c, hide d)". (This line is contract C3 (the
    `pattern_run.draft_fixes` count: merges, splits, adds, and drops only,
    renames excluded) and lands with the viewer rework; if the build you are
    running does not show it yet, count the boundary fixes by hand instead

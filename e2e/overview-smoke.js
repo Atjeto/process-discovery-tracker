@@ -310,17 +310,17 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       everyRunCount: /\b30 steps\b|steps confirmed/.test(text),
     };
   }).catch((e) => ({ err: e.message }));
-  record("(b) AD-29: the home leads with the Checklist (Mark the transactions, Confirm the reference transaction, Review the other transactions, Write the document, Hand off, each with its tooltip; the first ticked, next the reference transaction, one button), then the project line and the document",
+  record("(b) AD-29: the home leads with the Checklist (Mark the transactions, Check the steps, Review the other transactions, Write the document, Hand off, each with its tooltip; the first ticked, next the steps, one button), then the project line and the document",
     !!(home && !home.err && same(home.kids, ["ov-next", "ov-summary", "ov-doc"]) &&
       home.lineLabel === "Checklist" &&
-      home.next === "pattern" && home.buttons === 1 && home.button === "Confirm transaction 1 in Steps" &&
+      home.next === "pattern" && home.buttons === 1 && home.button === "Check the steps in Steps" &&
       home.stages.join(",") === "runs:done,pattern:next,review:-,document:-,handoff:-" &&
-      same(home.labels, ["Mark the transactions", "Confirm the reference transaction", "Review the other transactions",
+      same(home.labels, ["Mark the transactions", "Check the steps", "Review the other transactions",
         "Write the document", "Hand off"]) && home.tips.length === 5 && home.tips.every((n) => n > 20)),
     JSON.stringify(home));
-  record("(b2) the project line: the name, who recorded it, the transactions said once and the reference transaction's 7 steps (not 30 over every one); plan D5: under it the video and the transcript, a row each (Video: No video, Attach a video...; Transcript: No transcript, Attach a transcript...), each act once, the rows apart and nothing cut; the removed surfaces stay gone; no run or What is left wording on the home",
+  record("(b2) the project line: the name, who recorded it, the transactions said once and the process's 8 steps, each once (not 30 over every transaction); plan D5: under it the video and the transcript, a row each (Video: No video, Attach a video...; Transcript: No transcript, Attach a transcript...), each act once, the rows apart and nothing cut; the removed surfaces stay gone; no run or What is left wording on the home",
     !!(home && !home.err && home.removed === 0 && home.summaryH > 0 && home.summaryH < 40 &&
-      home.summary === "demo-order-processing · recorded by demo-worker · 4 transactions · 7 steps in transaction 1" &&
+      home.summary === "demo-order-processing · recorded by demo-worker · 4 transactions · 8 steps" &&
       home.rowsIn && same((home.rows || []).map((r) => [r.head, r.what, r.acts]),
         [["Video", "No video", ["btn-attach-video:Attach a video..."]], ["Transcript", "No transcript", ["btn-attach-transcript:Attach a transcript..."]]]) &&
       home.rows.every((r) => r.h >= 24 && !r.cut) && home.rows[1].top >= home.rows[0].top + home.rows[0].h &&
@@ -352,7 +352,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     JSON.stringify(gone));
 
   // (c) 2.0.1: the PDD's rows are the document's alone. The Overview shows
-  // no Observations, and analysis.json (format 6) no longer carries the rows
+  // no Observations, and analysis.json (format 7) no longer carries the rows
   // or the signature of the steps they were measured from.
   const obs = await page.evaluate(() => {
     const a = require("./state.js").getSession().analysis || {};
@@ -364,8 +364,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       format: a.format, keys: ["pdd_data", "pdd_time", "steps_signature"].filter((k) => k in a),
     };
   }).catch((e) => ({ err: e.message }));
-  record("(c) 2.0.1: the Overview shows no Observations (the PDD's rows are the document's alone), and analysis.json (format 6) carries no pdd_data, pdd_time or steps_signature",
-    !!(obs && !obs.err && !obs.host && obs.rows === 0 && obs.words.length === 0 && obs.format === 6 && obs.keys.length === 0),
+  record("(c) 2.0.1: the Overview shows no Observations (the PDD's rows are the document's alone), and analysis.json (format 7) carries no pdd_data, pdd_time or steps_signature",
+    !!(obs && !obs.err && !obs.host && obs.rows === 0 && obs.words.length === 0 && obs.format === 7 && obs.keys.length === 0),
     JSON.stringify(obs));
 
   // (c2) The moved controls, where they are used, with their ids.
@@ -499,18 +499,17 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   });
   const walk = { landings: {} };
   try {
-    // 1. The reference transaction: the button opens Steps on transaction 1.
+    // 1. The steps: the button opens Steps on transaction 1.
     await page.locator("#btn-ov-next").click({ timeout: T });
     await page.waitForSelector("#step-list .run-group.open", { state: "visible", timeout: T });
     walk.landings.pattern = await stepsLanding();
-    await page.locator('#step-list .run-group.open [data-act="confirm-run"]').click({ timeout: T });
-    await page.waitForFunction(() => /Confirmed/.test(((document.querySelector("#step-list .run-group.open .run-status")
-      || {}).textContent) || ""), null, { timeout: T });
+    await page.locator('#steps-check [data-act="check-all"]').click({ timeout: T });
+    await page.waitForSelector("#steps-check", { state: "detached", timeout: T });
     await goOverview();
     walk.afterPattern = await lineState();
     // 2. The other runs (AD-28): each click opens the first run that
-    // differs and is not opened yet; opening it is its review (no Confirm
-    // run on them). A run that does not differ is never asked for.
+    // differs and is not opened yet; opening it is its review (nothing to
+    // confirm). A run that does not differ is never asked for.
     walk.landings.review = [];
     for (let i = 0; i < 3; i++) {
       const before = await lineState();
@@ -518,7 +517,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       await page.locator("#btn-ov-next").click({ timeout: T });
       await page.waitForSelector("#step-list .run-group.open", { state: "visible", timeout: T });
       const landed = Object.assign(await stepsLanding(), { button: before.button, say: before.say,
-        confirm: await page.$$eval('#step-list .run-group.open [data-act="confirm-run"]', (b) => b.length) });
+        confirm: await page.$$eval('#step-list .run-group.open .run-actions > button', (b) => b.length) });
       walk.landings.review.push(landed);
       await goOverview();
     }
@@ -543,19 +542,19 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     walk.err = String(e.message).split("\n")[0];
   }
   const L = walk.landings;
-  record("(d1) 'Confirm transaction 1 in Steps' lands on Steps with the reference transaction open and its first step selected",
+  record("(d1) 'Check the steps in Steps' lands on Steps with transaction 1 open and its first step selected",
     !!(L.pattern && L.pattern.onSteps && L.pattern.openRuns === 1 && L.pattern.openTitle === "Transaction 1" &&
       L.pattern.openIsPattern && L.pattern.selectedInOpenRun),
     JSON.stringify({ landing: L.pattern, err: walk.err }));
-  record("(d2) a confirmed reference transaction is ticked; the next act is the first transaction still drafted",
+  record("(d2) once every step is checked the act is ticked; the next act is the first transaction that differs",
     !!(walk.afterPattern && walk.afterPattern.next === "review" && walk.afterPattern.done.includes("pattern") &&
       walk.afterPattern.button === "Review transaction 2 in Steps"),
     JSON.stringify(walk.afterPattern));
   const reviewOk = Array.isArray(L.review) && L.review.length === 2 && L.review.every((l, i) =>
     l.onSteps && l.openRuns === 1 && l.openTitle === "Transaction " + (i + 2) && !l.openIsPattern &&
     l.selectedInOpenRun && l.button === "Review transaction " + (i + 2) + " in Steps" && l.confirm === 0 &&
-    l.say === "2 transactions differ from the reference transaction.");
-  record("(d3) AD-28: 'Review transaction N in Steps' lands on Steps with that transaction open (no Confirm transaction there), for the two transactions that differ (2 and 3); the line says how many differ; once both were opened the review is ticked (annotations.opened_runs), transaction 4, which does not differ, never asked for",
+    l.say === "2 transactions differ from transaction 1.");
+  record("(d3) AD-28: 'Review transaction N in Steps' lands on Steps with that transaction open (nothing to confirm there), for the two transactions that differ (2 and 3); the line says how many differ; once both were opened the review is ticked (annotations.opened_runs), transaction 4, which does not differ, never asked for",
     !!(reviewOk && walk.afterReview && walk.afterReview.next === "document" && walk.afterReview.done.includes("review") &&
       walk.opened.length === 2),
     JSON.stringify({ review: L.review, after: walk.afterReview, opened: walk.opened }));
@@ -1269,7 +1268,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     JSON.stringify({ after: g.after, files: g.files }));
   if (g.err) await shot(page3, "fail-overview-auto-analysis.png");
 
-  // (g2) No analysis discards analyst work: a confirmed reference run, an
+  // (g2) No analysis discards analyst work: a checked run, an
   // edited, an added and a hidden step (made through the app's own write
   // path) survive the analysis that Apps outside the process runs by itself.
   const work = {};
@@ -1279,7 +1278,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       const sess = State.getSession();
       const anno = S.ensureAnnoShape(sess.annotations);
       const runs = RM.buildRuns(sess.stats, anno.steps).runs;
-      RM.confirmRun(anno, runs, runs[0].caseId, new Date().toISOString());
+      RM.markChecked(anno, runs, runs[0].visible, true, new Date().toISOString());
       const edited = runs[1].visible[0];
       edited.name = "E2E edited step";
       edited.state = "edited";
@@ -1510,8 +1509,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     await wait(400);
     w0.keyRedo = nameOnDisk(sid);
     w0.name = W0_NAME;
-    // The next act follows a change: Confirm transaction, no reload.
-    await page4.locator('#step-list .run-group.pattern [data-act="confirm-run"]').click({ timeout: T });
+    // The next act follows a change: Mark all as checked, no reload.
+    await page4.locator('#steps-check [data-act="check-all"]').click({ timeout: T });
     await page4.waitForFunction(() => /review/.test(document.getElementById("btn-next-act").textContent), null, { timeout: T }).catch(() => {});
     w0.confirmed = await topBar(page4);
     // The map editor: the keys are the map's, so Undo and Redo are not shown.
@@ -1530,7 +1529,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   record("(w0) a recording: the next act is not on the Overview; on the Timeline, Steps and the Map it reads the Checklist's next act, " +
     "the same as the Checklist's rule, with Undo and Redo shown and aria-disabled while nothing was changed",
     !w0.err && w0.overview && !w0.overview.next.shown && w0.overview.undo.shown && w0.overview.redo.shown &&
-      ["flow", "steps", "map"].every((l) => WL[l] && WL[l].next.shown && WL[l].next.text === "Next: confirm the reference transaction" &&
+      ["flow", "steps", "map"].every((l) => WL[l] && WL[l].next.shown && WL[l].next.text === "Next: check the steps" &&
         WL[l].next.text === WL[l].rule && WL[l].undo.text === "Undo" && WL[l].redo.text === "Redo" &&
         WL[l].undo.title === "Undoes the last change. Key: Ctrl+Z" && WL[l].redo.title === "Does the undone change again. Key: Ctrl+Y" &&
         WL[l].undo.dis === "true" && WL[l].redo.dis === "true"),
@@ -1554,7 +1553,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   record("(w0) by keyboard: Tab from the next act reaches Undo, Enter undoes; Tab reaches Redo, Enter redoes",
     !w0.err && w0.tabUndo === "btn-undo" && w0.keyUndo === w0.before && w0.tabRedo === "btn-redo" && w0.keyRedo === w0.name,
     JSON.stringify({ tabUndo: w0.tabUndo, keyUndo: w0.keyUndo, tabRedo: w0.tabRedo, keyRedo: w0.keyRedo }));
-  record("(w0) the next act follows a change without a reload: Confirm transaction makes it Review the other transactions",
+  record("(w0) the next act follows a change without a reload: Mark all as checked makes it Review the other transactions",
     !w0.err && w0.confirmed && w0.confirmed.next.text === "Next: review the other transactions" && w0.confirmed.rule === w0.confirmed.next.text,
     JSON.stringify(w0.confirmed && w0.confirmed.next));
   record("(w0) while the map editor is open, Undo, Redo and the next act are not shown; closed, they are back",

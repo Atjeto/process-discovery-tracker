@@ -30,7 +30,6 @@ const { appColor, appLabel, renderLegend } = require("./flow-view-apps.js");
 const { seekToTimestamp, timelineSpan, attachVideo, playheadMs } = require("./flow-view-video.js");
 const BandLabel = require("../step-band-label.js");
 const BandWidth = require("../step-band-width.js");
-const PaneLists = require("../pane-lists.js");
 const AC = require("../analyst-content.js");
 const MarkerEdits = require("../marker-edits.js");
 const RunsModel = require("../runs-model.js");
@@ -1018,7 +1017,7 @@ function layoutStepBands() {
     const numEl = band.querySelector(".tl-step-num");
     if (!nameEl || !numEl) return;
     const name = band.dataset.name || "";
-    const num = band.dataset.num ? Number(band.dataset.num) : null;
+    const num = band.dataset.num || "";
     const r = BandLabel.bandLabel(d.widthPx, name, _nameWidth(name, nameEl), num);
     band.dataset.shows = r.kind;
     nameEl.hidden = r.kind !== "name";
@@ -1281,27 +1280,12 @@ function _drawStretchMark() {
   host.appendChild(mark);
 }
 
-/* The numbers the step bands carry: the pane's Steps tab's at the main level
-   (pane-lists.js stepGroups), inside a sub-process the step's place among the
-   visible steps of its level in its transaction (as the pane counts it). */
-function _stepNumbers(level, anno) {
-  if (!level.name) {
-    try {
-      const P = require("./steps-view.js").paneProject();   // lazy: steps-view requires this module's neighbours
-      return BandLabel.stepNumbers(PaneLists.stepGroups(P.model, P.refCaseId, P.implicitId));
-    } catch (_) { return new Map(); }
-  }
-  const out = new Map();
-  for (const s of level.steps) {
-    if (!s || out.has(s.step_id)) continue;
-    const hit = SPM.findStep((anno && anno.steps) || [], s.step_id);
-    if (!hit) continue;
-    const key = (x) => (x && typeof x.case_id === "string" && x.case_id ? x.case_id : null);
-    const list = hit.list.filter((x) => x && x.state !== "hidden" && (hit.depth || key(x) === key(hit.step)));
-    const i = StepOrder.processOrder(list).findIndex((x) => x.step_id === s.step_id);
-    if (i >= 0) out.set(s.step_id, i + 1);
-  }
-  return out;
+/* The numbers the step bands carry: the document's, as Steps shows them. */
+function _stepNumbers() {
+  try {
+    const path = State.getMapPath();
+    return require("./steps-view.js").stepNumbersAt(path);   // lazy: steps-view requires this module's neighbours
+  } catch (_) { return new Map(); }
 }
 
 function renderTimeline() {
@@ -1786,7 +1770,8 @@ function renderTimeline() {
   // band too narrow shows the step's number only; no band draws over the
   // next one of its transaction: layoutStepBands). Click to open the step
   // beside the video; right-click for its menu.
-  const numbers = _stepNumbers(_level, _anno);
+  const numbers = _stepNumbers();
+  const checked = RunsModel.checkedTest((_anno || {}).steps);
   const stepsLane = {
     key: "steps",
     height: stepsLaneH,
@@ -1808,8 +1793,8 @@ function renderTimeline() {
         // C22: a step placed elsewhere in the process than its time puts it.
         const placed = placedLine(s.step);
         if (placed) placedDrawn++;
-        // Lane LANES: a draft (the recorder's, nobody confirmed it) is dashed.
-        const draft = !!s.step && s.step.state === "auto_suggested";
+        // Lane LANES: a step the recorder wrote and nobody checked is dashed.
+        const draft = !!s.step && !checked(s.step);
         if (draft) draftsDrawn++;
         band.className = "tl-step-band" + (open ? " open" : "") + (placed ? " placed" : "") + (draft ? " draft" : "");
         band.style.left = x + "%";
@@ -1836,7 +1821,7 @@ function renderTimeline() {
         const movable = editable && AC.stepTimeMovable(s.step);
         band.title = lbl + " · " + (open ? "open"
           : formatDuration(sEnd - sStart)) +
-          (draft ? "\nA draft: nobody has confirmed it yet." : "") +
+          (draft ? "\nNot checked yet: the recorder wrote this step." : "") +
           (placed ? "\n" + placed : "") +
           "\nClick: open it beside the video. Right-click: add the next step here, and more." +
           (movable ? "\nDrag its " + (open ? "start" : "start or its end") + " to change its time." : "");

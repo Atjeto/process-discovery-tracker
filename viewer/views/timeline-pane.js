@@ -81,7 +81,6 @@ const TEXT = {
   renameTitle: "Changes the name of this transaction.",
   deleteTx: "Delete transaction",
   deleteTxTitle: "Deletes this transaction: its stretch is no longer one of its own. Ctrl+Z brings it back.",
-  reference: "Reference",
   outside: "Outside the transactions",
   now: "now",
   goToMoment: "Goes to this moment.",
@@ -238,11 +237,15 @@ function _look() {
   const inter = _inter();
   const names = _appNames();
   const origin = recordingStartMs(s);
+  const checked = RunsModel.checkedTest((s.annotations || {}).steps);
+  const numbers = Steps().stepNumbersAt([]);
   return {
     systemOf: (st) => SystemNames.whereOfStep(st, inter, names).system,
     narration: (st) => StepFacts.isDraftedDescription(st.description, StepFacts.stepDatas(st, inter)),
     startText: (st) => (AC.hasTime(st) ? sinceStart(st.time_range.start, origin) : ""),
     isOpen: (st) => Steps().isStepOpen(st),
+    unchecked: (st) => !checked(st),
+    number: (st) => numbers.get(st.step_id) || "",
   };
 }
 
@@ -267,7 +270,7 @@ function _rowHtml(row, current) {
     "</li>";
 }
 
-/* A transaction's header: its name, Reference, its times (Steps' own
+/* A transaction's header: its name, its times (Steps' own
    fields, steps-view.js _runTimesEl), Rename and Delete transaction. */
 function _headerEl(g, sess) {
   const run = g.run;
@@ -281,7 +284,6 @@ function _headerEl(g, sess) {
   el.innerHTML =
     '<div class="tp-tx-line">' +
       '<span class="tp-tx-name" role="heading" aria-level="3">' + escapeHtml(_txName(run, label)) + "</span>" +
-      (g.isRef ? '<span class="run-pattern-badge">' + escapeHtml(TEXT.reference) + "</span>" : "") +
       (editable ? _btn("link-btn tp-tx-rename", TEXT.rename, TEXT.renameTitle) + _btn("link-btn tp-tx-delete", TEXT.deleteTx, TEXT.deleteTxTitle) : "") +
     "</div>";
   const times = Steps().runTimesEl(run);
@@ -346,13 +348,12 @@ function _renderList(host, P, groups, listed) {
   const keepScroll = host.querySelector(".tp-scroll");
   const scrollTop = keepScroll ? keepScroll.scrollTop : 0;
   const hadFocus = host.contains(document.activeElement) ? (document.activeElement.closest("[data-step-id]") || {}).dataset : null;
-  const acts = PL.listActs({ readOnly: ro, hasVideo, recorded, canConfirm: P.canConfirm, canUndoConfirm: P.canUndoConfirm });
+  const acts = PL.listActs({ readOnly: ro, hasVideo, recorded, canCheck: P.unchecked > 0 });
   const SV = Steps();
   const tools = [
     acts.pasteNotes ? _btn("tp-paste", "Paste notes...", document.getElementById("btn-paste-notes") ? document.getElementById("btn-paste-notes").title : "") : "",
     acts.addStep ? _btn("tp-add", TEXT.addStep, TEXT.addStepTitle) : "",
-    acts.confirm ? _btn("primary tp-confirm", "Confirm transaction", SV.ACT_TITLES.confirm) : "",
-    acts.undoConfirm ? _btn("link-btn tp-undo-confirm", "Undo confirm", SV.ACT_TITLES.undoConfirm) : "",
+    acts.check ? _btn("tp-check-all", SV.CHECK_ALL, SV.CHECK_ALL_TITLE) : "",
   ].filter(Boolean).join("");
   const hint = PL.stepsHint({ hasVideo, recorded, total: listed.length, untimed: PL.untimedCount(listed) });
   const current = (PL.stepAt(listed, Video.playheadMs()) || {}).step_id || null;
@@ -442,6 +443,8 @@ function _renderOpened(host, step, groups) {
   const ro = _ro();
   const sib = _siblings(groups, step.step_id);
   const nb = PL.neighbours(sib.steps, step.step_id) || { index: 0, count: 1, prevId: null, nextId: null };
+  const hit = SPM.findStep(((_sess() || {}).annotations || {}).steps || [], step.step_id);
+  const number = Steps().stepNumbersAt(hit ? hit.path : []).get(step.step_id);
   let nav = host.querySelector(".tp-nav");
   let editor = $("tp-editor");
   let verbs = host.querySelector(".tp-verbs");
@@ -457,7 +460,7 @@ function _renderOpened(host, step, groups) {
   nav.innerHTML = '<button type="button" class="tp-back">‹ ' + escapeHtml(TEXT.allSteps) + "</button>" +
     '<button type="button" class="tp-prev" title="' + escapeAttr(TEXT.previousTitle) + '"' + dis(!!nb.prevId) + ">" + escapeHtml(TEXT.previous) + "</button>" +
     '<button type="button" class="tp-next" title="' + escapeAttr(TEXT.nextTitle) + '"' + dis(!!nb.nextId) + ">" + escapeHtml(TEXT.next) + "</button>" +
-    '<span class="tp-pos">Step ' + (nb.index + 1) + " of " + nb.count + "</span>" +
+    '<span class="tp-pos">' + escapeHtml(number ? "Step " + number : "") + "</span>" +
     '<button type="button" class="link-btn tp-open-steps" title="' + escapeAttr(TEXT.openInStepsTitle) + '">' + escapeHtml(TEXT.openInSteps) + "</button>";
   nav.dataset.prev = nb.prevId || "";
   nav.dataset.next = nb.nextId || "";
@@ -701,8 +704,7 @@ function _menuOpen() {
     if (row) { openStep(row.dataset.stepId, { from: row.dataset.stepId, focusEditor: true }); return; }
     if (t.closest(".tp-paste")) { _paste(); return; }
     if (t.closest(".tp-add")) { _addStep(); return; }
-    if (t.closest(".tp-confirm")) { const P = Steps().paneProject(); if (P.refCaseId) Steps().confirmRunAction(P.refCaseId); return; }
-    if (t.closest(".tp-undo-confirm")) { const P = Steps().paneProject(); if (P.refCaseId) Steps().reopenRunAction(P.refCaseId); return; }
+    if (t.closest(".tp-check-all")) { Steps().checkAllAction(); return; }
     if (t.closest(".tp-back")) { backToList(); return; }
     const nav = t.closest(".tp-nav");
     if (nav && t.closest(".tp-prev, .tp-next")) {

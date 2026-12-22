@@ -15,8 +15,8 @@
  * The steps looked at: every step the PDD prints, once each: the reference
  * transaction's and those done only in another transaction, each followed by
  * the steps of its sub-process's chapter. A hidden step is left out with
- * everything under it. Drafts are counted among the reference transaction's
- * only: the other transactions are never confirmed (AD-28).
+ * everything under it. A step is not checked while no time of it was changed
+ * or marked as checked (contract C28).
  */
 
 const RunsModel = require("./runs-model.js");
@@ -61,6 +61,14 @@ function _printed(runs, reference) {
   return SPM.printedSteps(list, ref).map((e) => ({ step: e.step, own: e.transaction === ref }));
 }
 
+/* The steps the PDD prints that nobody has checked (contract C28), in its
+   order, each once. `reference`: the transaction read first. */
+function uncheckedSteps(annotations, runs, reference) {
+  if (!reference) return [];
+  const checked = RunsModel.checkedTest((annotations && annotations.steps) || []);
+  return _printed(runs || [], reference).map((e) => e.step).filter((s) => !checked(s));
+}
+
 /**
  * What a reader of the next version will miss, in the order a person reads
  * it; each entry only when its count is above zero.
@@ -102,7 +110,7 @@ function missing(project, lookups) {
   const isNarration = typeof look.isNarration === "function" ? look.isNarration : () => false;
   const asked = (s) => s.group !== true;
 
-  const drafts = printed.filter((e) => e.own).map((e) => e.step).filter((s) => RunsModel.DRAFT_STATES.has(s.state));
+  const drafts = uncheckedSteps(anno, runs, reference);
   const names = steps.filter(hasNoOwnName);
   const descriptions = steps.filter((s) => !_text(s.description) || !!isNarration(s));
   const pictures = steps.filter((s) => asked(s) && !(Number(shotCount(s)) > 0));
@@ -116,8 +124,8 @@ function missing(project, lookups) {
     if (list.length) out.push({ key, count: list.length, text, lead: { kind: "step", stepId: list[0].step_id } });
   };
   const n = (list, one, many) => _plural(list.length, one, many);
-  stepEntry("drafts", drafts, drafts.length === 1 ? "1 step is still a draft."
-    : drafts.length + " steps are still drafts.");
+  stepEntry("drafts", drafts, drafts.length === 1 ? "1 step has not been checked."
+    : drafts.length + " steps have not been checked.");
   stepEntry("names", names, n(names, "step has no name of its own", "steps have no name of their own") + ": " + _names(names) + ".");
   stepEntry("descriptions", descriptions, n(descriptions, "step has", "steps have") + " no description: " + _names(descriptions) + ".");
   stepEntry("pictures", pictures, n(pictures, "step has", "steps have") + " no picture: " + _names(pictures) + ".");
@@ -145,4 +153,4 @@ function dialogLead(version) {
   return "A reader of version " + version + " will miss:";
 }
 
-module.exports = { missing, hasNoOwnName, overviewLine, dialogLead, NUMBERED_STEP, KEYS };
+module.exports = { missing, uncheckedSteps, hasNoOwnName, overviewLine, dialogLead, NUMBERED_STEP, KEYS };

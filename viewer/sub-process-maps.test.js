@@ -213,3 +213,13 @@ test("numberOf: the hierarchical number of a map through the steps the PDD descr
   assert.equal(SPM.numberOf(txs, [], 0), null);
   assert.equal(SPM.numberOf(txs, ["Q"], 0), null);
 });
+
+test("stepNumbers: every time of a step carries the document's number", () => {
+  const st = (id, name, p, extra) => Object.assign({ step_id: id, name, process_label: name, process_step: p, state: "confirmed" }, extra || {});
+  const one = [st("a", "Find", "P1"), st("b", "Save", "P3", { sub_steps: [st("b1", "Type", "P4"), st("b2", "Click", "P5")] }), st("c", "Find", "P1")];
+  const two = [st("d", "Find", "P1"), st("e", "Create", "P2"), st("h", "Gone", "P9", { state: "hidden" }), st("f", "Save", "P3", { sub_steps: [st("f1", "Click", "P5")] })];
+  assert.deepEqual([...SPM.stepNumbers([one, two], [], 0)].sort(), [["a", "1"], ["b", "3"], ["c", "4"], ["d", "1"], ["e", "2"], ["f", "3"]]);
+  assert.deepEqual([...SPM.stepNumbers([one, two], ["Save"], 0)].sort(), [["b1", "3.1"], ["b2", "3.2"], ["f1", "3.2"]]);
+  assert.deepEqual([...SPM.stepNumbers([], [], 0)], []);
+  assert.equal(SPM.stepNumbers([one], ["Nothing"], 0).size, 0);
+});

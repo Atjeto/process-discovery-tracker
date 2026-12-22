@@ -432,8 +432,9 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: row; overflow: hid
    failed run while changes wait, Update the steps (flow-view.js
    renderSessionPills). */
 .session-pills { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.run-status { display: inline-flex; align-items: center; gap: 7px; font-size: 12px;
-  color: var(--fg-2); white-space: nowrap; }
+.run-status { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 16px; padding: 0 6px;
+  border: 1px solid var(--rule); border-radius: 8px; font-size: 12px; line-height: 1;
+  color: var(--fg-3); white-space: nowrap; }
 .run-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
   animation: run-pulse 1.2s ease-in-out infinite; }
 @keyframes run-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
@@ -1629,9 +1630,6 @@ button.tool-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2)
   padding: 0 6px; border-radius: 8px; border: 1px solid var(--rule);
   font-size: 12px; line-height: 1; white-space: nowrap; color: var(--fg-3);
 }
-.step-chip-confirmed { color: var(--fg); border-color: var(--va); background: color-mix(in srgb, var(--va) 14%, transparent); }
-.step-chip-edited { color: var(--fg); border-color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 14%, transparent); }
-.step-chip-added { color: var(--fg); border-color: var(--accent); background: var(--accent-muted); }
 .step-chip-hidden { border-style: dashed; }
 
 /* ===== Steps: the runs and their steps (BA helper, contracts C1 to C4) =====
@@ -1664,21 +1662,11 @@ button.tool-btn:hover:not(:disabled) { color: var(--fg); background: var(--bg-2)
 /* A label keeps room for a short one (Order #10900): where the head is too
    narrow for it, the badges and then the counts go under it. */
 .run-label:not(:empty) { min-width: 72px; }
-/* The reference transaction's Reference and status badges and its Undo
-   confirm: one unit, never split across two lines. */
-.run-badges { flex: none; display: inline-flex; align-items: center; gap: 8px; }
-.run-pattern-badge, .run-status {
-  flex: none; display: inline-flex; align-items: center; height: 16px; padding: 0 6px;
-  border-radius: 8px; border: 1px solid var(--rule); font-size: 12px; line-height: 1; white-space: nowrap;
-}
-.run-pattern-badge { font-weight: 700; color: var(--fg); border-color: var(--accent); background: var(--accent-muted); }
-.run-status { color: var(--fg-3); }
-.run-status-confirmed { color: var(--fg); border-color: var(--va); background: color-mix(in srgb, var(--va) 14%, transparent); }
-.run-status-empty { border-style: dashed; }
-/* Undo confirm, beside the Confirmed badge of the open reference transaction:
-   a quiet link in the muted text colour (the link colour's --fg under the
-   mouse). */
-.run-row .run-undo-confirm { flex: none; padding: 0 2px; font-size: 12px; line-height: 16px; color: var(--fg-3); white-space: nowrap; }
+/* The number of a step, the one the document gives it. */
+.step-num { flex: none; min-width: 20px; text-align: right; font-size: 12px; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+/* The line over the transactions while steps are not checked. */
+.steps-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 8px 8px; font-size: 12px; color: var(--fg-2); }
+.steps-check [data-act="check-all"] { margin-left: auto; }
 .run-meta { flex: none; margin-left: auto; font-size: 12px; font-family: var(--font-mono); color: var(--fg-3); white-space: nowrap; }
 .run-body { padding: 2px 8px 8px 26px; }
 .run-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 6px; }
@@ -2986,7 +2974,6 @@ button.danger:disabled {
   border-bottom: 1px solid var(--rule); margin-bottom: 4px; }
 #timeline-pane .tp-tx-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 #timeline-pane .tp-tx-name { font-size: 13px; font-weight: 600; color: var(--fg); min-width: 0; overflow-wrap: anywhere; }
-#timeline-pane .tp-tx-line .run-pattern-badge { font-size: 12px; height: 18px; }
 #timeline-pane .tp-tx-input { font-size: 13px; padding: 2px 6px; min-width: 0; flex: 1 1 160px; }
 #timeline-pane .tp-tx-head .run-times { font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--fg-2); }
 #timeline-pane .tp-list, #timeline-pane .tp-rows { list-style: none; margin: 0; padding: 0; }

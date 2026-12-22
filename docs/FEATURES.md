@@ -111,7 +111,7 @@ The Python pipeline the viewer runs by itself; see
   sales assistant, Operations", from the capture profile's name, role and
   business unit, else the Windows login); purpose, scope, trigger, result and
   contacts; the As-Is map and every step on it once, in the order of the process:
-  the reference transaction's, and each step only another transaction did in
+  the first transaction's, and each step only another transaction did in
   the place it was done (each with
   its system, screen, who does it ("done by Sales assistant"), "in N of M
   transactions", "Transaction 1 at 0:19",
@@ -150,7 +150,7 @@ The Python pipeline the viewer runs by itself; see
   password never recorded); the values typed again in another system (the
   PDD's re-keyed data); and each program's coverage, whether it ran on a
   remote or terminal surface, and its steps. Its *Information* sheet (C26)
-  lists, per step of the reference transaction, the fields recorded in it
+  lists, per step the PDD prints, the fields recorded in it
   and the lines the analyst typed, each with its example, where it goes and
   where it comes from (*Recorded*, *Typed by the analyst*); a project made
   from a video or from nothing gets the workbook once a step lists
@@ -193,8 +193,8 @@ The viewer says *transaction* for one pass through the process and
 
 - **The Checklist**: the acts that fit the project, each ticked once done
   and its tooltip saying what it asks, with one button for the next act. A
-  recording: mark the transactions, confirm the reference transaction
-  (ticked without a click when none of its steps is a draft), review the
+  recording: mark the transactions, check the steps (ticked
+  once none is left as only the recorder wrote it), review the
   other transactions (only those that differ), write the document, hand
   off. A project made from a video or from nothing: add the steps, write
   the steps (a name of its own and a description for each), review the
@@ -386,7 +386,7 @@ The viewer says *transaction* for one pass through the process and
   Steps*, in a recording *Also happens in* with *Go there*, and *Split...*,
   *Merge with next*, *Hide step*, *Delete*; Escape goes back to the list.
   *Paste notes...* above the list, *Add step* with no video and no
-  recording, *Confirm transaction* and *Undo confirm* in a recording. Notes
+  recording, *Mark all as checked* while steps are not checked. Notes
   lists every note (*Add note*, *Edit*, *Delete*), Files every attached
   file (*Attach file...*, *Open*, *Remove*); a screenshot or a note clicked
   on the timeline opens its tab at it.
@@ -425,13 +425,17 @@ The viewer says *transaction* for one pass through the process and
   after it where they were.
 - **The transactions and their steps**, under one line that says what a
   transaction is; a row shows when its step starts, a transaction's head
-  its time ("under 1s", "42s", "2m 07s"). Confirm the reference transaction
-  after fixing its boundaries (merge, split, add, hide) and names; *Undo
-  confirm*, beside the Confirmed badge, takes it back. A merge carries to
+  its time ("under 1s", "42s", "2m 07s"). A step is written
+  once: its name, description, system, flow and the rest are the same in
+  every transaction, and it has the number it has in the PDD. A step the
+  recorder wrote reads *Not checked* until it is changed or marked as
+  checked (*Mark as checked*, *Mark all as checked*). A rename to another
+  step's name makes them one step, and *This is a different step...* takes
+  one time out again. A merge carries to
   the same drafts of the other transactions; a hidden draft can be hidden
   in every transaction.
-- **The other transactions are reviewed, not confirmed**: each lists its
-  extra, skipped, reordered and repeated steps against the reference
+- **The other transactions are reviewed**: each lists its
+  extra, skipped, reordered and repeated steps against the first
   transaction, and its head counts them; a step that happens only under a
   condition and was not done is said apart, as no difference (the PDD's
   4.1 lists the same lines). A step named like a step of the reference

@@ -456,16 +456,16 @@ def project_name(s) -> str:
 
 def _reference_line(s) -> str:
     if s.pattern_index is not None and not s.implicit:
-        return (f"The reference transaction is {s.run_label(s.pattern_index)}: Steps and "
-                "controls lists its steps and the steps done only in other transactions, numbered "
-                "as the PDD numbers them.")
+        return ("Steps and controls lists the steps of the process, numbered as the PDD numbers "
+                f"them, each as {s.run_label(s.pattern_index)} did it, or else the first "
+                "transaction that did.")
     if s.pattern_index is not None:
         return "Transactions were not marked in this project, so every step is listed in order."
     return "No transaction has steps, so Steps and controls lists every step in time order."
 
 
 def about_rows(s, handoff: int | None) -> list[list[Any]]:
-    """The About sheet: the project, the version, the reference transaction,
+    """The About sheet: the project, the version, which steps are listed,
     then one line on each sheet and on the recorder's words."""
     rows: list[list[Any]] = [
         ["Technical details: " + project_name(s)],

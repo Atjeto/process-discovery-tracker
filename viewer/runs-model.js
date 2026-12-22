@@ -30,14 +30,14 @@
  * flattened), and a merge made in the pattern run is repeated on the same
  * consecutive drafts of every other run (carriedMerges). A draft hidden in
  * the pattern run can be hidden in every run (sameKeyDraftsElsewhere).
- * Neither counts as a fix of the pattern run. Reopen run (reopenRun) is the
- * inverse of Confirm run.
+ * Neither counts as a fix of the pattern run.
  */
 
 "use strict";
 
 const { stepKeys } = require("./run-differences.js");
 const StepOrder = require("./step-order.js");
+const { timesOf } = require("./process-model.js");
 
 /* A step in one of these states stands on an analyst decision (C2). */
 const ANALYST_STATES = new Set(["confirmed", "edited", "manually_authored"]);
@@ -48,14 +48,10 @@ const FIX_KINDS = ["merge", "split", "add", "drop"];
 /* The group key of the steps outside every run. */
 const OUTSIDE = "__outside__";
 
-const STATUS_LABELS = { draft: "Draft", confirmed: "Confirmed", empty: "No steps" };
-
+/* The two marks a step row carries (contract C28): written by the recorder and
+   not looked at yet, and hidden. */
 const CHIPS = {
-  auto_suggested: { label: "Draft", cls: "draft" },
-  auto_matched: { label: "Draft", cls: "draft" },
-  confirmed: { label: "Confirmed", cls: "confirmed" },
-  edited: { label: "Edited", cls: "edited" },
-  manually_authored: { label: "Added", cls: "added" },
+  unchecked: { label: "Not checked", cls: "draft" },
   hidden: { label: "Hidden", cls: "hidden" },
 };
 
@@ -118,34 +114,19 @@ function visibleTree(steps) {
   return out;
 }
 
-/* True when a visible step at any level of `steps` is still a draft: then
-   the transaction does not read confirmed (C19). */
-function holdsDraft(steps) {
-  return visibleTree(steps).some((s) => DRAFT_STATES.has(s.state));
+/* Contract C28: whether a step has been checked: the analyst changed it, added
+   it or marked it as checked, in any transaction (one step is written once,
+   so one look is enough). Returns the test for the steps of `steps`. */
+function checkedTest(steps) {
+  const ids = new Set();
+  _walk(steps, (s) => { if (ANALYST_STATES.has(s.state) && s.process_step) ids.add(s.process_step); }, true);
+  return (s) => !!s && (ANALYST_STATES.has(s.state) || (!!s.process_step && ids.has(s.process_step)));
 }
 
-/* A run's status; it reads confirmed only when no level holds a draft (C19).
-   @returns {"draft"|"confirmed"|"empty"} */
-function runStatus(members) {
-  const vis = (members || []).filter((s) => s && s.state !== "hidden");
-  if (!vis.length) return "empty";
-  return visibleTree(vis).every((s) => ANALYST_STATES.has(s.state)) ? "confirmed" : "draft";
-}
-
-/* The pattern run reads confirmed: it was confirmed (C3, its record) and no
-   level below the main one holds a draft since (C19: opening a step as a
-   sub-process drafts its sub-steps, and Confirm transaction then accepts
-   them). The main level reads its record as before. */
-function patternConfirmed(record, run) {
-  if (!(record && record.confirmed_at)) return false;
-  const below = ((run && run.members) || []).filter((s) => s && s.state !== "hidden" && Array.isArray(s.sub_steps))
-    .flatMap((s) => s.sub_steps);
-  return !holdsDraft(below);
-}
-
-/** The chip shown on a step row: { label, cls }. */
-function stepChip(state) {
-  return CHIPS[state] || { label: "Draft", cls: "draft" };
+/** The mark on a step row, { label, cls }, or null. */
+function stepChip(step, checked) {
+  if (step && step.state === "hidden") return CHIPS.hidden;
+  return checked ? null : CHIPS.unchecked;
 }
 
 /* The runs of a session, in start order, each with its steps.
@@ -153,7 +134,7 @@ function stepChip(state) {
      steps: annotations.steps
    Returns { runs, outside } where each run is
      { caseId, ordinal, title, label, startMs, endMs, durationMs, members,
-       visible, hiddenCount, status }
+       visible, hiddenCount }
    (members: every step of the run in its process order, C22: time order,
    a step the analyst placed after the step it comes after; visible: the
    non-hidden ones) and outside is the steps of no run, in the same order. Without
@@ -219,7 +200,6 @@ function buildRuns(stats, steps) {
     r.members = StepOrder.processOrder(r.members);
     r.visible = r.members.filter((s) => s.state !== "hidden");
     r.hiddenCount = r.members.length - r.visible.length;
-    r.status = runStatus(r.members);
   });
   return { runs, outside: StepOrder.processOrder(outside) };
 }
@@ -316,17 +296,6 @@ function designatePattern(anno, run) {
   return anno.pattern_run;
 }
 
-/* "Use as pattern": make the run with `caseId` the pattern run. Choosing the
-   current pattern again changes nothing (its counters are kept). Returns the
-   record, or null for an unknown run. */
-function usePattern(anno, runs, caseId) {
-  const run = (runs || []).find((r) => r.caseId === caseId);
-  if (!run) return null;
-  const p = patternRun(anno, runs);
-  if (p.record && p.run && p.run.caseId === caseId) return p.record;
-  return designatePattern(anno, run);
-}
-
 /* Count one boundary fix of `kind` (merge, split, add, drop) made to the run
    `caseId`: +1, or -1 for an inverse (unhide, removing an added step), never
    below zero. Counted only while that run is the pattern run and it is not
@@ -351,63 +320,36 @@ function recordFix(anno, runs, caseId, kind, delta) {
   return f[kind] !== before;
 }
 
-/* The steps of run `caseId` at every level (C19: a sub-step has its
-   parent's case_id; the main-level step decides). */
-function _runTree(anno, caseId) {
-  const out = [];
-  for (const s of (anno && anno.steps) || []) {
-    if (s && s.case_id === caseId) _walk([s], (x) => out.push(x), false);
-  }
-  return out;
-}
-
-/* "Confirm run" (C2, C3): the run's remaining draft steps become `confirmed`,
-   at every level (C19); for the pattern run, pattern_run.confirmed_at is set
-   (kept when already set). Returns { converted, patternConfirmed }. */
-function confirmRun(anno, runs, caseId, nowIso) {
+/* Contract C28: mark `steps` (one time of each step) as checked: a draft
+   becomes `confirmed` (C2), which every analysis keeps. `allDone`: no step of
+   the process is left to check, so the pattern run's record is closed
+   (confirmed_at, the P1 probe: later fixes are not boundary fixes of the
+   draft). Returns how many steps were marked. */
+function markChecked(anno, runs, steps, allDone, nowIso) {
+  let n = 0;
+  for (const s of steps || []) if (s && DRAFT_STATES.has(s.state)) { s.state = "confirmed"; n++; }
   const p = patternRun(anno, runs);
-  const isPattern = !!(p.run && p.run.caseId === caseId);
-  const rec = isPattern ? (p.record || designatePattern(anno, p.run)) : null;
-  let converted = 0;
-  for (const s of _runTree(anno, caseId)) {
-    if (DRAFT_STATES.has(s.state)) {
-      s.state = "confirmed";
-      converted++;
-    }
+  if (allDone && p.run) {
+    const rec = p.record || designatePattern(anno, p.run);
+    if (!rec.confirmed_at) rec.confirmed_at = nowIso;
   }
-  if (rec && !rec.confirmed_at) rec.confirmed_at = nowIso;
-  return { converted, patternConfirmed: isPattern };
+  return n;
 }
 
-/* "Reopen run" (the viewer's Undo confirm), the inverse of Confirm run: the
-   run's confirmed steps are drafts again at every level (C19; a hidden step
-   that was confirmed unhides as a draft), while the steps the analyst edited
-   or added keep their state; on the pattern run, confirmed_at goes back to
-   null and its draft-fix counts are kept. Returns { reopened,
-   patternReopened }. */
-function reopenRun(anno, runs, caseId) {
-  const p = patternRun(anno, runs);
-  const isPattern = !!(p.run && p.run.caseId === caseId);
-  let reopened = 0;
-  for (const s of _runTree(anno, caseId)) {
-    if (s.state === "confirmed") {
-      s.state = "auto_suggested";
-      reopened++;
-    } else if (s.state === "hidden" && s._prev_state === "confirmed") {
-      s._prev_state = "auto_suggested";
-    }
-  }
-  const patternReopened = !!(isPattern && p.record && p.record.confirmed_at);
-  if (patternReopened) p.record.confirmed_at = null;
-  return { reopened, patternReopened };
+/* Whether a step can be marked as not checked: it was only marked as checked;
+   the analyst wrote nothing on it. */
+function canUncheck(steps, step) {
+  const times = timesOf(steps, step).filter((s) => ANALYST_STATES.has(s.state));
+  return times.length > 0 && times.every((s) => s.state === "confirmed");
 }
 
-/* Whether Reopen run applies to `run`: a confirmed pattern run, or another
-   run that reads Confirmed and has confirmed steps to turn back. */
-function canReopen(run, patternRecord, isPattern) {
-  if (!run) return false;
-  if (isPattern) return !!(patternRecord && patternRecord.confirmed_at);
-  return run.status === "confirmed" && visibleTree(run.members).some((s) => s.state === "confirmed");
+/* Its inverse: the step's times are drafts again, and the pattern run's
+   record is open again. */
+function markUnchecked(anno, step) {
+  if (!canUncheck(anno.steps, step)) return false;
+  for (const s of timesOf(anno.steps, step)) if (s.state === "confirmed") s.state = "auto_suggested";
+  if (anno.pattern_run && anno.pattern_run.confirmed_at) anno.pattern_run.confirmed_at = null;
+  return true;
 }
 
 /* ---- Carried boundary fixes (lane L12b) -------------------------------------- */
@@ -634,15 +576,17 @@ function dropDraftIdentity(step) {
   delete step.action_key;
   // C21: nor is it named from the library ("A + B", "A (split 1)").
   delete step.library_activity;
+  // C28: nor is it a time of the step it was: it joins the step that has its
+  // name, else it is a step of its own (process-model.js settle).
+  delete step.process_step;
   return step;
 }
 
 module.exports = {
-  ANALYST_STATES, DRAFT_STATES, FIX_KINDS, OUTSIDE, STATUS_LABELS,
-  byStart, runStatus, visibleTree, holdsDraft, patternConfirmed, stepChip, buildRuns, numberOnlyLabel, runForRange,
+  ANALYST_STATES, DRAFT_STATES, FIX_KINDS, OUTSIDE,
+  byStart, visibleTree, checkedTest, stepChip, buildRuns, numberOnlyLabel, runForRange,
   groupKeyOf, groupSteps, nextInGroup,
-  emptyFixes, defaultPatternRun, patternRun, designatePattern, usePattern, recordFix, confirmRun,
-  reopenRun, canReopen,
+  emptyFixes, defaultPatternRun, patternRun, designatePattern, recordFix, markChecked, canUncheck, markUnchecked,
   probeLine, propagateName, propagateActionName, propagateMergedName, readableApp, nameSuggestions, dropDraftIdentity,
   mergedDraftKeys, carriedMerges, sameKeyDraftsElsewhere, hideSteps, runCount,
 };

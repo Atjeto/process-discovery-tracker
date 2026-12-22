@@ -90,9 +90,11 @@ function pddExportOutcome(result, file) {
    project line's warning on the apps recorded with less detail reads
    `coverage_caveat` (the findings that held it are cut, lane FX1). 5: the
    PDD's rows are the document's alone, the Overview no longer shows them
-   (`pdd_data`, `pdd_time` and `steps_signature` are cut). An older
+   (`pdd_data`, `pdd_time` and `steps_signature` are cut). 6: the drafts'
+   names, the sign-in, the page systems and the screen's map. 7: a project
+   holds its process steps (`annotations.process_steps`, C28). An older
    analysis is analyzed again as the project opens. */
-const ANALYSIS_FORMAT = 6;
+const ANALYSIS_FORMAT = 7;
 
 /* Whether a recording needs an analysis as it opens (AD-22): "missing" when
    it has none (no stats.json or no analysis.json), "stale" when its analysis

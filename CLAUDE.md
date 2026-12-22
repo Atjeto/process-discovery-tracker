@@ -8,7 +8,7 @@ Project context for Claude Code. Read *Start here* first. Full docs index:
 - **Direction (since 2026-09-23).** PDT is an internal business process
   companion for a business analyst / process manager, not a product. An SME
   records a process a few times (alone or during a call), the recorder
-  drafts the steps, the analyst confirms one reference run, and the app
+  drafts the steps, the analyst checks them, each once, and the app
   produces a process map and a tool-neutral PDD. A project can also start
   from a video or from nothing.
 - **Plan of record** (approved 2026-09-23):
@@ -19,7 +19,7 @@ Project context for Claude Code. Read *Start here* first. Full docs index:
   [COMPANION-CRITIQUE-2026-09-23.md](docs/To-Do/COMPANION-CRITIQUE-2026-09-23.md).
 - **Cycle state** (lanes, the autonomous decisions AD-1 to AD-50, the merge
   gates): [.claude/agent-findings/2026-09-23_ba-helper-cycle-resume-state.md](.claude/agent-findings/2026-09-23_ba-helper-cycle-resume-state.md).
-  Data contracts C1 to C22:
+  Data contracts C1 to C28:
   [.claude/agent-findings/2026-09-23_ba-helper-contracts.md](.claude/agent-findings/2026-09-23_ba-helper-contracts.md).
 - **Baseline** (health, CI history, code review RP-01 to RP-36):
   [docs/To-Do/RESTART-POINT-2026-09-22.md](docs/To-Do/RESTART-POINT-2026-09-22.md).
@@ -83,11 +83,10 @@ attachments, edited maps) lives in it too. No AI ships inside the product.
    Troubleshooting has Re-analyze.
 2. **Attach** a video (copied into the folder, synced with two clicks) and a
    transcript, if any.
-3. **Confirm the reference run** (run 1 unless another is picked): fix and
-   name its steps, write descriptions, set the flow where it branches or
-   loops (*Only when*, *Go to*), Confirm transaction.
-4. **Review the other runs**: each lists its differences; they are not
-   confirmed.
+3. **Check the steps**: fix and name them, write descriptions, set the flow
+   where it branches or loops (*Only when*, *Go to*), each once whichever
+   transaction it is read in; *Mark all as checked* for the rest.
+4. **Review the other runs**: each lists its differences from the first.
 5. **Write the document** on the Overview (trigger, result, volume and
    effort, and improvement among its fields).
 6. **Check the map**: the Map shows the map the PDD prints (the process map,
@@ -105,8 +104,8 @@ attachments, edited maps) lives in it too. No AI ships inside the product.
    (image, BPMN). Each export opens Explorer at the file.
 
 The Checklist fits the project: a recording's acts are Mark the
-transactions, Confirm the reference transaction (ticked without a click when
-none of its steps is a draft), Review the other transactions (only those
+transactions, Check the steps (ticked once none is left as only the recorder
+wrote it), Review the other transactions (only those
 that differ), Write the document, Hand off; a project made from a video or
 from nothing has Add the steps, Write the steps, Review the other
 transactions (only with two or more), Write the document, Hand off, and a
@@ -124,7 +123,7 @@ the folder.
 | `normalization/` | Analyst side Python pipeline: `normalize.py` and its stage modules; `transcript_import.py`; `golden_check.py` and `golden/`. |
 | `viewer/` | Analyst side Electron app. `viewer/python/` is the bundled Python (gitignored, built by `scripts/build-python-embeddable.ps1`). |
 | `e2e/` | The in-repo Playwright gate: the smokes against the real viewer, all run by `run-all.js`. |
-| `shared/` | Cross-layer contracts: [SCHEMA.md](shared/SCHEMA.md) (authoritative); `recognition-patterns.json`; `system-names.json`; `process-label-patterns.json` and `screen-label-patterns.json` with their goldens; `run-differences-golden.json` (pins the viewer and the PDD to one alignment rule); `flow-links-golden.json` (pins the live map and the step BPMN to one step flow rule); `sub-process-maps-golden.json` (pins the maps a project holds, C19). |
+| `shared/` | Cross-layer contracts: [SCHEMA.md](shared/SCHEMA.md) (authoritative); `recognition-patterns.json`; `system-names.json`; `process-label-patterns.json` and `screen-label-patterns.json` with their goldens; `run-differences-golden.json` (pins the viewer and the PDD to one alignment rule); `flow-links-golden.json` (pins the live map and the step BPMN to one step flow rule); `sub-process-maps-golden.json` (pins the maps a project holds, C19); `process-steps-golden.json` (pins the rule that keeps a step written once, C28). |
 | `docs/` | Docs, ADRs, plans and audits; index at [docs/README.md](docs/README.md). |
 | `scripts/` | Build and release scripts, plus the structure-only data scripts. |
 | `demo/` | The demo project that ships with the viewer (`Order to cash`, recorded live, finished by a script driving the viewer; see `demo/README.md`). Open, *Open the demo project* copies it into Documents\PDT demo, a fresh copy each time (`viewer/demo-project.js`, `PDT_DEMO_DIR` for tests). |
@@ -169,12 +168,27 @@ the folder.
 - **Step states:** `auto_suggested` (a draft), `confirmed`, `edited`,
   `manually_authored`, `hidden`. All but drafts survive re-analysis; drafts
   are hidden, not deleted, so an analysis cannot bring them back.
-- **The reference run** (`annotations.pattern_run`, C3): default the first
-  run with a step; *Use as reference transaction* picks another. Confirm
-  transaction turns its drafts into `confirmed`; *Undo confirm*, a link beside
-  the Confirmed badge, is the inverse. The other runs are reviewed, never
-  confirmed (AD-28; `annotations.opened_runs`).
-  `draft_fixes` counts its merges, splits, adds and drops: the P1 probe.
+- **A step is stored once** (C28, [ADR-0030](docs/adr/0030-process-steps-stored-once.md)).
+  `annotations.process_steps` holds each step of the process (name,
+  description, system, done by, flow, information, exceptions, waste); a step
+  in `steps` or `sub_steps` is one time it was done, its `process_step` naming
+  the entry, with a copy of its fields. `settle` (`viewer/process-model.js`,
+  `normalization/process_model.py`, pinned by
+  `shared/process-steps-golden.json`) runs at every save and analysis: an
+  edit to one copy reaches all, one name on one level is one step, a text
+  that would be lost becomes a note. *This is a different step...* takes one
+  time out. A new field true of the step whoever did it goes into both
+  FIELDS lists. An older project gets its entries by its next analysis.
+- **Checked, not confirmed** (C28). A step is checked when one of its times
+  is `confirmed`, `edited` or `manually_authored` (`runs-model.js`
+  `checkedTest`); else it reads *Not checked*. *Mark as checked*, *Mark all as
+  checked* (Ctrl+Enter), *Mark as not checked*. No verb picks a reference:
+  the first run with a step (or a stored `annotations.pattern_run`) gives the
+  order, and texts name it ("Transaction 1"). The other runs are reviewed
+  (AD-28; `annotations.opened_runs`). `pattern_run.draft_fixes` counts the
+  merges, splits, adds and drops: the P1 probe.
+- **One number per step**, the PDD's, in Steps, the Timeline and the step
+  panel (`sub-process-maps.js` `stepNumbers`).
 - **The activity library** (C21). The app ships one library of named
   activities per system, `library/activities.json` (`PDT_LIBRARY` names
   another, for tests); a project's first analysis copies it into the folder
@@ -342,7 +356,7 @@ the folder.
   opens on Steps. The Steps tab lists every step in the order of the
   process, the ones without a time too (*Starts here* on their row,
   `flow-view.js` `showHereAt`), grouped under each transaction's header in
-  a recording (the reference first; its name, *Starts at* and *Ends at*
+  a recording (the first one first; its name, *Starts at* and *Ends at*
   from `steps-view.js` `_runTimesEl`, *Rename*, *Delete transaction*: the
   Markers tab is gone). A row or a step's band opens the step in place,
   drawn by the Steps editor's own code into another host
@@ -491,7 +505,7 @@ the folder.
   recorded and no step lists information, C26), `<project> v<N> map.svg`, `<project> v<N> map.bpmn` and
   `Start here.txt` made for that version (`normalize.py --handoff N`,
   `--tech-out`; `viewer/handoff-zip.js`). What a reader of the version
-  will miss (`viewer/readiness.js`: the reference transaction's drafts,
+  will miss (`viewer/readiness.js`: the steps not checked,
   steps without a name, description, picture or system, decisions without
   a condition, empty document fields, a stale As-Is map) is listed in the
   dialog (*Hand off anyway*, each line a link that cancels) and, once the
@@ -534,11 +548,11 @@ the folder.
   line names what it uses or enters, 6 is the analyst's *Volume and effort*, and the re-keyed
   data is said under 7 (a step the step editor ticks *No longer needed*,
   C25, prints "Flagged as waste." under it). A step's context line reads "SAP, Order entry · done by Sales
-  assistant · in 3 of 4 transactions · Transaction 1 at 0:19", and while steps are drafts
-  the PDD says so ("The analyst has not yet confirmed N of these M
+  assistant · in 3 of 4 transactions · Transaction 1 at 0:19", and while steps are not
+  checked the PDD says so ("The analyst has not yet checked N of these M
   steps."). Tool-neutral. Its 3.2 describes every step of the map once, in the order of
   the process (`sub_process_maps.process_steps`, `sub-process-maps.js`
-  `processSteps`): the confirmed reference run's steps, and each step done
+  `processSteps`): the first run's steps, and each step done
   only in another run in the place it was done; each sub-process's chapter
   by the same rule, and the numbers follow it. The document
   fields (C6) fill their places and survive re-export; Document control's
@@ -561,8 +575,9 @@ the folder.
   PANE; `steps-view.js` `showStepAt`) gives a step written first the
   playhead's moment, its place in the process kept; the right-click menu's
   *"<step>" starts here* (`show-here.js`) does it at the moment clicked.
-- **`analysis.json` `format`** (`pipeline_stages.ANALYSIS_FORMAT`, 6 now):
-  the viewer analyzes a folder on open when it is missing or lower. 6: the
+- **`analysis.json` `format`** (`pipeline_stages.ANALYSIS_FORMAT`, 7 now):
+  the viewer analyzes a folder on open when it is missing or lower. 7: the
+  process steps, each stored once (C28). 6: the
   drafts' names, the sign-in, the page systems and the screen's map. 5 (2.0.1)
   cut `pdd_data`, `pdd_time` and `steps_signature`: the Overview no longer
   shows the PDD's rows (its Observations are gone), so opening it never

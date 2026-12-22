@@ -190,6 +190,7 @@ def test_a_hidden_step_does_not_reach_the_stats_or_the_analysis(tmp_path):
     hidden = anno["steps"][1]
     hidden["state"] = "hidden"
     hidden["name"] = "Hidden noise step"
+    del hidden["process_step"]          # C28: a step of its own, not a name for every transaction
     (session / "annotations.json").write_text(json.dumps(anno), encoding="utf-8")
     normalize_mod.normalize(session)
     kept = [s for s in _read(session, "annotations.json")["steps"]
@@ -248,7 +249,7 @@ def test_analysis_json_holds_what_the_viewer_and_the_pdd_read(tmp_path):
     analysis = _read(session, "analysis.json")
     assert set(analysis) == {"meta", "case_quality", "coverage_caveat",
                              "library_version", "stage_errors", "format"}
-    assert analysis["format"] == pipeline_stages.ANALYSIS_FORMAT == 6
+    assert analysis["format"] == pipeline_stages.ANALYSIS_FORMAT == 7
     assert analysis["coverage_caveat"] is None and analysis["stage_errors"] == []
     assert analysis["library_version"] is None
 

@@ -154,8 +154,8 @@ the SME.
 
 A stage of the analysis failed. `analysis.json` `stage_errors` names it,
 and the Overview shows the sentence with the technical detail. Help,
-Troubleshooting, **Re-analyze** runs the analysis again; your confirmed,
-edited, added and hidden steps are kept. If it fails again, the analysis
+Troubleshooting, **Re-analyze** runs the analysis again; the steps you
+checked, changed, added or hid are kept. If it fails again, the analysis
 log and `normalize.log` name the problem. The PDD reads no analysis stage,
 so a failed stage never changes the document.
 

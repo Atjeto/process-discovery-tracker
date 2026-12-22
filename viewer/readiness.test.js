@@ -51,10 +51,10 @@ test("a project with nothing missing has no entry", () => {
 test("drafts: plural and singular, the step a draft leads to the first of them", () => {
   const two = miss([step("a", "c1", 1, { state: "auto_suggested" }), step("b", "c1", 3, { state: "auto_matched" }),
     step("c", "c1", 5)]);
-  assert.deepEqual(two, [{ key: "drafts", count: 2, text: "2 steps are still drafts.",
+  assert.deepEqual(two, [{ key: "drafts", count: 2, text: "2 steps have not been checked.",
     lead: { kind: "step", stepId: "a" } }]);
   const one = miss([step("a", "c1", 1), step("b", "c1", 3, { state: "auto_suggested" })]);
-  assert.equal(one[0].text, "1 step is still a draft.");
+  assert.equal(one[0].text, "1 step has not been checked.");
   assert.deepEqual(one[0].lead, { kind: "step", stepId: "b" });
 });
 
@@ -152,16 +152,23 @@ test("hidden steps are not looked at: at the main level, and a hidden sub-step o
   assert.deepEqual(miss(steps), []);
 });
 
-test("a step done only in another transaction is looked at, as the PDD describes it; its draft is not counted (only the reference transaction is confirmed)", () => {
+test("a step done only in another transaction is looked at, as the PDD describes it", () => {
   const steps = [step("a", "c1", 1), step("b", "c2", 21, { description: "", state: "auto_suggested" })];
-  assert.deepEqual(miss(steps), [{ key: "descriptions", count: 1, text: "1 step has no description: Do b.",
-    lead: { kind: "step", stepId: "b" } }]);
-  // Another transaction's copy of a step the reference did asks nothing.
+  const got = miss(steps);
+  assert.deepEqual(keys(got), ["drafts", "descriptions"]);
+  assert.deepEqual(got[1], { key: "descriptions", count: 1, text: "1 step has no description: Do b.",
+    lead: { kind: "step", stepId: "b" } });
+  // Another transaction's copy of a step asks nothing.
   assert.deepEqual(miss([step("a", "c1", 1), step("a2", "c2", 21, { name: "Do a", description: "" })]), []);
-  // With transaction 2 as the reference, it is its steps that are read.
-  const other = miss(steps, {}, { pattern_run: { case_id: "c2" } });
-  assert.deepEqual(keys(other), ["drafts", "descriptions"]);
-  assert.equal(other[1].text, "1 step has no description: Do b.");
+  // Whichever transaction gives the order, the same steps are read.
+  assert.deepEqual(keys(miss(steps, {}, { pattern_run: { case_id: "c2" } })), ["drafts", "descriptions"]);
+});
+
+test("C28: a step checked in one transaction is checked in all of them", () => {
+  const one = [step("a", "c1", 1, { state: "auto_suggested", process_step: "P1" }), step("a2", "c2", 21, { name: "Do a", process_step: "P1" })];
+  assert.deepEqual(miss(one), []);
+  one[1].state = "auto_suggested";
+  assert.deepEqual(keys(miss(one)), ["drafts"], "control: nobody checked either");
 });
 
 test("a sub-process that only groups steps is not asked for a picture or a system; one opened from a recorded step is", () => {
@@ -190,4 +197,13 @@ test("the Overview's line and the dialog's lead", () => {
   assert.equal(R.overviewLine([{}]), "A reader of the next version will miss 1 thing");
   assert.equal(R.overviewLine([{}, {}, {}]), "A reader of the next version will miss 3 things");
   assert.equal(R.dialogLead(2), "A reader of version 2 will miss:");
+});
+
+test("C28 uncheckedSteps: the printed steps nobody checked, each once, whichever transaction did them; a hidden one is none", () => {
+  const R = require("./readiness.js");
+  const s = (id, c, p, state) => step(id, c, 1, { process_step: p, state, name: "Do " + p });
+  const steps = [s("a", "c1", "A", "auto_suggested"), s("b", "c1", "B", "auto_suggested"),
+    s("a2", "c2", "A", "confirmed"), s("b2", "c2", "B", "auto_suggested"), s("n", "c2", "N", "auto_suggested"), s("h", "c2", "H", "hidden")];
+  const runs = ["c1", "c2"].map((c) => ({ caseId: c, members: steps.filter((x) => x.case_id === c), visible: steps.filter((x) => x.case_id === c && x.state !== "hidden") }));
+  assert.deepEqual(R.uncheckedSteps({ steps }, runs, runs[0]).map((x) => x.step_id).sort(), ["b", "n"]);
 });

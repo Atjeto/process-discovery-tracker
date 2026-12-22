@@ -9,9 +9,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const L = require("./step-band-label.js");
-const PL = require("./pane-lists.js");
-
-const step = (id, extra) => Object.assign({ step_id: id, name: "Step " + id, state: "confirmed" }, extra || {});
 
 test("bandLabel: a wide band shows the name", () => {
   // A positive control: 200 px is room enough for any name (cut on two lines).
@@ -43,26 +40,6 @@ test("bandLabel: an empty name never shows as a name", () => {
   assert.deepEqual(L.bandLabel(300, null, 0, null), { kind: "none", text: "" });
 });
 
-test("stepNumbers: the number the pane's Steps tab shows, its place in its group", () => {
-  // The pane's own groups (pane-lists.js stepGroups): the reference
-  // transaction first, then the others, each numbered from 1.
-  const model = {
-    runs: [
-      { caseId: "c1", members: [step("a"), step("b"), step("h", { state: "hidden" }), step("c")] },
-      { caseId: "c2", members: [step("d"), step("e")] },
-    ],
-    outside: [step("x")],
-  };
-  const groups = PL.stepGroups(model, "c2", null);
-  const nums = L.stepNumbers(groups);
-  assert.deepEqual([...nums], [["d", 1], ["e", 2], ["a", 1], ["b", 2], ["c", 3], ["x", 1]]);
-  assert.equal(nums.has("h"), false, "a hidden step has no number");
-  // Each number is the row the pane draws for it.
-  for (const g of groups) g.steps.forEach((s, i) => assert.equal(nums.get(s.step_id), PL.stepRow(s, i, {}, {}).num));
-});
-
-test("stepNumbers: an empty or odd input numbers nothing", () => {
-  assert.equal(L.stepNumbers(null).size, 0);
-  assert.equal(L.stepNumbers([{ steps: null }, null]).size, 0);
-  assert.deepEqual([...L.stepNumbers([{ steps: [step("s1"), null, step("s2")] }])], [["s1", 1], ["s2", 3]]);
+test("bandLabel: a sub-step's number is the document's", () => {
+  assert.deepEqual(L.bandLabel(30, "Find the customer", 110, "3.4"), { kind: "number", text: "3.4" });
 });

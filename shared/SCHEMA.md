@@ -252,6 +252,7 @@ assigns runs and drafts steps, and writes the merged steps back.
   "version": 1,
   "session_id": "uuid",
   "steps": [],
+  "process_steps": [],
   "pattern_run": null,
   "document": null,
   "marker_edits": [],
@@ -349,9 +350,46 @@ video, `{ path, offset_ms, attached_at }` (video time 0 is
 as a chain of one clip, `v1`; the viewer's first edit of the chain writes
 `external_videos` and drops this key.
 
-**`pattern_run`** *(object or null; contract C3, viewer-written)*: the run
-the analyst confirms as the reference, and the P1 draft-quality probe
-instrument:
+**`process_steps`** *(array; contract C28,
+[ADR-0030](../docs/adr/0030-process-steps-stored-once.md))*: the steps of the
+process, each once, whoever did it and whenever:
+
+```json
+{ "id": "uuid", "in": "the id of the entry it is a sub-step of, absent on the main level",
+  "name": "Save the order", "description": "string, only once the analyst wrote one (an empty one too)",
+  "system": "SAP", "done_by": "Sales assistant", "only_when": "the customer is new",
+  "library_activity": "id", "information": [], "exceptions": [], "waste": true,
+  "links": [ { "to": "the id of an entry, or end", "when": "string" } ] }
+```
+
+- Only `id` and `name` are always there. An entry no step refers to is
+  dropped at the next save or analysis.
+- Each step in `steps[]` and `sub_steps[]` is one time a step was done: its
+  `process_step` names the entry, and it carries a copy of the entry's fields
+  (its links name step_ids, an occurrence of the target in its own
+  transaction first). Its time, evidence, pictures, state, `placed_after`,
+  `order` and sub-steps are its own.
+- **Settling**, at every save (`viewer/process-model.js`) and every analysis
+  (`normalization/process_model.py`), one rule pinned by
+  `shared/process-steps-golden.json`: a copy that differs from its entry is
+  an edit, and reaches every occurrence; an entry renamed to another's name
+  on its level joins it, and a text that would be lost becomes a note
+  (`analyst_notes`) on the step; a step without an entry joins the one with
+  its name on its level (a draft also the one drafted from its key), else
+  gets its own.
+- `draft_description` is what the recorder wrote about one time ("Entered
+  "25" into Quantity"). While a step's description equals it, the entry has
+  no description, and no occurrence takes another's.
+- A step is **checked** when any of its occurrences is `confirmed`, `edited`
+  or `manually_authored`. The viewer marks the others *Not checked*, and the
+  PDD counts them.
+- A project without the key is given its entries by its next analysis
+  (`analysis.json` `format` 7): the text of the reference transaction, else
+  of the first that has one, a different one kept as a note.
+
+**`pattern_run`** *(object or null; contract C3, viewer-written)*: the
+transaction that gives the order of the process, and the P1 draft-quality
+probe instrument:
 
 ```json
 "pattern_run": {
@@ -362,21 +400,17 @@ instrument:
 }
 ```
 
-- The default pattern run is the first run by start time with at least one
+- The default is the first run by start time with at least one
   visible step (a run whose every step is hidden is passed over, in the
   viewer and in the PDD alike: lane FX1, pinned by the `reference_cases` of
   `shared/run-differences-golden.json`); it is computed, not stored, until
-  the analyst makes a change that needs the record. The analyst can pick
-  another run.
-- "Confirm transaction" turns that run's remaining `auto_suggested` steps
-  into `confirmed` and sets `confirmed_at`. "Undo confirm" (a link beside
-  the Confirmed badge; it read "Reopen transaction" before lane CL) is the
-  inverse: the run's `confirmed` steps become drafts again (edited and added
-  steps keep their state), `confirmed_at` goes back to `null`, and
-  `draft_fixes` is kept. A run reads as confirmed once every non-hidden step
-  is in an analyst state (`confirmed`, `edited`, `manually_authored`).
+  the analyst makes a change that needs the record. Since C28 the viewer has
+  no verb that picks another; a `case_id` stored before is read as before.
+- `confirmed_at` is the moment the last step the PDD prints was marked as
+  checked. *Mark as not checked* puts it back to `null`; `draft_fixes` is
+  kept.
 - `draft_fixes` counts the boundary fixes made to the pattern run's drafts
-  before it is confirmed (merge, split, add, drop; renames are not counted).
+  before every step is checked (merge, split, add, drop; renames are not counted).
   Carrying a merge to the other runs, or hiding the same draft in the other
   runs, adds nothing: only the fix in the pattern run itself counts.
 - `drafted_steps` is the run's drafted-step count when it became the pattern:
@@ -387,11 +421,10 @@ instrument:
 
 **`opened_runs`** *(array of case ids; viewer-written, AD-28)*: the other
 runs the analyst opened in Steps, where each lists its differences from the
-pattern run. An opening is recorded only once the pattern run is confirmed,
+pattern run. An opening is recorded only once every step the PDD prints is checked,
 never for the pattern run itself, not while the project's analysis runs, and
 not in a hand-off opened read only. The Overview's Checklist ticks *Review
-the other transactions* once every other run is in the list; the other runs
-are never confirmed. It is written without an undo entry (opening a run is
+the other transactions* once every other run is in the list; It is written without an undo entry (opening a run is
 not an edit), and the pipeline round-trips it untouched.
 
 **`document`** *(object or null; contract C6, viewer-written)*: the PDD's
@@ -813,6 +846,8 @@ delete.
   "case_id": "uuid or null",
   "name": "string",
   "process_label": "string: the value-free grouping key (ADR-0013)",
+  "process_step": "string: the id of its entry in process_steps (C28)",
+  "draft_description": "string, optional: what the recorder wrote for this time only (C28)",
   "draft_key": "string, drafted steps only: \"<app>|<screen>|<commit>\" (C1)",
   "draft_keys": ["string", "merged drafts only: the members' draft keys, in order; a library draft: the run's screens (C21)"],
   "action_key": "string, drafted sub-steps only: \"<app>|<screen>|enter:<field>\", \"<app>|<screen>|click:<control>\" or \"<app>|<screen>|cells:A-F\" (C19)",

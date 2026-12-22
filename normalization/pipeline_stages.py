@@ -51,6 +51,7 @@ from marker_edits import apply_marker_edits
 from pipeline_config import (
     _step_ignored_processes, _excluded_ranges, _step_calibration_kwargs,
 )
+import process_model
 from step_context import step_duration_ms
 
 logger = logging.getLogger(__name__)
@@ -156,6 +157,11 @@ def _init_existing_anno(annotations: dict, session_id_str: str) -> dict[str, Any
     return existing_anno
 
 
+def _case_order(cases: dict[str, dict[str, Any]]) -> list[str]:
+    """The transactions' ids by start, then id, as the viewer lists them."""
+    return sorted(cases, key=lambda c: (str((cases[c] or {}).get("start_ts") or ""), c))
+
+
 def _run_step_segmentation(
     with_cases: list[dict[str, Any]],
     cases: dict[str, dict[str, Any]],
@@ -183,6 +189,9 @@ def _run_step_segmentation(
         e["event_id"]: e for e in with_cases
         if e.get("type") == "interaction" and e.get("event_id")
     }
+    # Contract C28: the steps as they were last saved, before they are drafted
+    # again (a viewer older than the contract may have edited a copy).
+    process_model.settle(existing_anno)
     auto_steps = auto_suggest_steps(
         with_cases, session_id=session_id_str,
         ignored_processes=_step_ignored_processes(existing_anno),
@@ -201,6 +210,12 @@ def _run_step_segmentation(
         print(f"[normalize] moved {restamped} analyst step(s) to the run "
               f"that holds them (their previous run id no longer exists)")
     existing_anno["steps"] = merged_steps
+    if process_model.has_model(existing_anno):
+        process_model.follow_analysis(existing_anno)
+    else:
+        kept = process_model.convert(existing_anno, _case_order(cases), interactions_by_id)
+        print(f"[normalize] {len(existing_anno['process_steps'])} process step(s) from "
+              f"{len(merged_steps)} step(s); {kept['notes']} differing text(s) kept as notes")
     write_annotations(session_folder, existing_anno, staging)
     print(f"[normalize] drafted {len(auto_steps)} step(s) "
           f"({len(merged_steps)} total after merge)")
@@ -261,7 +276,7 @@ def _visible_steps(existing_anno: dict) -> list[dict[str, Any]]:
 # 2026-09-26): `pdd_data`, `pdd_time` and `steps_signature` are cut.
 # 6: drafts are named from their fields, a sign-in is left out, a browser
 # page is named by its address, and the map is also laid out for the screen.
-ANALYSIS_FORMAT = 6
+ANALYSIS_FORMAT = 7
 
 
 def _run_stats(

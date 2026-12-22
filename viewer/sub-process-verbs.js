@@ -317,6 +317,7 @@ function draftSubSteps(parent, interactionsById, opts) {
       case_id: parent && parent.case_id != null ? parent.case_id : null,
       name,
       description: a.description,
+      draft_description: a.description,
       time_range: { start, end },
       evidence: {
         interaction_event_ids: a.events.map((ev) => ev.event_id),
@@ -631,15 +632,19 @@ function _written(step, interactionsById) {
 /* What a dissolve of `node` at level `path` takes away: a group gives every
    sub-step back, an opened step drops its sub-steps at every depth, with the
    descriptions the analyst wrote on them and their flow (their conditions
-   and links). { occurrences, groups, opened, subSteps, descriptions, flow } */
+   and links), each once for a step however often it was done (C28).
+   { occurrences, groups, opened, subSteps, descriptions, flow } */
 function dissolveLoss(transactions, path, node, interactionsById) {
   const out = { occurrences: 0, groups: 0, opened: 0, subSteps: 0, descriptions: 0, flow: 0 };
+  const said = new Set();
   for (const s of _dissolveTargets(transactions, path, node)) {
     out.occurrences++;
     if (s.group === true) { out.groups++; continue; }
     out.opened++;
     for (const d of SPM.descendants(s)) {
       out.subSteps++;
+      if (d.process_step && said.has(d.process_step)) continue;
+      if (d.process_step) said.add(d.process_step);
       if (_written(d, interactionsById)) out.descriptions++;
       if (StepFlow.onlyWhen(d)) out.flow++;
       out.flow += StepFlow.links(d).length;

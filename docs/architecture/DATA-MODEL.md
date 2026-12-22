@@ -105,9 +105,10 @@ survives every re-analysis.
 
 | Key | Written by | Holds |
 |---|---|---|
-| `steps[]` | pipeline (drafts), viewer (analyst edits) | The step entities (below) |
-| `pattern_run` | viewer | The run confirmed as the reference, and the draft-fix counts (contract C3) |
-| `opened_runs[]` | viewer | The case ids of the other runs opened in Steps once the reference run was confirmed; the Checklist ticks *Review the other transactions* when every one is there |
+| `process_steps[]` | both, by one rule | The steps of the process, each once: name, description, system, who does it, flow, information, exceptions (contract C28, [ADR-0030](../adr/0030-process-steps-stored-once.md)) |
+| `steps[]` | pipeline (drafts), viewer (analyst edits) | The times the steps were done, each with its entry (`process_step`) and a copy of its fields (below) |
+| `pattern_run` | viewer | The transaction that gives the order (absent: the first with a step), and the draft-fix counts (contract C3) |
+| `opened_runs[]` | viewer | The case ids of the other runs opened in Steps once every step was checked; the Checklist ticks *Review the other transactions* when every one is there |
 | `document` | viewer | The PDD's document fields: title, request (optional, 2.0.1: Document control's Request, which falls back to the capture's), purpose, scope, trigger, result, contacts, business rules, exceptions, effort (the volume and effort), improvement, notes (C6) |
 | `marker_edits[]` | viewer | Rename, re-time, delete or insert a run marker; replayed on a derived stream, the raw marker stays |
 | `reference_maps[]` | viewer | The editable map copies and which one the PDD uses as As-Is or To-Be; the `.bpmn` files live in `derived_maps/`. Each row keeps the signature of the maps its steps drew (`forked_from_steps`, lane FX2), so the app says when the steps changed after the copy was made |
@@ -140,7 +141,7 @@ exits 2 without writing anything.
 | State | Set by | Survives re-analysis |
 |---|---|---|
 | `auto_suggested` | the drafting rule | No: replaced by the next drafts |
-| `confirmed` | Confirm transaction, on a draft left unchanged | Yes |
+| `confirmed` | Mark as checked, on a draft left unchanged | Yes |
 | `edited` | the analyst changed a draft (rename, merge, split, its flow) | Yes |
 | `manually_authored` | the analyst added a step | Yes |
 | `hidden` | the analyst hid a step | Yes, so a hidden draft never comes back |

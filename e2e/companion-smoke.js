@@ -476,7 +476,7 @@ function xlsxRows(files, sheetName) {
     await shotMenu("file");
     await page.waitForFunction(() => ((require("./state.js").getSession().annotations.analyst_screenshots) || []).length === 1, null, { timeout: T });
     await app.evaluate(({ clipboard, nativeImage }, p) => clipboard.writeImage(nativeImage.createFromPath(p)), PNG_B);
-    await page.click("#step-detail .step-state");
+    await page.locator("#step-detail .step-lead").first().click({ timeout: T });
     await page.keyboard.press("Control+V");
     await page.waitForFunction(() => ((require("./state.js").getSession().annotations.analyst_screenshots) || []).length === 2, null, { timeout: T });
     const shots = (await session()).anno.analyst_screenshots;
@@ -547,7 +547,7 @@ function xlsxRows(files, sheetName) {
     await page.locator('#step-detail .step-shot-card[data-ref="' + third.id + '"] [data-shot-act="remove"]').click({ timeout: T });
     await page.waitForFunction(() => ((require("./state.js").getSession().annotations.analyst_screenshots) || []).length === 2, null, { timeout: T });
     d.removed = { entry: (await session()).anno.analyst_screenshots.some((x) => x.id === third.id), file: fs.existsSync(file) };
-    await page.click("#step-detail .step-state");
+    await page.locator("#step-detail-title").click({ timeout: T });
     await page.keyboard.press("Control+Z");
     await page.waitForFunction(() => ((require("./state.js").getSession().annotations.analyst_screenshots) || []).length === 3, null, { timeout: T });
     d.undone = { entry: true, file: fs.existsSync(file) };
@@ -1795,10 +1795,10 @@ function xlsxRows(files, sheetName) {
         TT.tabs[0] === "Steps (5)",
       JSON.stringify(G.err ? G : { pasted: P2, oneLeft: O1.hint, timed: TT }));
     const o2 = G.open2 || {}, f1 = G.first || {}, la = G.last || {};
-    record("(G3) lane PANE item 3: Down then Enter opens the second step in place (Step 2 of 5), the step panel closed and the video still paused; Previous opens the first (Previous disabled there), Next disabled on the last, each with its tooltip; Split..., Merge with next, Hide step under it; Escape goes back to the list, the focus on the row it was opened from (the second); Open in Steps selects the step in Steps",
-      !G.err && G.down === (TT.rows[1] || {}).id && o2.id === G.down && o2.pos === "Step 2 of 5" && o2.prev === null && o2.next === null && o2.panel && o2.video &&
-        f1.pos === "Step 1 of 5" && f1.prev === "true" && f1.prevTitle === "Opens the step before this one." && f1.nextTitle === "Opens the step after this one." &&
-        la.pos === "Step 5 of 5" && la.next === "true" && la.steps === "Open in Steps" &&
+    record("(G3) lane PANE item 3: Down then Enter opens the second step in place (Step 2, its number in the PDD), the step panel closed and the video still paused; Previous opens the first (Previous disabled there), Next disabled on the last, each with its tooltip; Split..., Merge with next, Hide step under it; Escape goes back to the list, the focus on the row it was opened from (the second); Open in Steps selects the step in Steps",
+      !G.err && G.down === (TT.rows[1] || {}).id && o2.id === G.down && o2.pos === "Step 2" && o2.prev === null && o2.next === null && o2.panel && o2.video &&
+        f1.pos === "Step 1" && f1.prev === "true" && f1.prevTitle === "Opens the step before this one." && f1.nextTitle === "Opens the step after this one." &&
+        la.pos === "Step 5" && la.next === "true" && la.steps === "Open in Steps" &&
         la.stepsTitle === "Opens this step in Steps." &&
         JSON.stringify(o2.verbs.slice(0, 3).map((v) => v.replace(" (off)", ""))) === '["Split…","Merge with next","Hide step"]' &&
         G.escaped.focus === o2.id && !!G.inSteps && G.inSteps.sel === la.id,

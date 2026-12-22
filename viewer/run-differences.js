@@ -68,7 +68,6 @@ const PATTERN_REFERENCE = "the pattern run";
    this transaction after ..."). The shared golden (with pdd_export._differences,
    its pipeline half) keeps PATTERN_REFERENCE and "run" (the defaults below);
    the PDD words the same items for its reader (pdd_export._variation_lines). */
-const REFERENCE_RUN = "the reference transaction";
 const RUN_UNIT = "transaction";
 
 /* A list of draft keys: a non-empty array of non-empty strings, else null. */
@@ -355,7 +354,9 @@ const COUNTED = new Set(["extra", "order", "skipped", "repeated"]);
    under a condition), then the steps the run did more often than the
    reference, in run order. `text` is the line pdd_export._differences
    writes; opts.reference names the reference in a Skipped line ("the pattern run" by
-   default; the Steps level passes REFERENCE_RUN) and opts.unit what a run is
+   default; the Steps level passes the transaction's title), opts.numbers (a
+   Map of step_id) gives a step its number in the process instead of its
+   place in the reference, and opts.unit what a run is
    called in the other lines ("run" by default; the Steps level passes
    RUN_UNIT). opts.leftOut: the run's stretches left out of the analysis
    (leftOutStretches), opts.originMs when the recording started, opts.at the
@@ -400,7 +401,7 @@ function differences(refSteps, runSteps, opts) {
         text: "Not done: " + name + " (only when " + _clause(condition) + ")." });
     } else {
       out.push({ kind: "skipped", name, number: index + 1,
-        text: "Skipped: " + name + " (step " + (index + 1) + " of " + reference + ")." });
+        text: _skippedText(name, step, index, reference, opts) });
     }
   }
   const patCount = _keyCounts(ref), runCount = _keyCounts(units);
@@ -436,6 +437,11 @@ function _unitIds(unit) {
              the nearest earlier reference step the run did.
    `text` is the line `differences` writes for it. Same opts; a stretch left
    out of the analysis is the caller's one line (leftOutText). */
+function _skippedText(name, step, index, reference, opts) {
+  const n = opts && opts.numbers instanceof Map ? opts.numbers.get(step.step_id) : null;
+  return "Skipped: " + name + " (step " + (n || (index + 1) + " of " + reference) + ").";
+}
+
 function rowMarks(refSteps, runSteps, opts) {
   const reference = (opts && opts.reference) || PATTERN_REFERENCE;
   const unit = (opts && opts.unit) || "run";
@@ -481,7 +487,7 @@ function rowMarks(refSteps, runSteps, opts) {
     const condition = _conditionOf(ref, key);
     ghosts.push(condition
       ? { after, kind: "not_done", name, text: "Not done: " + name + " (only when " + _clause(condition) + ")." }
-      : { after, kind: "skipped", name, text: "Skipped: " + name + " (step " + (index + 1) + " of " + reference + ")." });
+      : { after, kind: "skipped", name, text: _skippedText(name, step, index, reference, opts) });
   });
   return { marks, ghosts };
 }
@@ -499,7 +505,7 @@ function isDifference(d) {
 }
 
 module.exports = {
-  PATTERN_REFERENCE, REFERENCE_RUN, RUN_UNIT,
+  PATTERN_REFERENCE, RUN_UNIT,
   stepKeys, mergeKey, alignKey, stepName, collapseToReference, namedAlike, firstOccurrences, commonOrder, differences, rowMarks,
   leftOutStretches, leftOutText, differenceCount, isDifference, isoMs: _ms,
 };

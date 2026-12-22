@@ -438,15 +438,13 @@ def test_the_document_says_transaction_and_project_never_run_or_session():
     # transactions and the project folder, in the new words.
     for sentence in (
             "Transactions recorded | 2", "Project folder | ",
-            "The steps as done in Transaction 1: Order 1, the reference transaction.",
-            "The steps of the process, in order. Transaction 1: Order 1 is the reference transaction. "
-            "Step 2 is done only in another transaction.",
-            "Transaction 2: Order 2, the reference transaction, has no steps. The steps are shown as done in "
+            "The steps of the process, in order.",
+            "The steps of the process, in order. Transaction 1: Order 1 did not do step 2.",
+            "Transaction 2: Order 2 has no steps. The steps are shown as done in "
             "Transaction 1: Order 1.",
             "in 2 of 2 transactions", "Transaction 1 at 0:01",
             "Each step and the steps that followed it in the transactions:",
             "The map file is process_map_step.bpmn in the project folder.",
-            "Transaction 2: Order 2 (the reference transaction)",
             "Transactions were not marked in this recording, so every step is listed in time order.",
             "Only one transaction was recorded.",
             "None of the recorded transactions has steps, so the transactions cannot be compared.",
@@ -613,8 +611,7 @@ def test_the_reference_run_is_the_detailed_process():
         return
     blocks, steps = _steps_section()
     assert steps[:2] == ["The process runs through Contoso CRM, Outlook and Excel.",
-                         "The steps of the process, in order. Transaction 1: Order 1 is the reference transaction. "
-                         "Step 2 is done only in another transaction."]
+                         "The steps of the process, in order. Transaction 1: Order 1 did not do step 2."]
     assert [t for k, t in blocks if k == "Heading 3"] == [
         "Step 1: Look up the order", "Step 2: Sheet - Log: Save", "Step 3: CRM - Orders: Save",
         "Step 4: Mail - Compose: Send"]
@@ -627,10 +624,9 @@ def test_a_chosen_reference_run_and_its_draft_status_line():
     def choose_run_2(a):
         a["pattern_run"] = {"case_id": R2}
     blocks, steps = _steps_section(choose_run_2)
-    assert steps[1] == ("The steps of the process, in order. Transaction 2: Order 2 is the reference "
-                        "transaction. Step 4 is done only in another transaction.")
-    # Only the reference transaction is confirmed, so the line counts its steps.
-    assert steps[2] == "The analyst has not yet confirmed the reference transaction's 3 steps."
+    assert steps[1] == "The steps of the process, in order. Transaction 2: Order 2 did not do step 4."
+    # C28: every printed step counts, whichever transaction it is taken from.
+    assert steps[2] == "The analyst has not yet checked 3 of these 4 steps."
     assert [t for k, t in blocks if k == "Heading 3"] == [
         "Step 1: Look up the order", "Step 2: Sheet - Log: Save", "Step 3: CRM - Orders: Save",
         "Step 4: Mail - Compose: Send"]
@@ -645,7 +641,7 @@ def test_without_a_valid_choice_the_first_run_with_steps_is_the_reference():
     def unknown_run(a):
         a["pattern_run"] = {"case_id": "no-such-run"}
     blocks, steps = _steps_section(unknown_run)
-    assert steps[1].startswith("The steps of the process, in order. Transaction 1: Order 1 is the reference")
+    assert steps[1].startswith("The steps of the process, in order. Transaction 1: Order 1 did not do")
 
     def run_1_all_hidden(a):
         del a["pattern_run"]
@@ -653,7 +649,7 @@ def test_without_a_valid_choice_the_first_run_with_steps_is_the_reference():
             if st["case_id"] == R1:
                 st["state"] = "hidden"
     blocks, steps = _steps_section(run_1_all_hidden)
-    assert steps[1] == "The steps as done in Transaction 2: Order 2, the reference transaction."
+    assert steps[1] == "The steps of the process, in order."
 
 
 def test_without_runs_every_visible_step_is_listed_in_time_order():
@@ -908,7 +904,7 @@ def test_an_order_change_a_repeat_and_a_run_without_differences():
         "transactions.",
         "Mail - Compose: Send is not done here (it is done in 2 of 3 transactions).",
         "CRM - Orders: Save is done 2 times here.",
-        "No differences from the reference transaction: Transaction 3: Order 3.",
+        "No differences from Transaction 1: Order 1: Transaction 3: Order 3.",
     ]
 
 
@@ -1078,15 +1074,13 @@ def test_a_label_that_only_repeats_the_transactions_name_is_not_printed():
     stats["case_stats"][1]["label"] = "transaction 2"
     blocks = _blocks_of(manifest, annotations, stats, analysis, events)
     assert _section(blocks, "3.2 Process steps")[1] == (
-        "The steps of the process, in order. Transaction 1 is the reference transaction. "
-        "Step 2 is done only in another transaction.")
+        "The steps of the process, in order. Transaction 1 did not do step 2.")
     assert _section(blocks, "4.1 Differences between transactions")[0] == "Transaction 2"
     stats["case_stats"][0]["label"] = "Transaction 2"
     stats["case_stats"][1]["label"] = "Run 1"
     blocks = _blocks_of(manifest, annotations, stats, analysis, events)
     assert _section(blocks, "3.2 Process steps")[1] == (
-        "The steps of the process, in order. Transaction 1: Transaction 2 is the reference transaction. "
-        "Step 2 is done only in another transaction.")
+        "The steps of the process, in order. Transaction 1: Transaction 2 did not do step 2.")
     assert _section(blocks, "4.1 Differences between transactions")[0] == "Transaction 2: Run 1"
 
 
@@ -1658,7 +1652,7 @@ def test_a_chapter_prints_its_map_then_the_reference_transactions_first_visit():
         "Click Save (1 of 2 transactions)",
         "Check stock | Click Save (1 of 2 transactions)",
         "Click Save | End (2 of 2 transactions)",
-        "The analyst has not yet confirmed 2 of these 3 steps."]
+        "The analyst has not yet checked 2 of these 3 steps."]
     one = chapter.index("Step 3.1: Enter the order number")
     assert chapter[one + 1:one + 3] == [
         "Contoso CRM, Orders · in 2 of 2 transactions · Transaction 1 at 0:04",
@@ -1742,8 +1736,9 @@ def test_a_sub_process_the_reference_did_not_open_prints_the_steps_of_the_one_th
         "Start | Enter the order number (1 of 1 transaction)",
         "Enter the order number | Click Save (1 of 1 transaction)",
         "Click Save | End (1 of 1 transaction)",
-        "The reference transaction did none of these steps. They are shown as done in "
+        "Transaction 1: Order 1 did none of these steps. They are shown as done in "
         "Transaction 2: Order 2.",
+        "The analyst has not yet checked these 2 steps.",
         "Step 3.1: Enter the order number",
         "Contoso CRM, Orders \u00b7 in 1 of 1 transaction \u00b7 Transaction 2 at 1:09",
         "Information: Order number.",
@@ -1843,7 +1838,7 @@ def test_the_map_pictures_manifest_gives_each_map_its_picture():
     assert orientation.count(WD_ORIENT.LANDSCAPE) == 2
     assert _numbered(blocks) == OUTLINE[:_CHAPTERS_AT] + _CHAPTERS + OUTLINE[_CHAPTERS_AT:]
     # The chapter's picture takes its map's place; its steps follow.
-    assert _section(blocks, _CHAPTERS[0])[0] == "The analyst has not yet confirmed 2 of these 3 steps."
+    assert _section(blocks, _CHAPTERS[0])[0] == "The analyst has not yet checked 2 of these 3 steps."
     assert _section(blocks, _CHAPTERS[1])[:2] == [
         "Each step and the steps that followed it in the transactions:", "Step | Followed by"]
 

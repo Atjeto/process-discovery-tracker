@@ -93,19 +93,20 @@ test("buildRuns: zero, one and many steps", () => {
 
 /* ---- status and chips ------------------------------------------------------ */
 
-test("runStatus: Draft while a visible step is a draft; Confirmed when every visible step is an analyst state", () => {
-  assert.equal(RM.runStatus([{ state: "auto_suggested" }, { state: "edited" }]), "draft");
-  assert.equal(RM.runStatus([{ state: "auto_matched" }]), "draft", "the legacy auto state is a draft");
-  assert.equal(RM.runStatus([{ state: "confirmed" }, { state: "edited" }, { state: "manually_authored" }]), "confirmed");
-  assert.equal(RM.runStatus([{ state: "confirmed" }, { state: "hidden" }]), "confirmed", "hidden steps do not count");
-  assert.equal(RM.runStatus([{ state: "hidden" }, { state: "hidden" }]), "empty");
-  assert.equal(RM.runStatus([]), "empty");
-  assert.equal(RM.STATUS_LABELS.draft, "Draft");
+test("checkedTest (C28): changed, added or marked as checked, in any transaction", () => {
+  const list = [{ step_id: "a", process_step: "P1", state: "auto_suggested" },
+    { step_id: "b", process_step: "P2", state: "auto_matched", sub_steps: [{ step_id: "b1", process_step: "P3", state: "auto_suggested" }] },
+    { step_id: "c", process_step: "P1", state: "confirmed" }, { step_id: "d", state: "edited" },
+    { step_id: "e", state: "auto_suggested" }, { step_id: "f", process_step: "P2", state: "hidden", _prev_state: "confirmed" }];
+  const ok = RM.checkedTest(list);
+  assert.deepEqual([list[0], list[1], list[1].sub_steps[0], list[2], list[3], list[4]].map(ok), [true, false, false, true, true, false]);
 });
 
-test("stepChip: Draft, Confirmed, Edited, Added, Hidden", () => {
-  assert.deepEqual(["auto_suggested", "confirmed", "edited", "manually_authored", "hidden", "auto_matched"]
-    .map((s) => RM.stepChip(s).label), ["Draft", "Confirmed", "Edited", "Added", "Hidden", "Draft"]);
+test("stepChip: one mark for a step nobody checked, one for a hidden one, none else", () => {
+  assert.equal(RM.stepChip({ state: "auto_suggested" }, false).label, "Not checked");
+  assert.equal(RM.stepChip({ state: "auto_suggested" }, true), null, "checked in another transaction");
+  assert.equal(RM.stepChip({ state: "edited" }, true), null);
+  assert.equal(RM.stepChip({ state: "hidden" }, false).label, "Hidden");
 });
 
 /* ---- containment and groups ------------------------------------------------ */
@@ -188,47 +189,36 @@ test("recordFix: an inverse never goes below zero and never creates the record",
   assert.equal(anno.pattern_run.draft_fixes.add, 0);
 });
 
-test("recordFix: nothing is counted once the pattern run is confirmed", () => {
+test("recordFix: nothing is counted once every step was checked", () => {
   const anno = { steps: steps() };
   const { runs } = RM.buildRuns(STATS, anno.steps);
   RM.recordFix(anno, runs, "c1", "merge");
-  RM.confirmRun(anno, runs, "c1", "2026-09-23T10:00:00.000Z");
+  RM.markChecked(anno, runs, runs[0].members, true, "2026-09-23T10:00:00.000Z");
   assert.equal(RM.recordFix(anno, runs, "c1", "merge"), false);
   assert.equal(anno.pattern_run.draft_fixes.merge, 1);
 });
 
-test("usePattern: another run becomes the pattern with fresh counters; choosing the pattern again keeps them", () => {
+test("designatePattern: fresh counters and the run's drafted-step count", () => {
   const anno = { steps: steps() };
   const { runs } = RM.buildRuns(STATS, anno.steps);
-  RM.recordFix(anno, runs, "c1", "merge");
-  RM.usePattern(anno, runs, "c1");
-  assert.equal(anno.pattern_run.draft_fixes.merge, 1, "the current pattern keeps its count");
-  RM.usePattern(anno, runs, "c2");
+  RM.designatePattern(anno, runs[1]);
   assert.deepEqual(anno.pattern_run, {
     case_id: "c2", confirmed_at: null, draft_fixes: RM.emptyFixes(), drafted_steps: 2,
   });
-  assert.equal(RM.usePattern(anno, runs, "nope"), null);
 });
 
-test("confirmRun: the run's drafts become confirmed, nothing else changes; the pattern gets confirmed_at", () => {
+test("markChecked: drafts become confirmed, nothing else changes; the record closes when no step is left", () => {
   const anno = { steps: steps() };
   const { runs } = RM.buildRuns(STATS, anno.steps);
-  const r = RM.confirmRun(anno, runs, "c1", "2026-09-23T10:00:00.000Z");
-  assert.deepEqual(r, { converted: 2, patternConfirmed: true });
-  const st = Object.fromEntries(anno.steps.map((s) => [s.step_id, s.state]));
-  assert.deepEqual(st, { a3: "confirmed", a1: "confirmed", a2: "hidden", b1: "edited", b2: "confirmed",
-    x1: "auto_suggested", x2: "auto_suggested" });
+  const by = (id) => anno.steps.find((s) => s.step_id === id);
+  assert.equal(RM.markChecked(anno, runs, [by("a3")], false, "2026-09-23T09:00:00.000Z"), 1);
+  assert.equal(anno.pattern_run, undefined, "steps are left: nothing is recorded");
+  assert.equal(RM.markChecked(anno, runs, anno.steps, true, "2026-09-23T10:00:00.000Z"), 3);
+  assert.deepEqual(Object.fromEntries(anno.steps.map((s) => [s.step_id, s.state])), { a3: "confirmed", a1: "confirmed",
+    a2: "hidden", b1: "edited", b2: "confirmed", x1: "confirmed", x2: "confirmed" });
   assert.equal(anno.pattern_run.confirmed_at, "2026-09-23T10:00:00.000Z");
-  RM.confirmRun(anno, runs, "c1", "2026-09-24T00:00:00.000Z");
-  assert.equal(anno.pattern_run.confirmed_at, "2026-09-23T10:00:00.000Z", "confirming again keeps the first time");
-});
-
-test("confirmRun on a run that is not the pattern leaves pattern_run alone", () => {
-  const anno = { steps: steps().concat([step("b3", "c2", "02:40", "02:50")]) };
-  const { runs } = RM.buildRuns(STATS, anno.steps);
-  const r = RM.confirmRun(anno, runs, "c2", "2026-09-23T10:00:00.000Z");
-  assert.deepEqual(r, { converted: 1, patternConfirmed: false });
-  assert.equal(anno.pattern_run, undefined);
+  RM.markChecked(anno, runs, anno.steps, true, "2026-09-24T00:00:00.000Z");
+  assert.equal(anno.pattern_run.confirmed_at, "2026-09-23T10:00:00.000Z", "the first time is kept");
 });
 
 /* ---- the probe line --------------------------------------------------------- */
@@ -249,7 +239,7 @@ test("probeLine: without draft_summary it falls back to the count stored when th
   const anno = { steps: steps() };
   const noSummary = { case_stats: STATS.case_stats, meta: {} };
   const { runs } = RM.buildRuns(noSummary, anno.steps);
-  RM.usePattern(anno, runs, "c2");
+  RM.designatePattern(anno, runs[1]);
   const p = RM.probeLine(noSummary, runs, runs[1], anno.pattern_run);
   assert.equal(p.source, "designation");
   assert.equal(p.text, "Transaction 2: 2 drafted steps, 0 boundary fixes (merge 0, split 0, add 0, hide 0)");
@@ -324,49 +314,21 @@ test("dropDraftIdentity: a merged or split step loses draft_key, draft_keys, nam
   assert.deepEqual(named, { step_id: "n", name: "Create order (split 1)" }, "C21: a split or merged step is not named from the library any more");
 });
 
-/* ---- Reopen run (item 4) ------------------------------------------------------------ */
+/* ---- Mark as not checked (C28) ------------------------------------------------------ */
 
-test("reopenRun: confirmed steps are drafts again, edited and added ones keep their state; the pattern loses confirmed_at, not its counts", () => {
-  const anno = { steps: steps().concat([
-    step("a4", "c1", "00:52", "00:55", { state: "manually_authored" }),
-    step("a5", "c1", "00:56", "00:58", { state: "hidden", _prev_state: "auto_suggested" }),
-    step("a6", "c1", "00:58", "00:59"),
-  ]) };
-  const { runs } = RM.buildRuns(STATS, anno.steps);
-  RM.recordFix(anno, runs, "c1", "merge");
-  anno.steps.find((s) => s.step_id === "a3").state = "edited";
-  RM.confirmRun(anno, runs, "c1", "2026-09-23T10:00:00.000Z");
-  anno.steps.find((s) => s.step_id === "a1").state = "hidden";
-  anno.steps.find((s) => s.step_id === "a1")._prev_state = "confirmed";
-  const before = JSON.stringify(anno.pattern_run.draft_fixes);
-  const { runs: runs2 } = RM.buildRuns(STATS, anno.steps);
-  assert.equal(RM.canReopen(runs2[0], anno.pattern_run, true), true);
-  const r = RM.reopenRun(anno, runs2, "c1");
-  assert.deepEqual(r, { reopened: 1, patternReopened: true });
-  const by = Object.fromEntries(anno.steps.map((s) => [s.step_id, s]));
-  assert.equal(by.a6.state, "auto_suggested", "the confirmed draft is a draft again");
-  assert.equal(by.a5.state, "hidden");
-  assert.equal(by.a1._prev_state, "auto_suggested", "a hidden confirmed step unhides as a draft");
-  assert.equal(by.a3.state, "edited");
-  assert.equal(by.a4.state, "manually_authored");
-  assert.equal(by.a2.state, "hidden");
+test("markUnchecked: a step that was only marked is a draft again, in every transaction, and the record opens; a changed one stays", () => {
+  const P = (id, state) => ({ step_id: id, process_step: "P1", name: "Save", state });
+  const anno = { steps: [P("a", "confirmed"), P("b", "auto_suggested"), P("c", "confirmed"), { step_id: "d", process_step: "P2", state: "confirmed" }],
+    pattern_run: { case_id: "c1", confirmed_at: "2026-09-23T10:00:00.000Z", draft_fixes: { merge: 2, split: 0, add: 0, drop: 0 } } };
+  assert.equal(RM.canUncheck(anno.steps, anno.steps[1]), true, "from any of its times");
+  assert.equal(RM.markUnchecked(anno, anno.steps[1]), true);
+  assert.deepEqual(anno.steps.map((s) => s.state), ["auto_suggested", "auto_suggested", "auto_suggested", "confirmed"]);
   assert.equal(anno.pattern_run.confirmed_at, null);
-  assert.equal(JSON.stringify(anno.pattern_run.draft_fixes), before, "the draft-fix counts are kept");
-  assert.equal(RM.recordFix(anno, runs2, "c1", "split"), true, "the reopened pattern counts fixes again");
-});
-
-test("reopenRun on another run turns its confirmed steps back and leaves pattern_run alone; canReopen needs confirmed steps", () => {
-  const anno = { steps: steps() };
-  const { runs } = RM.buildRuns(STATS, anno.steps);
-  assert.equal(RM.canReopen(runs[1], null, false), true, "run 2 reads Confirmed and has a confirmed step");
-  const r = RM.reopenRun(anno, runs, "c2");
-  assert.deepEqual(r, { reopened: 1, patternReopened: false });
-  assert.equal(anno.steps.find((s) => s.step_id === "b2").state, "auto_suggested");
-  assert.equal(anno.steps.find((s) => s.step_id === "b1").state, "edited");
-  assert.equal(anno.pattern_run, undefined);
-  const edited = RM.buildRuns(STATS, [step("e", "c2", "02:00", "02:10", { state: "edited" })]).runs[1];
-  assert.equal(RM.canReopen(edited, null, false), false, "nothing confirmed to turn back");
-  assert.equal(RM.canReopen(runs[0], { confirmed_at: null }, true), false, "an unconfirmed pattern run");
+  assert.equal(anno.pattern_run.draft_fixes.merge, 2, "the counts are kept");
+  assert.equal(RM.canUncheck(anno.steps, anno.steps[0]), false, "nothing to take back");
+  anno.steps[0].state = "confirmed"; anno.steps[2].state = "edited";
+  assert.equal(RM.markUnchecked(anno, anno.steps[0]), false, "the analyst wrote on it");
+  assert.equal(anno.steps[0].state, "confirmed");
 });
 
 /* ---- carried boundary fixes (item 2) and merged draft keys (item 1) --------------- */
@@ -434,47 +396,15 @@ function nested() {
   return list;
 }
 
-test("C19 runStatus, holdsDraft and patternConfirmed: a transaction reads confirmed only when no visible level holds a draft", () => {
-  const list = nested();
-  const { runs } = RM.buildRuns(STATS, list);
-  const c1 = runs.find((r) => r.caseId === "c1");
-  list.find((s) => s.step_id === "a3").state = "confirmed";
-  assert.equal(RM.runStatus(c1.members), "draft", "the sub-steps are drafts");
-  assert.equal(RM.holdsDraft(c1.members), true);
-  for (const id of ["s1", "q1"]) RM.visibleTree(list).find((s) => s.step_id === id).state = "confirmed";
-  assert.equal(RM.runStatus(c1.members), "confirmed", "the draft under a hidden step does not count");
-  assert.equal(RM.holdsDraft(c1.members), false);
-  assert.ok(!RM.visibleTree(list).some((s) => s.step_id === "h1"), "a hidden step's sub-steps are not visible");
-  const rec = { case_id: "c1", confirmed_at: "2026-09-24T10:00:00Z" };
-  assert.equal(RM.patternConfirmed(rec, c1), true);
-  RM.visibleTree(list).find((s) => s.step_id === "q1").state = "auto_suggested";
-  assert.equal(RM.patternConfirmed(rec, c1), false, "a draft at any level: it reads Draft again");
-  assert.equal(RM.patternConfirmed({ case_id: "c1", confirmed_at: null }, c1), false);
-  // The main level reads its record, as before sub-processes.
-  RM.visibleTree(list).find((s) => s.step_id === "q1").state = "confirmed";
-  list.find((s) => s.step_id === "a3").state = "auto_suggested";
-  assert.equal(RM.patternConfirmed(rec, c1), true, "a draft at the main level leaves the record as it reads");
-});
-
-test("C19 confirmRun and reopenRun cascade to every level of the transaction", () => {
+test("C19 markChecked and visibleTree: the steps under a hidden step are not visible; a sub-step is marked like any other", () => {
   const anno = { steps: nested() };
   const { runs } = RM.buildRuns(STATS, anno.steps);
-  const r = RM.confirmRun(anno, runs, "c1", "2026-09-24T10:00:00Z");
-  const all = () => {
-    const out = {};
-    const walk = (l) => { for (const s of l) { out[s.step_id] = s.state; if (s.sub_steps) walk(s.sub_steps); } };
-    walk(anno.steps);
-    return out;
-  };
-  assert.equal(r.converted, 4, "a3, s1, q1 and the draft under the hidden step, nothing of the other runs");
-  const st = all();
-  assert.deepEqual([st.a1, st.a3, st.s1, st.s2, st.q1, st.h1, st.a2], ["edited", "confirmed", "confirmed", "edited", "confirmed", "confirmed", "hidden"]);
-  assert.equal(st.x1, "auto_suggested");
-  assert.equal(RM.runStatus(runs.find((x) => x.caseId === "c1").members), "confirmed");
-  const back = RM.reopenRun(anno, runs, "c1");
-  assert.equal(back.reopened, 4);
-  const st2 = all();
-  assert.deepEqual([st2.a3, st2.s1, st2.s2, st2.q1, st2.h1], ["auto_suggested", "auto_suggested", "edited", "auto_suggested", "auto_suggested"]);
+  const seen = RM.visibleTree(anno.steps).filter((s) => s.case_id === "c1");
+  assert.ok(!seen.some((s) => s.step_id === "h1"));
+  assert.equal(RM.markChecked(anno, runs, seen, false, "2026-09-24T10:00:00Z"), 3, "a3, s1 and q1");
+  const ok = RM.checkedTest(anno.steps);
+  assert.ok(seen.every(ok));
+  assert.equal(anno.steps.find((s) => s.step_id === "a2").sub_steps[0].state, "auto_suggested");
 });
 
 test("C19 dropDraftIdentity: a merged or split sub-step is no longer one drafted action", () => {
@@ -482,7 +412,6 @@ test("C19 dropDraftIdentity: a merged or split sub-step is no longer one drafted
   assert.equal(s.action_key, undefined);
   assert.equal(s.name_source, undefined);
 });
-
 
 test("propagateMergedName: a merged step's new name reaches the same merge elsewhere that kept the old name", () => {
   const RM = require("./runs-model.js");

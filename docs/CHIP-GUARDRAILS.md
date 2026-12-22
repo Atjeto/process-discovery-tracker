@@ -332,9 +332,13 @@ menu's play item is *Play* (it read *Watch*).
   `require("./views/overview-view.js").missingOf(session)` (rule:
   `readiness.js`). A closed details keeps its links laid out: test their
   visibility with `checkVisibility()`, not `getClientRects()`.
-- Steps: `[data-act="confirm-run"]` and the draft status
-  (`.run-status-draft`) show only while the reference transaction holds a
-  drafted step at some level; Ctrl+Enter acts only where the button is.
+- Steps (contract C28): the line `#steps-check` (its `span` "8 steps, none
+  checked yet" or "3 steps not checked", `[data-act="next-unchecked"]` and
+  `[data-act="check-all"]`) shows
+  only while a step at some level is not checked, never read only;
+  Ctrl+Enter acts only where the button is. A step and its copies: an edit
+  to one occurrence reaches all of them at the save, so compare counts of
+  `annotations.process_steps`, not of `steps`.
 - The project line `#ov-summary`: in a hand-off opened read only its first
   line `#ov-handoff` ("Version 2, handed off <date> by <name> · Read only",
   what changed in its `title`);
@@ -587,10 +591,8 @@ menu's play item is *Play* (it read *Watch*).
   current `.crumb.crumb-here` and `#btn-dissolve-level`; the blocks are
   `#step-list .run-group.run-visit[data-case-id][data-visit]` (`data-visit`
   is `<case_id>#<n>`, n counting that transaction's visits from 0; titled
-  "Transaction 2" or "Transaction 2, again"), the reference transaction's
-  first visit `.pattern` with its badge, status and `[data-act="confirm-run"]`,
-  and once confirmed Undo confirm `.run-row [data-act="reopen-run"]` in its
-  head.
+  "Transaction 2" or "Transaction 2, again"), the visit that gives the
+  order `.pattern`.
 - The divider between the list `#steps-list-pane` and the step pane:
   `#steps-splitter` (`role="separator"`, `pane-splitter.js`; drag it, or
   focus it for Left, Right, Home and End; a double-click or Enter resets it;
@@ -599,12 +601,11 @@ menu's play item is *Play* (it read *Watch*).
   the panes stack).
 - The transactions `#step-list .run-group[data-case-id]`: the head
   `.run-row` (a click opens the transaction; a right-click opens
-  `#run-ctx-menu`: "Use as reference transaction" on another transaction,
-  the probe line `[data-act="copy-probe"]` on the confirmed reference
-  transaction); `.run-pattern-badge` (Reference),
-  `.run-status`; on the open, confirmed reference transaction Undo confirm
-  in the head, right after the status: `.run-row [data-act="reopen-run"]`
-  (`.run-undo-confirm`); `.run-actions [data-act="confirm-run"]`;
+  `#run-ctx-menu` with the probe line `[data-act="copy-probe"]` on the first
+  transaction once every step is checked, and no menu otherwise); a row's
+  number `.step-num` is the PDD's, its chip `.step-chip` only "Not checked"
+  (once some step is checked) or "Hidden"; the selected step's
+  `#btn-step-check` (Mark as checked);
   `.run-notes li[data-kind="left_out"]` (a stretch left out of the
   analysis, no difference); `.run-show-hidden`. 2.0.1: the differences are
   on the rows: `.step-row .step-diff.step-diff-<kind>` (`extra`, `order`,

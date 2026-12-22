@@ -110,7 +110,7 @@ test("analysisNeed: a recording with no stats.json or no analysis.json has no an
 
 test("analysisNeed (V2 item 10): the format number the pipeline writes tells an older analysis, not the keys it has", () => {
   const current = { stats: { meta: {} }, analysis: { format: R.ANALYSIS_FORMAT } };
-  assert.equal(R.ANALYSIS_FORMAT, 6, "6 since drafts are named from their fields and the map has a file for the screen");
+  assert.equal(R.ANALYSIS_FORMAT, 7, "7 since a project holds its process steps (C28)");
   assert.equal(R.analysisNeed(current), null, "control: today's analysis needs no run");
   assert.equal(R.analysisNeed({ stats: {}, analysis: { format: R.ANALYSIS_FORMAT + 1 } }), null, "a newer one is read as it is");
   assert.equal(R.analysisNeed({ stats: {}, analysis: { format: 1 } }), "stale");
@@ -119,7 +119,7 @@ test("analysisNeed (V2 item 10): the format number the pipeline writes tells an 
   assert.equal(R.analysisNeed({ stats: {}, analysis: { format: 4 } }), "stale", "one that still carries the PDD's rows too");
   assert.equal(R.analysisNeed({ stats: { meta: { draft_summary: { runs: 4 } } },
     analysis: { case_quality: { mode: "markers" }, stage_errors: [] } }), "stale", "every key of today, but no format: an older pipeline");
-  assert.equal(R.analysisNeed({ stats: {}, analysis: { format: "6" } }), null, "read as a number");
+  assert.equal(R.analysisNeed({ stats: {}, analysis: { format: "7" } }), null, "read as a number");
 });
 
 test("analysisNeed: the pipeline writes the same format number the viewer reads", () => {

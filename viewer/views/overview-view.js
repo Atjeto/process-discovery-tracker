@@ -6,7 +6,7 @@
  * a "project" wherever a person reads them; code and data keep run and
  * session. One column, top to bottom:
  *   1. the Checklist: the analyst path's acts, fitted to the project (a
- *      recording: mark the transactions, confirm the reference transaction,
+ *      recording: mark the transactions, check the steps,
  *      review the other transactions; a project made from a video or from
  *      nothing: add the steps, write the steps, and review the other
  *      transactions only with two or more; then, for both, write the
@@ -21,7 +21,7 @@
  *      one line that opens to the entries, each leading to where it is
  *      fixed; nothing while the list is empty.
  *   2. the project line: the project (or, once written, the document title),
- *      who recorded it, its transactions, the reference transaction's steps;
+ *      who recorded it, its transactions, the steps of the process;
  *      under it (plan D5) the video and the transcript, a row each with what
  *      it holds and its acts (Attach a video..., Replace the transcript...,
  *      and the rest, each named with its object); plus a warning
@@ -209,12 +209,12 @@ const PATH_STAGES = [
     title: "Add the steps on the Timeline (Add step, or S) or in Steps." },
   { key: "written", label: "Write the steps", recording: false,
     title: "Give each step a name of its own and a description." },
-  { key: "pattern", label: "Confirm the reference transaction", recording: true,
-    title: "Confirm the reference transaction's steps in Steps." },
+  { key: "pattern", label: "Check the steps", recording: true,
+    title: "Check the steps the recorder wrote, in Steps." },
   // Without a recording, listed only when the project has two or more
   // transactions: one has no other to review.
   { key: "review", label: "Review the other transactions",
-    title: "Open each transaction that differs from the reference one." },
+    title: "Open each transaction that differs from the first." },
   { key: "document", label: "Write the document",
     title: "Write the document fields on this page." },
   // Lane FX2: listed only while the As-Is map the PDD prints was made
@@ -251,14 +251,12 @@ function _stepWritten(s) {
      written:  every main-level step the PDD prints (the reference run's and
                those done only in another) has a name of its own and a
                description (no recording).
-     pattern:  the reference run is confirmed (pattern_run.confirmed_at) and
-               no level below its main one holds a draft (C19), or it has a
-               step and holds no draft at any level: nothing to confirm
-               (a recording).
+     pattern:  every step the PDD prints, at every level, has been checked
+               (contract C28: changed, added or marked as checked in some
+               transaction) (a recording).
      review:   every other run that differs from the reference run has been
                opened in Steps, where its differences show
-               (annotations.opened_runs; AD-28: the other runs are not
-               confirmed). Without a recording it is listed only with two or
+               (annotations.opened_runs; AD-28). Without a recording it is listed only with two or
                more runs.
      document: every document field that fills a PDD placeholder is written.
      handoff:  annotations.handoffs holds a version.
@@ -292,15 +290,15 @@ function pathState(sess) {
   const printed = pattern.run
     ? SPM.processSteps(runs.map((r, t) => ({ t, steps: r.visible })), runs.indexOf(pattern.run)).map((e) => e.step) : [];
   const unwritten = printed.filter((s) => !_stepWritten(s));
+  const unchecked = Readiness.uncheckedSteps(anno, runs, pattern.run);
   const handedOff = Handoff.latest(anno);
   const all = {
     runs: runs.length > 0,
     steps: (Array.isArray(anno.steps) ? anno.steps : []).some((s) => s && typeof s === "object" && s.state !== "hidden"),
     written: printed.length > 0 && !unwritten.length,
-    // Nothing to confirm is nothing owed: a reference run with a step and no
-    // draft at any level reads done without a Confirm click.
-    pattern: !!pattern.run && (RunsModel.patternConfirmed(pattern.record, pattern.run) ||
-      (pattern.run.visible.length > 0 && !RunsModel.holdsDraft(pattern.run.members))),
+    // Nothing to check is nothing owed: steps the analyst wrote or changed
+    // are checked without a click.
+    pattern: !!pattern.run && !unchecked.length,
     review: runs.length > 0 && !unopened.some((r) => differs.has(r.caseId)),
     document: doc.filled === doc.total,
     // Lane FX2: the As-Is map the PDD prints was made before the steps changed.
@@ -316,7 +314,7 @@ function pathState(sess) {
   const implicit = !!AC.implicitRunId(sess && sess.stats);
   return { recording, stages, done, next, ready: next === "handoff", runs, pattern: pattern.run, nextOther,
     nextDiffers: !!(nextOther && differs.has(nextOther.caseId)), differing, doc, asIsStale: !all.asis, implicit,
-    unwritten, refStepCount: printed.length, handedOff, video: _hasVideo(sess) };
+    unwritten, unchecked, refStepCount: printed.length, handedOff, video: _hasVideo(sess) };
 }
 
 /* Whether the project has a video to mark its steps on. */
@@ -346,14 +344,17 @@ function _nextAct(state) {
           (n === 1 ? "has no name of its own" : "have no name of their own") + " or no description." };
     }
     case "pattern":
-      return { button: state.pattern ? "Confirm " + state.pattern.title.toLowerCase() + " in Steps" : "Open the transactions in Steps",
-        title: "Opens Steps: fix the drafted steps' boundaries and names, then Confirm transaction." };
+      return { button: state.pattern ? "Check the steps in Steps" : "Open the transactions in Steps",
+        title: "Opens Steps: fix the steps' boundaries and names, or mark them as checked.",
+        say: state.unchecked.length ? _plural(state.unchecked.length, "step the recorder wrote has", "steps the recorder wrote have") +
+          " not been checked." : "" };
     case "review":
       // The review is owed only while a transaction that differs is not
       // opened yet, and the button opens one of those (lane FX1).
       return { button: "Review " + state.nextOther.title.toLowerCase() + " in Steps",
-        title: "Opens the transaction in Steps, with how it differs from the reference transaction.",
-        say: _plural(state.differing, "transaction differs", "transactions differ") + " from the reference transaction." };
+        title: "Opens the transaction in Steps, with what it did differently.",
+        say: _plural(state.differing, "transaction differs", "transactions differ") + " from " +
+          state.pattern.title.toLowerCase() + "." };
     case "document":
       return { button: "Write the document",
         title: "Opens the document fields." };
@@ -368,7 +369,7 @@ function _nextAct(state) {
 /* Lane W0 (plan 11.1): the next act as the top bar names it on the other
    levels, from the same stages and counts as the Checklist: "Next: " and the
    stage's label with its first letter in lower case, with the count of
-   Write the steps (the reference transaction's steps with a name of their
+   Write the steps (the steps with a name of their
    own and a description) and of Write the document (its counted fields).
    Null once nothing is left: every act done and a version handed off. */
 function nextActText(state) {
@@ -699,8 +700,7 @@ function _summaryLine(sess, state) {
     parts.push('<span data-summary="runs">' + (state.implicit ? AC.IMPLICIT_TRANSACTION
       : runs ? _plural(runs, "transaction", "transactions") : "No transactions") + "</span>");
     if (state.pattern) {
-      parts.push('<span data-summary="steps">' + _plural(state.pattern.visible.length, "step", "steps") +
-        " in " + escapeHtml(state.pattern.title.toLowerCase()) + "</span>");
+      parts.push('<span data-summary="steps">' + _plural(state.refStepCount, "step", "steps") + "</span>");
     }
   }
   // AD-30: the tooltip names the request (only when one was set), never as

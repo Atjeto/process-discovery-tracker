@@ -24,8 +24,8 @@
  *   - Dissolve both: the group from its step pane (nothing is lost, so no
  *     confirm) and the opened step from the breadcrumb (one confirm names
  *     the description written on a sub-step); Ctrl+Z restores each;
- *   - Confirm transaction confirms the reference transaction's drafts at
- *     every level; a new sub-process with drafts makes it read Draft again;
+ *   - Mark all as checked checks the steps at every level; a new sub-process
+ *     brings the line that counts the ones left back;
  *   - the step panel and the Timeline's steps lane follow the level (the
  *     occurrences of a sub-step in every visit, the panel opened by the
  *     editor's "in 4 of 4 transactions", lane D6, the project having no
@@ -254,10 +254,10 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
     const okLevel = !err && lv && JSON.stringify(lv.crumbs) === JSON.stringify(["Main process", SAVE]) && lv.dissolve &&
       lv.note === "" && lv.blocks.length === 4 &&
       lv.blocks.map((b) => b.title).join() === "Transaction 1,Transaction 2,Transaction 3,Transaction 4" &&
-      lv.blocks[0].open && lv.blocks[0].badge === "Reference" && lv.blocks[0].status === "Draft" &&
+      lv.blocks[0].open && lv.blocks.every((b) => !b.badge && !b.status) &&
       JSON.stringify(lv.blocks[0].rows) === JSON.stringify(ACTIONS) &&
       lv.blocks.slice(1).every((b) => !b.open && !b.badge && / · no differences$/.test(b.meta));
-    record("the list shows the new level: the breadcrumb (Main process, Save order) with Dissolve sub-process, one block per visit, the reference transaction's open and marked, the others with no differences",
+    record("the list shows the new level: the breadcrumb (Main process, Save order) with Dissolve sub-process, one block per visit, transaction 1's open, the others with no differences",
       okLevel, JSON.stringify(lv));
     if (!okLevel) await shot(page, "fail-subproc-level.png");
   }
@@ -422,15 +422,15 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
     if (!ok) await shot(page, "fail-subproc-dissolve.png");
   }
 
-  // ---- 6. Confirm transaction cascades ---------------------------------------
+  // ---- 6. Mark all as checked reaches every level (C28) ------------------------
   {
-    let err = null, status = null, again = null;
+    let err = null, again = null;
+    const line = () => page.evaluate(() => ((document.querySelector("#steps-check > span") || {}).textContent || "").trim());
     try {
       await openBlock(R1);
-      await page.locator('#step-list .run-group.open [data-act="confirm-run"]').click({ timeout: T });
+      await page.locator('#steps-check [data-act="check-all"]').click({ timeout: T });
       await waitDisk(ANNO, (a) => a.pattern_run && a.pattern_run.confirmed_at);
-      await page.waitForFunction(() => /Confirmed/.test((document.querySelector("#step-list .run-group.pattern .run-status") || {}).textContent || ""), null, { timeout: T });
-      status = "Confirmed";
+      await page.waitForSelector("#steps-check", { state: "detached", timeout: T });
     } catch (e) { err = errText(e); }
     const disk = readJson(ANNO);
     const t1 = opened(disk).find((s) => s.case_id === R1);
@@ -438,26 +438,26 @@ const groups = (anno) => (anno.steps || []).filter((s) => s.group === true);
     const t1Group = groups(disk).find((g) => g.case_id === R1);
     const okCascade = !err && t1 && t1.sub_steps.every((x) => x.state !== "auto_suggested") &&
       t1.sub_steps.filter((x) => x.state === "confirmed").length === 4 &&
-      t1Group && t1Group.sub_steps.every((x) => x.state === "confirmed") &&
+      // The group's first step was checked before: transaction 2's Check
+      // carries a link the analyst set, and it is the same step.
+      t1Group && t1Group.sub_steps.every((x) => groups(disk).some((g) => g.sub_steps.some((y) =>
+        y.process_step === x.process_step && ["confirmed", "edited"].includes(y.state)))) &&
       t2 && t2.sub_steps.some((x) => x.state === "auto_suggested");
-    record("Confirm transaction confirms the reference transaction's drafts at every level (the other transactions' stay drafts)",
-      okCascade, JSON.stringify({ err, status, t1: t1 && t1.sub_steps.map((x) => x.state), group: t1Group && t1Group.sub_steps.map((x) => x.state) }));
-    // A new sub-process drafted in the confirmed transaction: it reads Draft.
+    record("C28: Mark all as checked checks the steps of every level, each once (the times in the other transactions keep their state)",
+      okCascade, JSON.stringify({ err, t1: t1 && t1.sub_steps.map((x) => x.state), group: t1Group && t1Group.sub_steps.map((x) => x.state) }));
+    // A new sub-process drafts steps nobody checked: the line is back.
     try {
       await openRow("Excel - Order Tracking.xlsx: Save workbook").click({ timeout: T });
       await page.locator("#btn-step-make-sub").click({ timeout: T });
       await waitDisk(ANNO, (a) => (a.steps || []).some((s) => s.draft_key === K_EXCEL && Array.isArray(s.sub_steps)));
       await page.waitForSelector("#steps-crumbs:not([hidden])", { timeout: T });
-      const inside = await level();
+      again = { inside: await line() };
       await page.locator("#steps-crumbs button.crumb").first().click({ timeout: T });
       await page.waitForSelector("#steps-crumbs", { state: "hidden", timeout: T });
-      const outside = await level();
-      again = { inside: inside.blocks[0] && inside.blocks[0].status, outside: (outside.blocks.find((b) => b.badge) || {}).status,
-        confirm: await page.locator('#step-list .run-group.pattern [data-act="confirm-run"]').count() };
+      again.outside = await line();
     } catch (e) { err = errText(e); }
-    const okDraft = !!again && again.inside === "Draft" && again.outside === "Draft" && again.confirm === 1;
-    record("the confirmed reference transaction reads Draft again once a level holds drafts (a new sub-process), and offers Confirm transaction again",
-      okDraft, JSON.stringify({ err, again }));
+    record("C28: once a new sub-process holds steps nobody checked, the line counts them, at both levels",
+      !!again && /^\d+ steps? not checked$/.test(again.inside) && again.outside === again.inside, JSON.stringify({ err, again }));
   }
 
   // ---- 7. The panel and the Timeline's steps lane follow the level ---------

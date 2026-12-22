@@ -10,6 +10,8 @@
   // C25: whether the step is no longer needed, and who does it.
   const StepScope = require("./step-scope.js");
   const { NOT_NEEDED_TITLE, NOT_NEEDED_LABEL } = StepScope;
+  // C28: one time of a step stands for every one.
+  const CHECK_TITLE = "Say that this step is right as the recorder wrote it, in every transaction";
   // C26: the information the step uses or enters.
   const StepInfo = require("./step-information.js");
   // C27: the exceptions of the step.
@@ -135,8 +137,10 @@
       // strikethrough (which read as removed).
       const flagBadges = StepScope.isNotNeeded(s)
         ? `<span class="step-tag-waste" title="${escapeAttr(NOT_NEEDED_TITLE)}">${escapeHtml(NOT_NEEDED_LABEL)}</span>` : "";
-      const chip = stepChip(s.state);
-      const chipHtml = (o.baseline && chip.cls === o.baseline) ? ""
+      // C28: a mark only where there is something to do or to know: a step
+      // nobody checked, and a hidden one.
+      const chip = stepChip(s, !o.checked || o.checked(s));
+      const chipHtml = !chip ? ""
         : `<span class="step-chip step-chip-${escapeAttr(chip.cls)}">${escapeHtml(chip.label)}</span>`;
       // R1 (Steps chrome diet): a truncated name (the list ellipsizes) must be
       // readable on hover, so the title shows the FULL name; the rename hint
@@ -160,6 +164,7 @@
       row.innerHTML = `
         <span class="multi-check" role="checkbox" tabindex="${o.readOnly ? "-1" : "0"}" aria-checked="${isMulti ? "true" : "false"}"
           aria-label="${escapeAttr("Tick " + (s.name || "this step") + ", to act on several steps")}" title="Tick to merge, group or hide several steps at once"></span>
+        <span class="step-num">${escapeHtml(String((o.numbers && o.numbers.get(s.step_id)) || ""))}</span>
         <span class="step-name" title="${escapeAttr(_nameTitle)}" tabindex="-1">${escapeHtml(s.name)}</span>
         ${subHtml}${diffHtml}${placedHtml}${flagBadges}${chipHtml}
         <span class="step-time">${escapeHtml(sinceStart(s.time_range && s.time_range.start, o.originMs))}</span>
@@ -360,13 +365,14 @@
     const sub = callbacks.subProcess || null;
     // The analyst's description; a draft's narration is not a description.
     const desc = typeof callbacks.description === "string" ? callbacks.description : (step.description || "");
-    const chip = stepChip(step.state);
+    const chip = stepChip(step, callbacks.checked !== false);
     const facts = (callbacks.facts || []).filter(Boolean);
     host.innerHTML = `
       <div class="step-head">
         <div class="step-title-row">
           ${nameFieldHtml(step, callbacks.picker)}
-          <span class="step-chip step-chip-${escapeAttr(chip.cls)} step-state">${escapeHtml(chip.label)}</span>
+          ${chip ? `<span class="step-chip step-chip-${escapeAttr(chip.cls)} step-state">${escapeHtml(chip.label)}</span>` : ""}
+          ${chip && chip.cls === "draft" && callbacks.onCheck && !callbacks.readOnly ? `<button type="button" class="link-btn" id="btn-step-check" title="${escapeAttr(CHECK_TITLE)}">Mark as checked</button>` : ""}
           ${callbacks.code ? `<span class="step-code" id="step-code">${escapeHtml(callbacks.code)}</span>` : ""}
         </div>
         <p class="step-facts" id="step-facts">${callbacks.systemHtml || ""}${doneByHtml(step, callbacks)}${callbacks.factsHtml ? `<span class="step-facts-rest">${callbacks.factsHtml}</span>` : facts.length ? `<span class="step-facts-rest">${escapeHtml(facts.join(" · "))}</span>` : ""}${occurrencesHtml(callbacks)}${callbacks.recordingAvailable ? `<button type="button" class="link-btn" id="btn-step-watch" title="Play this step in the step panel">▶ Play</button>` : ""}${callbacks.onTimeline ? "" : `<button type="button" class="link-btn" id="btn-step-jump" title="Open the Timeline at the start of this step (the video too, when one is attached)">Show on timeline</button>`}</p>
@@ -443,6 +449,8 @@
       jumpBtn.addEventListener("click", () => callbacks.onJumpToFlow && callbacks.onJumpToFlow(step));
       jumpBtn.disabled = !(step.time_range && step.time_range.start);
     }
+    const checkBtn = host.querySelector("#btn-step-check");
+    if (checkBtn) checkBtn.addEventListener("click", () => callbacks.onCheck(step.step_id));
     const playBtn = host.querySelector("#btn-step-watch");
     if (playBtn) {
       playBtn.addEventListener("click", () => callbacks.onWatchStep && callbacks.onWatchStep(step));

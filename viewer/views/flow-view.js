@@ -256,7 +256,7 @@ const CONFIRMS = {
   reanalyze: () => ({
     title: "Re-analyze",
     message: "Draft the steps and the map again from the recording?",
-    detail: "Your confirmed, edited, added and hidden steps are kept.",
+    detail: "The steps you checked, changed, added or hid are kept.",
     okLabel: "Re-analyze",
   }),
 };

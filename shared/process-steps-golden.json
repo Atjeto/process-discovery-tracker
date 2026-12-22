@@ -1,0 +1,2321 @@
+{
+ "about": "Contract C28: what settle (normalization/process_model.py, viewer/process-model.js) makes of a project after an edit. New ids are new-1, new-2 in the order they are made; a note's added_at is NOW.",
+ "cases": [
+  {
+   "name": "no process steps: nothing changes",
+   "before": {
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_label": "Find"
+     }
+    ]
+   },
+   "after": {
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_label": "Find"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a rename in one transaction names the step in every one",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find the customer",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find the customer"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find the customer",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find the customer"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find the customer",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find the customer"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a description written once replaces the recorder's text in every transaction",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "Search by number."
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "auto_suggested",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "Clicked 2.",
+      "draft_description": "Clicked 2."
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find",
+      "description": "Search by number."
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "Search by number."
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "auto_suggested",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "Search by number.",
+      "draft_description": "Clicked 2."
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "the recorder's own texts stay each with their time",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "Clicked 1.",
+      "draft_description": "Clicked 1."
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "auto_suggested",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "Clicked 2.",
+      "draft_description": "Clicked 2."
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "Clicked 1.",
+      "draft_description": "Clicked 1."
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "auto_suggested",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "Clicked 2.",
+      "draft_description": "Clicked 2."
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a description emptied is empty everywhere",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find",
+      "description": "Old."
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": ""
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "Old."
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find",
+      "description": ""
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": ""
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": ""
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "every field reaches the other times",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "system": "SAP",
+      "done_by": "Ana",
+      "only_when": "it is new",
+      "library_activity": "x",
+      "flags": {
+       "waste": true
+      },
+      "information": [
+       {
+        "name": "Quantity"
+       }
+      ],
+      "exceptions": [
+       {
+        "if": "blocked",
+        "then": "stop"
+       }
+      ]
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "flags": {
+       "waste": false
+      }
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find",
+      "system": "SAP",
+      "done_by": "Ana",
+      "only_when": "it is new",
+      "library_activity": "x",
+      "information": [
+       {
+        "name": "Quantity"
+       }
+      ],
+      "exceptions": [
+       {
+        "if": "blocked",
+        "then": "stop"
+       }
+      ],
+      "waste": true
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "system": "SAP",
+      "done_by": "Ana",
+      "only_when": "it is new",
+      "library_activity": "x",
+      "flags": {
+       "waste": true
+      },
+      "information": [
+       {
+        "name": "Quantity"
+       }
+      ],
+      "exceptions": [
+       {
+        "if": "blocked",
+        "then": "stop"
+       }
+      ]
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "flags": {
+       "waste": true
+      },
+      "system": "SAP",
+      "done_by": "Ana",
+      "only_when": "it is new",
+      "library_activity": "x",
+      "information": [
+       {
+        "name": "Quantity"
+       }
+      ],
+      "exceptions": [
+       {
+        "if": "blocked",
+        "then": "stop"
+       }
+      ]
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a field taken away in one goes from all",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find",
+      "system": "SAP"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "system": "SAP"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a link goes to the target's time in the same transaction",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "a1",
+        "when": "wrong"
+       },
+       {
+        "to": "end",
+        "when": "blocked"
+       }
+      ]
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save",
+      "links": [
+       {
+        "to": "A",
+        "when": "wrong"
+       },
+       {
+        "to": "end",
+        "when": "blocked"
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "a1",
+        "when": "wrong"
+       },
+       {
+        "to": "end",
+        "when": "blocked"
+       }
+      ]
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "a2",
+        "when": "wrong"
+       },
+       {
+        "to": "end",
+        "when": "blocked"
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a link to a step another transaction did",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "a1",
+        "when": "wrong"
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save",
+      "links": [
+       {
+        "to": "A",
+        "when": "wrong"
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "a1",
+        "when": "wrong"
+       }
+      ]
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "a1",
+        "when": "wrong"
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a link to a step that is gone says nothing",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save",
+      "links": [
+       {
+        "to": "A",
+        "when": "y"
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "gone",
+        "when": "x"
+       },
+       {
+        "to": "a1",
+        "when": "y"
+       }
+      ]
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "a2",
+        "when": "y"
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save",
+      "links": [
+       {
+        "to": "A",
+        "when": "y"
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "gone",
+        "when": "x"
+       },
+       {
+        "to": "a1",
+        "when": "y"
+       }
+      ]
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "a2",
+        "when": "y"
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a link taken away in one goes from all",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save",
+      "links": [
+       {
+        "to": "A",
+        "when": "y"
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "a2",
+        "when": "y"
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a step renamed to another's name joins it; its text is kept as a note",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find",
+      "description": "First way."
+     },
+     {
+      "id": "B",
+      "name": "Save",
+      "links": [
+       {
+        "to": "C",
+        "when": "z"
+       }
+      ]
+     },
+     {
+      "id": "C",
+      "name": "Look up",
+      "description": "Other way.",
+      "system": "SAP"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "First way."
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "c1",
+        "when": "z"
+       }
+      ]
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "First way."
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "c1",
+        "when": "z"
+       }
+      ]
+     },
+     {
+      "step_id": "c1",
+      "case_id": "T1",
+      "name": "find ",
+      "state": "edited",
+      "process_step": "C",
+      "process_label": "find ",
+      "description": "Other way.",
+      "system": "SAP"
+     },
+     {
+      "step_id": "b3",
+      "case_id": "T3",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "c1",
+        "when": "z"
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find",
+      "description": "First way.",
+      "system": "SAP"
+     },
+     {
+      "id": "B",
+      "name": "Save",
+      "links": [
+       {
+        "to": "A",
+        "when": "z"
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "First way.",
+      "system": "SAP"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "c1",
+        "when": "z"
+       }
+      ]
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "First way.",
+      "system": "SAP"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "c1",
+        "when": "z"
+       }
+      ]
+     },
+     {
+      "step_id": "c1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "description": "First way.",
+      "system": "SAP"
+     },
+     {
+      "step_id": "b3",
+      "case_id": "T3",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "links": [
+       {
+        "to": "c1",
+        "when": "z"
+       }
+      ]
+     }
+    ],
+    "analyst_notes": [
+     {
+      "id": "new-1",
+      "step_id": "c1",
+      "text": "Another description of this step: Other way.",
+      "at": null,
+      "added_at": "NOW"
+     }
+    ]
+   },
+   "result": {
+    "joined": [
+     {
+      "name": "Find",
+      "id": "A"
+     }
+    ],
+    "notes": 1
+   }
+  },
+  {
+   "name": "an added step joins by name, else is a step of its own",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find",
+      "system": "SAP"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "system": "SAP"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "system": "SAP"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "n1",
+      "case_id": "T3",
+      "name": "Find",
+      "state": "edited",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "n2",
+      "case_id": "T3",
+      "name": "Call",
+      "state": "edited",
+      "process_label": "Call"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find",
+      "system": "SAP"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     },
+     {
+      "id": "new-1",
+      "name": "Call"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "system": "SAP"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "system": "SAP"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "n1",
+      "case_id": "T3",
+      "name": "Find",
+      "state": "edited",
+      "process_label": "Find",
+      "process_step": "A",
+      "system": "SAP"
+     },
+     {
+      "step_id": "n2",
+      "case_id": "T3",
+      "name": "Call",
+      "state": "edited",
+      "process_label": "Call",
+      "process_step": "new-1"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a draft joins by its key, exactly first, then in a merged step; an edited step does not",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "draft_key": "k1"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "draft_keys": [
+       "k1",
+       "k2"
+      ]
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "d1",
+      "case_id": "T3",
+      "name": "Order: Search",
+      "state": "auto_suggested",
+      "process_label": "Order: Search",
+      "draft_key": "k1"
+     },
+     {
+      "step_id": "d2",
+      "case_id": "T4",
+      "name": "Order: Pick",
+      "state": "auto_suggested",
+      "process_label": "Order: Pick",
+      "draft_key": "k2"
+     },
+     {
+      "step_id": "d3",
+      "case_id": "T4",
+      "name": "Order: Pick 2",
+      "state": "edited",
+      "process_label": "Order: Pick 2",
+      "draft_key": "k2"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     },
+     {
+      "id": "new-1",
+      "name": "Order: Pick 2"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find",
+      "draft_key": "k1"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save",
+      "draft_keys": [
+       "k1",
+       "k2"
+      ]
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "d1",
+      "case_id": "T3",
+      "name": "Find",
+      "state": "auto_suggested",
+      "process_label": "Find",
+      "draft_key": "k1",
+      "process_step": "A",
+      "name_source": "remembered"
+     },
+     {
+      "step_id": "d2",
+      "case_id": "T4",
+      "name": "Save",
+      "state": "auto_suggested",
+      "process_label": "Save",
+      "draft_key": "k2",
+      "process_step": "B",
+      "name_source": "remembered"
+     },
+     {
+      "step_id": "d3",
+      "case_id": "T4",
+      "name": "Order: Pick 2",
+      "state": "edited",
+      "process_label": "Order: Pick 2",
+      "draft_key": "k2",
+      "process_step": "new-1"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a merged step is a step of its own; its parts stay where they are done",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "m",
+      "case_id": "T1",
+      "name": "Find + Save",
+      "state": "edited",
+      "process_label": "Find + Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     },
+     {
+      "id": "new-1",
+      "name": "Find + Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "m",
+      "case_id": "T1",
+      "name": "Find + Save",
+      "state": "edited",
+      "process_label": "Find + Save",
+      "process_step": "new-1"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "grouped steps keep their entries, one level down",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find",
+      "description": "D."
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "g1",
+      "case_id": "T1",
+      "name": "Both",
+      "state": "edited",
+      "process_label": "Both",
+      "sub_steps": [
+       {
+        "step_id": "a1",
+        "case_id": "T1",
+        "name": "Find",
+        "state": "edited",
+        "process_step": "A",
+        "process_label": "Find",
+        "description": "D."
+       },
+       {
+        "step_id": "b1",
+        "case_id": "T1",
+        "name": "Save",
+        "state": "edited",
+        "process_step": "B",
+        "process_label": "Save"
+       }
+      ]
+     },
+     {
+      "step_id": "g2",
+      "case_id": "T2",
+      "name": "Both",
+      "state": "edited",
+      "process_label": "Both",
+      "sub_steps": [
+       {
+        "step_id": "a2",
+        "case_id": "T2",
+        "name": "Find",
+        "state": "edited",
+        "process_step": "A",
+        "process_label": "Find",
+        "description": "D."
+       },
+       {
+        "step_id": "b2",
+        "case_id": "T2",
+        "name": "Save",
+        "state": "edited",
+        "process_step": "B",
+        "process_label": "Save"
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find",
+      "description": "D.",
+      "in": "new-1"
+     },
+     {
+      "id": "B",
+      "name": "Save",
+      "in": "new-1"
+     },
+     {
+      "id": "new-1",
+      "name": "Both"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "g1",
+      "case_id": "T1",
+      "name": "Both",
+      "state": "edited",
+      "process_label": "Both",
+      "sub_steps": [
+       {
+        "step_id": "a1",
+        "case_id": "T1",
+        "name": "Find",
+        "state": "edited",
+        "process_step": "A",
+        "process_label": "Find",
+        "description": "D."
+       },
+       {
+        "step_id": "b1",
+        "case_id": "T1",
+        "name": "Save",
+        "state": "edited",
+        "process_step": "B",
+        "process_label": "Save"
+       }
+      ],
+      "process_step": "new-1"
+     },
+     {
+      "step_id": "g2",
+      "case_id": "T2",
+      "name": "Both",
+      "state": "edited",
+      "process_label": "Both",
+      "sub_steps": [
+       {
+        "step_id": "a2",
+        "case_id": "T2",
+        "name": "Find",
+        "state": "edited",
+        "process_step": "A",
+        "process_label": "Find",
+        "description": "D."
+       },
+       {
+        "step_id": "b2",
+        "case_id": "T2",
+        "name": "Save",
+        "state": "edited",
+        "process_step": "B",
+        "process_label": "Save"
+       }
+      ],
+      "process_step": "new-1"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a step grouped in one transaction only is two entries, one per level",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "g1",
+      "case_id": "T1",
+      "name": "Both",
+      "state": "edited",
+      "process_label": "Both",
+      "sub_steps": [
+       {
+        "step_id": "a1",
+        "case_id": "T1",
+        "name": "Find",
+        "state": "edited",
+        "process_step": "A",
+        "process_label": "Find"
+       }
+      ]
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "new-1",
+      "name": "Both"
+     },
+     {
+      "id": "new-2",
+      "in": "new-1",
+      "name": "Find"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "g1",
+      "case_id": "T1",
+      "name": "Both",
+      "state": "edited",
+      "process_label": "Both",
+      "sub_steps": [
+       {
+        "step_id": "a1",
+        "case_id": "T1",
+        "name": "Find",
+        "state": "edited",
+        "process_step": "new-2",
+        "process_label": "Find"
+       }
+      ],
+      "process_step": "new-1"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a sub-step is written once too",
+   "before": {
+    "process_steps": [
+     {
+      "id": "G",
+      "name": "G"
+     },
+     {
+      "id": "A",
+      "name": "Find",
+      "in": "G"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "g1",
+      "case_id": "T1",
+      "name": "G",
+      "state": "edited",
+      "process_step": "G",
+      "process_label": "G",
+      "sub_steps": [
+       {
+        "step_id": "a1",
+        "case_id": "T1",
+        "name": "Find it",
+        "state": "edited",
+        "process_step": "A",
+        "process_label": "Find it"
+       }
+      ]
+     },
+     {
+      "step_id": "g2",
+      "case_id": "T2",
+      "name": "G",
+      "state": "edited",
+      "process_step": "G",
+      "process_label": "G",
+      "sub_steps": [
+       {
+        "step_id": "a2",
+        "case_id": "T2",
+        "name": "Find",
+        "state": "edited",
+        "process_step": "A",
+        "process_label": "Find"
+       }
+      ]
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "G",
+      "name": "G"
+     },
+     {
+      "id": "A",
+      "name": "Find it",
+      "in": "G"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "g1",
+      "case_id": "T1",
+      "name": "G",
+      "state": "edited",
+      "process_step": "G",
+      "process_label": "G",
+      "sub_steps": [
+       {
+        "step_id": "a1",
+        "case_id": "T1",
+        "name": "Find it",
+        "state": "edited",
+        "process_step": "A",
+        "process_label": "Find it"
+       }
+      ]
+     },
+     {
+      "step_id": "g2",
+      "case_id": "T2",
+      "name": "G",
+      "state": "edited",
+      "process_step": "G",
+      "process_label": "G",
+      "sub_steps": [
+       {
+        "step_id": "a2",
+        "case_id": "T2",
+        "name": "Find it",
+        "state": "edited",
+        "process_step": "A",
+        "process_label": "Find it"
+       }
+      ]
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a step nobody does any more is dropped",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  },
+  {
+   "name": "a hidden time keeps its step",
+   "before": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "hidden",
+      "process_step": "A",
+      "process_label": "Find",
+      "_prev_state": "edited"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "after": {
+    "process_steps": [
+     {
+      "id": "A",
+      "name": "Find"
+     },
+     {
+      "id": "B",
+      "name": "Save"
+     }
+    ],
+    "steps": [
+     {
+      "step_id": "a1",
+      "case_id": "T1",
+      "name": "Find",
+      "state": "hidden",
+      "process_step": "A",
+      "process_label": "Find",
+      "_prev_state": "edited"
+     },
+     {
+      "step_id": "b1",
+      "case_id": "T1",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     },
+     {
+      "step_id": "a2",
+      "case_id": "T2",
+      "name": "Find",
+      "state": "edited",
+      "process_step": "A",
+      "process_label": "Find"
+     },
+     {
+      "step_id": "b2",
+      "case_id": "T2",
+      "name": "Save",
+      "state": "edited",
+      "process_step": "B",
+      "process_label": "Save"
+     }
+    ]
+   },
+   "result": {
+    "joined": [],
+    "notes": 0
+   }
+  }
+ ]
+}

@@ -52,10 +52,10 @@ test("a project of one marked transaction is grouped; one implicit one is not", 
   assert.deepEqual(P.stepGroups({ runs: [], outside: [] }, null, null), []);
 });
 
-test("no name yet: Step N, an empty name, or a draft's name", () => {
+test("no name yet: Step N, an empty name, or the name of a step nobody checked", () => {
   assert.equal(P.noNameYet(step("a", "c", 0, 1, { name: "Step 3" })), true);
   assert.equal(P.noNameYet(step("a", "c", 0, 1, { name: "  " })), true);
-  assert.equal(P.noNameYet(step("a", "c", 0, 1, { name: "Open the order", state: "auto_suggested" })), true);
+  assert.equal(P.noNameYet(step("a", "c", 0, 1, { name: "Open the order", state: "auto_suggested" }), true), true);
   assert.equal(P.noNameYet(step("a", "c", 0, 1, { name: "Open the order", state: "confirmed" })), false);
   assert.equal(P.noNameYet(step("a", "c", 0, 1, { name: "Step 3a", state: "edited" })), false);
 });
@@ -73,7 +73,9 @@ test("a row's line: the system or No system yet, then what it lacks", () => {
   const row = P.stepRow(s, 1, { systemOf: () => "SAP", startText: () => "6:20", isOpen: () => true }, { hasVideo: true });
   assert.deepEqual(row, { id: "a", num: 2, name: "Step 2", meta: "SAP · no name yet · no description yet", draft: false,
     when: "6:20 · open", startsHere: false });
-  assert.equal(P.stepRow(step("d", "c", 0, 1, { state: "auto_suggested" }), 0, {}, {}).draft, true);
+  assert.equal(P.stepRow(step("d", "c", 0, 1, { state: "auto_suggested" }), 0, { unchecked: () => true, number: () => "3.2" }, {}).draft, true);
+  assert.equal(P.stepRow(s, 4, { number: () => "2" }, {}).num, "2", "the document's number, not its place in the list");
+  assert.equal(P.stepRow(s, 4, { number: () => undefined }, {}).num, "", "a step the document does not list");
 });
 
 test("when a row starts: its start, open, or no time yet", () => {
@@ -108,14 +110,11 @@ test("the hint line, word for word", () => {
 });
 
 test("the acts above the list, and none read only", () => {
-  assert.deepEqual(P.listActs({ hasVideo: false, recorded: false }), { pasteNotes: true, addStep: true, confirm: false, undoConfirm: false });
-  assert.deepEqual(P.listActs({ hasVideo: true, recorded: false }), { pasteNotes: true, addStep: false, confirm: false, undoConfirm: false });
-  assert.deepEqual(P.listActs({ recorded: true, canConfirm: true, canUndoConfirm: false }),
-    { pasteNotes: true, addStep: false, confirm: true, undoConfirm: false });
-  assert.deepEqual(P.listActs({ readOnly: true, recorded: true, canConfirm: true, canUndoConfirm: true }),
-    { pasteNotes: false, addStep: false, confirm: false, undoConfirm: false });
-  assert.deepEqual(P.listActs({ readOnly: true, hasVideo: false, recorded: false }),
-    { pasteNotes: false, addStep: false, confirm: false, undoConfirm: false });
+  assert.deepEqual(P.listActs({ hasVideo: false, recorded: false }), { pasteNotes: true, addStep: true, check: false });
+  assert.deepEqual(P.listActs({ hasVideo: true, recorded: false }), { pasteNotes: true, addStep: false, check: false });
+  assert.deepEqual(P.listActs({ recorded: true, canCheck: true }), { pasteNotes: true, addStep: false, check: true });
+  assert.deepEqual(P.listActs({ readOnly: true, recorded: true, canCheck: true }), { pasteNotes: false, addStep: false, check: false });
+  assert.deepEqual(P.listActs({ readOnly: true, hasVideo: false, recorded: false }), { pasteNotes: false, addStep: false, check: false });
 });
 
 test("Previous and Next: the steps before and after, none at the ends", () => {

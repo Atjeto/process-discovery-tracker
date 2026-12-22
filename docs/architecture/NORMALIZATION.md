@@ -278,7 +278,7 @@ helpers in `pipeline_stages.py`, in this order:
    measured from (`steps_signature`): the PDD's sections are the
    document's alone. `library_version` is the version of the activity
    library the run used (C21), `null` without one. `format` is
-   `pipeline_stages.ANALYSIS_FORMAT`, 6: the viewer analyzes a project again
+   `pipeline_stages.ANALYSIS_FORMAT`, 7: the viewer analyzes a project again
    as it opens when its `analysis.json` carries a lower one.
 8. **Step map, PDD and Technical details** (`_run_mining_exports`). With
    `--mine`, `bpmn_observed.py` writes `process_map_step.bpmn` from the
@@ -493,14 +493,12 @@ gaps. The sections, in the reader's order:
    `process_map_step.bpmn`. 3.2 every step of the main map once, in the
    order of the process (`process_steps`): the steps of the reference run as
    it did them, and each step done only in another run in the place it was
-   done there. First the systems the process runs through; then whose steps
-   they are ("The steps as done in Transaction 1, the reference
-   transaction.", or "The steps of the process, in order. Transaction 1 is
-   the reference transaction. Steps 2 and 4 are done only in other
-   transactions."); then, while a step of the reference run is a draft, "The analyst has not yet confirmed N of these M steps." (or
-   "these M steps", "this step", when none is confirmed; "N of the reference
-   transaction's M steps" beside steps done only in others, which nobody
-   confirms, AD-28; a chapter says it too), then one heading per step with its
+   done there. First the systems the process runs through; then "The steps of
+   the process, in order." and, when the first transaction did not do them
+   all, "Transaction 1 did not do steps 2 and 4."; then, while a printed step
+   is not checked in any transaction (C28), "The analyst has not yet checked
+   N of these M steps." (or "these M steps", "this step"; a chapter says it
+   too), then one heading per step with its
    context line (the heading reads "Step N: <name>": lane FX1, so a step's
    number never reads as a section's), "Only when ..." when the step has a
    condition (C17), its

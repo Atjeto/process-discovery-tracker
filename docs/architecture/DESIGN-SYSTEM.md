@@ -175,8 +175,7 @@ byte-copies) by hand in the same commit.
   fill, `--accent-text` label, `--accent-fill-hover` on hover (one primary
   button per surface: the next act). Danger: `--rec` fill, and the plain
   look again while disabled. Link buttons (`.link-btn`) carry the small
-  acts inside text (Attach, Replace, Remove; *Undo confirm* beside a
-  transaction's Confirmed badge, in `--fg-3`; a section's add act beside
+  acts inside text (Attach, Replace, Remove; a section's add act beside
   its title, *Add note*, *Attach file...*; the Flow line's *Only when...*
   and *Go to...*). An act on the step or the steps themselves is a button,
   wherever it sits: *Dissolve sub-process* is a button in the step pane

@@ -44,19 +44,25 @@ function nextLine(list, step) {
   return next ? "Then: " + (_text(next.name) || "(unnamed step)") : "Then: the end";
 }
 
+/* A step's number as the list shows it: `numbers` (a Map of step_id, the
+   document's numbers), else its place in the list. */
+function _number(numbers, s, i) {
+  return (numbers && typeof numbers.get === "function" && numbers.get(s.step_id)) || i + 1;
+}
+
 /* The steps a link of `step` can go to: the transaction's steps in order
-   (`list`: its visible steps, as the Steps list shows them), numbered from 1,
-   the step itself left out, each an earlier one (`kind` "back") or a later
+   (`list`: its visible steps, as the Steps list shows them), numbered
+   as it numbers them (`numbers`), the step itself left out, each an earlier one (`kind` "back") or a later
    one ("ahead"); then `others`, the process's steps this transaction did not
    do ([{ value, name }], "other", 2.0.1: the other side of a choice).
    [{ value: step_id, number, name, label, kind }] */
-function linkChoices(list, step, others) {
+function linkChoices(list, step, others, numbers) {
   const out = [];
   const at = (list || []).findIndex((s) => s && step && s.step_id === step.step_id);
   (list || []).forEach((s, i) => {
     if (!s || !step || s.step_id === step.step_id) return;
     const name = _text(s.name) || "(unnamed step)";
-    out.push({ value: s.step_id, number: i + 1, name, label: (i + 1) + ". " + name,
+    out.push({ value: s.step_id, number: _number(numbers, s, i), name, label: _number(numbers, s, i) + ". " + name,
       kind: at >= 0 && i < at ? "back" : "ahead" });
   });
   for (const o of others || []) {
@@ -77,7 +83,7 @@ function linkChoices(list, step, others) {
                                              transaction did not do (`others`,
                                              a Map of step_id to name)
      { kind: "missing" }                     a step no longer in the list */
-function linkPlace(list, step, link, others) {
+function linkPlace(list, step, link, others, numbers) {
   if (link && link.to === END) return { kind: "end" };
   const steps = list || [];
   const t = steps.findIndex((s) => s && link && s.step_id === link.to);
@@ -89,7 +95,7 @@ function linkPlace(list, step, link, others) {
   const name = _text(steps[t].name) || "(unnamed step)";
   const i = steps.findIndex((s) => s && step && s.step_id === step.step_id);
   const kind = i < 0 ? "to" : t < i ? "back" : t === i + 1 ? "next" : "skip";
-  return { kind, number: t + 1, name };
+  return { kind, number: _number(numbers, steps[t], t), name };
 }
 
 const VERB = { back: "Goes back to", next: "Goes on to", skip: "Skips to", to: "Goes to" };
@@ -105,8 +111,8 @@ function linkVerb(list, step, link, others) {
 /* The sentence a link row reads: "Goes back to step 4, Enter the sales order
    in SAP, when the check fails", "Skips to step 6, ..., when ...", "Ends here
    when ...". Without its `when` the sentence stops before it. */
-function linkReading(list, step, link, others) {
-  const p = linkPlace(list, step, link, others);
+function linkReading(list, step, link, others, numbers) {
+  const p = linkPlace(list, step, link, others, numbers);
   const when = _text(link && link.when);
   if (p.kind === "end") return "Ends here" + (when ? " when " + when : "");
   if (p.kind === "other") return "Goes to " + p.name + (when ? ", when " + when : "");
@@ -115,8 +121,8 @@ function linkReading(list, step, link, others) {
 }
 
 /* The short form (the step panel): "Goes back to step 2 when the check fails". */
-function linkShort(list, step, link, others) {
-  const p = linkPlace(list, step, link, others);
+function linkShort(list, step, link, others, numbers) {
+  const p = linkPlace(list, step, link, others, numbers);
   const when = _text(link && link.when);
   const head = p.kind === "end" ? "Ends here"
     : p.kind === "other" ? "Goes to " + p.name
@@ -141,11 +147,11 @@ function inheritedLine(inherited) {
 /* The step panel's one line: "Only when X · Goes back to step 2 when Y", or
    "" when nothing is set. The panel shows a map box, so `conditions` (when
    given) are the ones set on any of its steps; the links are the step's. */
-function panelLine(list, step, conditions, others) {
+function panelLine(list, step, conditions, others, numbers) {
   const conds = Array.isArray(conditions) ? conditions.map(_text).filter(Boolean) : [onlyWhen(step)].filter(Boolean);
   const parts = [];
   if (conds.length) parts.push("Only when " + [...new Set(conds)].join(" or "));
-  for (const l of links(step)) parts.push(linkShort(list, step, l, others));
+  for (const l of links(step)) parts.push(linkShort(list, step, l, others, numbers));
   return parts.join(" · ");
 }
 
@@ -218,12 +224,38 @@ function _tree(steps) {
   return out;
 }
 
+/* C28: the links to one of `ids` go to another time the same step was done,
+   when there is one. `was`: the steps before the change, when `steps` no
+   longer holds them. */
+function repointLinks(steps, ids, was) {
+  const gone = ids instanceof Set ? ids : new Set(ids || []);
+  const tree = _tree(steps);
+  const other = new Map();
+  for (const x of tree.concat(was || [])) {
+    if (!gone.has(x.step_id) || !x.process_step) continue;
+    const left = tree.filter((s) => s.process_step === x.process_step && s.state !== "hidden" && !gone.has(s.step_id));
+    if (left.length) other.set(x.step_id, left);
+  }
+  if (!other.size) return;
+  for (const st of tree) {
+    if (!Array.isArray(st.links) || !st.links.some((l) => l && other.has(l.to))) continue;
+    st.links = st.links.map((l) => {
+      if (!l || !other.has(l.to)) return l;
+      const left = other.get(l.to);
+      return Object.assign({}, l, { to: (left.find((s) => s.case_id === st.case_id) || left[0]).step_id });
+    });
+  }
+}
+
 /* A target step hidden or removed (C17, Removal): the links pointing at one
    of `ids` are dropped, at every level. Returns [{ step, link }], the links
-   dropped. */
-function dropLinksTo(steps, ids) {
+   dropped. C28: a step still done elsewhere is still there to go to, so its
+   links go to another time it was done. `was`: the steps before the removal,
+   when `steps` no longer holds them. */
+function dropLinksTo(steps, ids, was) {
   const gone = ids instanceof Set ? ids : new Set(ids || []);
   const dropped = [];
+  repointLinks(steps, gone, was);
   for (const st of _tree(steps)) {
     if (!Array.isArray(st.links)) continue;
     const keep = st.links.filter((l) => !(l && gone.has(l.to)));
@@ -277,5 +309,5 @@ module.exports = {
   END, DEFAULT_LINE, onlyWhen, links, isDefault, nextLine,
   linkChoices, linkPlace, linkReading, linkShort, linkVerb, inheritedLine, panelLine,
   setOnlyWhen, addLink, setLinkTarget, setLinkWhen, removeLink,
-  dropLinksTo, retargetLinks, splitFlow, mergedLinks,
+  dropLinksTo, repointLinks, retargetLinks, splitFlow, mergedLinks,
 };

@@ -118,9 +118,11 @@ function _keysOf(step) {
 
 /* Whether `b`, a step of another transaction, is the process step `a`: one map
    node, one name (case and spacing aside), or a draft that `a`, a merged step,
-   holds (unless `b` was opened as a sub-process of its own).
-   sub_process_maps.py same_process_step. */
+   holds (unless `b` was opened as a sub-process of its own). In a project
+   that holds its process steps (contract C28) the two times say it
+   themselves: one `process_step`. sub_process_maps.py same_process_step. */
 function sameProcessStep(a, b) {
+  if (a.process_step && b.process_step) return a.process_step === b.process_step;
   if (mapNodeLabel(a) === mapNodeLabel(b) || (_nameKey(a) && _nameKey(a) === _nameKey(b))) return true;
   const own = _keysOf(b);
   if (!Array.isArray(a.draft_keys) || a.draft_keys.length < 2 || !own.length || isSubProcess(b)) return false;
@@ -222,6 +224,26 @@ function printedSteps(transactions, reference) {
     }
   };
   walk([]);
+  return out;
+}
+
+/* The number of every visible step at level `path`, as the PDD and the Map
+   number them: Map of step_id to its place among the steps of the process
+   (processSteps), as text: "3", inside a numbered sub-process "3.4". A step
+   done again has the number of the time listed, its own where the reference
+   transaction did it more than once. */
+function stepNumbers(transactions, path, reference) {
+  const out = new Map();
+  const m = mapTree(transactions, { reference }).find((x) => samePath(x.path, path || []));
+  if (!m) return out;
+  const head = m.path.length && m.number != null ? m.number + "." : "";
+  for (const trace of m.traces) {
+    for (const s of trace) {
+      let i = m.steps.findIndex((e) => e.step === s);
+      if (i < 0) i = m.steps.findIndex((e) => sameProcessStep(e.step, s));
+      if (i >= 0) out.set(s.step_id, head + (i + 1));
+    }
+  }
   return out;
 }
 
@@ -397,7 +419,7 @@ function validPath(transactions, path) {
 
 module.exports = {
   mapNodeLabel, isSubProcess, inOrder, visitsOf, placesAt, samePath,
-  mapTree, processSteps, sameProcessStep, printedSteps, numberOf,
+  mapTree, processSteps, sameProcessStep, printedSteps, stepNumbers, numberOf,
   eachStep, allSteps, descendants, findStep, removeSteps,
   levelVisits, placeOf, nodeVisits, levelStepsOfNode, isSubProcessNode, nodeName, mainMapName, validPath,
 };

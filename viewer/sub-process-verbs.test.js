@@ -331,6 +331,12 @@ test("C19 Dissolve an opened step: it drops its sub-steps, what the analyst adde
   const loss = SPV.dissolveLoss([[save1], [save2]], [], "Save order", INTER);
   assert.deepEqual(loss, { occurrences: 2, groups: 0, opened: 2, subSteps: 12, descriptions: 1, flow: 2 },
     "the drafted descriptions are not counted, the one written is; one condition and one link");
+  // C28: the other transaction's copy of the step says it again; it is one text.
+  s1.process_step = save2.sub_steps[1].process_step = "P2";
+  s0.process_step = save2.sub_steps[0].process_step = "P1";
+  save2.sub_steps[1].description = s1.description;
+  save2.sub_steps[1].only_when = s1.only_when;
+  assert.deepEqual(SPV.dissolveLoss([[save1], [save2]], [], "Save order", INTER), loss);
   const d = SPV.dissolve(anno, [[save1], [save2]], [], "Save order");
   assert.deepEqual(d, { groups: 0, opened: 2 });
   assert.equal(save1.sub_steps, undefined);

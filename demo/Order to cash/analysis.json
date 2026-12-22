@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-12-22T11:12:48.358489+00:00",
+    "generated_at": "2026-12-22T12:42:41.229485+00:00",
     "session_id": "85c9399c-1c51-484c-a019-9240b31bf6d7",
     "step_count": 15
   },
@@ -13,5 +13,5 @@
   },
   "coverage_caveat": null,
   "stage_errors": [],
-  "format": 6
+  "format": 7
 }

@@ -594,7 +594,7 @@ async function unreadableAnnotationsPin() {
         "Each transaction's steps",
         "The process map, and your As-Is and To-Be maps"]) &&
       chrome.barHeight > 0 && chrome.barHeight < 60 &&
-      chrome.orangeOnOverview.length === 1 && chrome.orangeOnOverview[0] === "Confirm transaction 1 in Steps"),
+      chrome.orangeOnOverview.length === 1 && chrome.orangeOnOverview[0] === "Check the steps in Steps"),
     JSON.stringify(chrome));
 
   // AD-29: New and Open are two menus side by side; opening one closes the
@@ -1135,8 +1135,8 @@ async function unreadableAnnotationsPin() {
       "#ov-observations, #overview-content table.ov-rows").length,
     doc: !!document.getElementById("ov-doc"),
   })).catch((e) => ({ err: e.message }));
-  const ovOk = !!(ovGone && !ovGone.err && ovGone.format === 6 && ovGone.gone === 0 && ovGone.doc);
-  record("2.0.1: the Overview holds the document and no Observations (analysis.json format 6); no dot strip, total, editor or candidate cards",
+  const ovOk = !!(ovGone && !ovGone.err && ovGone.format === 7 && ovGone.gone === 0 && ovGone.doc);
+  record("2.0.1: the Overview holds the document and no Observations (analysis.json format 7); no dot strip, total, editor or candidate cards",
     ovOk, JSON.stringify(ovGone));
   if (!ovOk) await shot(page, "fail-overview-no-observations.png");
 

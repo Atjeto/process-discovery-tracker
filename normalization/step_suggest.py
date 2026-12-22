@@ -342,6 +342,7 @@ def _draft_step(stretch: list[dict[str, Any]], end_reason: str, *,
         "case_id": case_id,
         "name": "",
         "description": _default_step_description(stretch),
+        "draft_description": _default_step_description(stretch),
         "time_range": {"start": start, "end": end},
         "evidence": {
             "interaction_event_ids": [ev["event_id"] for ev in stretch],
@@ -1058,6 +1059,9 @@ def _inherit_step_identity(fresh: list, existing: list, preserved: list) -> list
                 and best_overlap * 2 > len(best_p_evs):
             claimed.add(best.get("step_id"))
             f["step_id"] = best.get("step_id")
+            # Contract C28: and stays a time of the same process step.
+            if isinstance(best.get("process_step"), str):
+                f["process_step"] = best["process_step"]
     return fresh
 
 
@@ -1298,6 +1302,7 @@ def _library_draft(run: list, activity: Any, interactions_by_id: dict | None) ->
         "case_id": first.get("case_id"),
         "name": activity.name,
         "description": description,
+        "draft_description": description,
         "time_range": {"start": first["time_range"]["start"], "end": last["time_range"]["end"]},
         "evidence": {"interaction_event_ids": ids, "screenshot_refs": shots,
                      "video_timecode_range": None, "manual_notes": ""},
@@ -1415,12 +1420,18 @@ def _merge_steps(existing: list, fresh: list,
     from step_flow import declares_flow   # step_flow reads step_context, which imports this module
     from step_context import declares_exceptions, declares_information, declares_place, declares_scope
     by_state = {st: [] for st in PRESERVED_STATES}
+    owned = {s["process_step"] for s in existing or []
+             if s.get("state") in PRESERVED_STATES and isinstance(s.get("process_step"), str)}
     for s in existing or []:
         st = s.get("state")
-        if st not in by_state and (declares_flow(s) or declares_place(s) or declares_scope(s)
-                                   or declares_information(s) or declares_exceptions(s)
-                                   or isinstance(s.get("sub_steps"), list)):
+        # Contract C28: a draft carries copies of what was written on its
+        # step, which a time of it the analyst owns keeps.
+        copies = s.get("process_step") in owned
+        if st not in by_state and (declares_place(s) or isinstance(s.get("sub_steps"), list)
+                                   or not copies and (declares_flow(s) or declares_scope(s)
+                                                      or declares_information(s) or declares_exceptions(s))):
             s["state"] = st = "edited"
+            owned.add(s.get("process_step"))
         if st in by_state:
             by_state[st].append(s)
     preserved = [s for st in PRESERVED_STATES for s in by_state[st]]

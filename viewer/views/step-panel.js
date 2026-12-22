@@ -466,7 +466,8 @@ function render() {
   const leadRun = runs.find((r) => r.caseId === lead.case_id);
   const flowList = path.length ? (leadPlace ? leadPlace.visible : []) : (leadRun ? leadRun.visible : []);
   const flow = StepFlow.panelLine(flowList, lead, occ.map((o) => StepFlow.onlyWhen(o.step)),
-    new Map(SPM.allSteps((s.annotations && s.annotations.steps) || []).map((x) => [x.step_id, x.name])));
+    new Map(SPM.allSteps((s.annotations && s.annotations.steps) || []).map((x) => [x.step_id, x.name])),
+    require("./steps-view.js").stepNumbersAt(path));   // lazy: steps-view requires this module
   const isSub = SPM.isSubProcessNode(txs, path, _state.label);
   // Lane FX2 (validation pass 2, F21): the waste flag shows here too, as in
   // Steps and the PDD; C25: in the step editor's words.

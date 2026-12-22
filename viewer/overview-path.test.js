@@ -50,8 +50,9 @@ function session(over) {
   return Object.assign(s, over || {});
 }
 
-function confirmRun(sess, caseId) {
-  for (const s of sess.annotations.steps) if (s.case_id === caseId) s.state = "confirmed";
+/* C28: every step checked, whichever transaction did it. */
+function checkAll(sess) {
+  for (const s of sess.annotations.steps) s.state = "confirmed";
 }
 
 /* AD-28: the other runs are reviewed by opening them in Steps. */
@@ -81,47 +82,51 @@ test("runs marked, pattern run not confirmed: the next act is the pattern run (r
   assert.equal(st.pattern.caseId, "c1");
 });
 
-test("a pattern run is done only when it is confirmed (confirmed_at), not merely designated", () => {
+test("Check the steps is done when every step the PDD prints was checked, in whichever transaction", () => {
   const sess = session({});
-  sess.annotations.pattern_run = { case_id: "c1", confirmed_at: null, draft_fixes: {} };
-  assert.equal(pathState(sess).done.pattern, false);
-  confirmRun(sess, "c1");
-  sess.annotations.pattern_run.confirmed_at = "2026-05-17T11:00:00Z";
-  const st = pathState(sess);
+  for (const s of sess.annotations.steps) if (s.case_id === "c1") s.state = "confirmed";
+  let st = pathState(sess);
+  assert.equal(st.done.pattern, false, "transactions 2 and 3 did other steps, not checked yet");
+  assert.deepEqual(st.unchecked.map((s) => s.step_id), ["c", "d", "e"]);
+  // One step, two times: checking either is checking the step (C28).
+  const by = Object.fromEntries(sess.annotations.steps.map((s) => [s.step_id, s]));
+  by.a.process_step = by.c.process_step = "P1";
+  by.b.process_step = "P2"; by.d.process_step = "P3"; by.e.process_step = "P4";
+  assert.deepEqual(pathState(sess).unchecked.map((s) => s.step_id), ["d", "e"]);
+  by.d.state = "edited"; by.e.state = "manually_authored";
+  st = pathState(sess);
   assert.equal(st.done.pattern, true);
   assert.equal(st.next, "review");
   assert.equal(st.nextOther.caseId, "c2", "the first other run not opened yet");
 });
 
-test("AD-28: the other runs are reviewed once each has been opened; confirming them is not asked, and drafts stay drafts", () => {
+test("AD-28: the other runs are reviewed once each has been opened; checking their steps is not enough", () => {
   const sess = session({});
-  confirmRun(sess, "c1");
-  sess.annotations.pattern_run = { case_id: "c1", confirmed_at: "2026-05-17T11:00:00Z" };
-  confirmRun(sess, "c2");
-  assert.equal(pathState(sess).nextOther.caseId, "c2", "a confirmed run that was never opened is not reviewed");
+  checkAll(sess);
+  assert.equal(pathState(sess).nextOther.caseId, "c2", "a run that was never opened is not reviewed");
   openRuns(sess, "c2");
   assert.equal(pathState(sess).nextOther.caseId, "c3");
   assert.equal(pathState(sess).done.review, false);
   openRuns(sess, "c3");
   const st = pathState(sess);
-  assert.equal(st.done.review, true, "c3 is still all drafts, and reviewed");
+  assert.equal(st.done.review, true);
   assert.equal(st.nextOther, null);
   assert.equal(st.next, "document");
 });
 
-test("the line says how many other runs differ from the reference run", () => {
+test("the line says how many other runs differ from the first", () => {
   const sess = session({});
-  sess.annotations.pattern_run = { case_id: "c1", confirmed_at: "2026-05-17T11:00:00Z" };
+  checkAll(sess);
   const st = pathState(sess);
   assert.equal(st.differing, 2, "runs 2 and 3 have other steps than run 1");
   const html = overviewHtml(sess);
   assert.ok(html.includes(">Review transaction 2 in Steps</button>"));
-  assert.ok(html.includes('<div class="ov-next-say">2 transactions differ from the reference transaction.</div>'));
+  assert.ok(html.includes('<div class="ov-next-say">2 transactions differ from transaction 1.</div>'));
   // The review act (its button, its tooltip and its sentence) asks for no
-  // Confirm; the Checklist's own item tooltips may name Confirm transaction.
+  // confirming.
   const act = (html.match(/<button[^>]*id="btn-ov-next"[^>]*>[^<]*<\/button>/) || [""])[0] +
     (html.match(/<div class="ov-next-say">[^<]*<\/div>/) || [""])[0];
-  assert.ok(act.includes("Review transaction 2") && act.includes("differ from the reference transaction"), act);
+  assert.ok(act.includes("Review transaction 2") && act.includes("differ from transaction 1"), act);
   assert.ok(!/Confirm/.test(act), "the review act asks for no Confirm");
 });
 
@@ -130,15 +135,14 @@ test("lane FX1: Review points at a transaction that differs, and the sentence is
   // Transaction 2 does what the reference transaction does; transaction 3 differs.
   const keyOf = { c: "a", d: "b" };
   for (const s of sess.annotations.steps) if (keyOf[s.step_id]) s.draft_key = "app|screen|Button:" + keyOf[s.step_id];
-  sess.annotations.pattern_run = { case_id: "c1", confirmed_at: "2026-05-17T11:00:00Z" };
-  confirmRun(sess, "c1");
+  checkAll(sess);
   let st = pathState(sess);
   assert.equal(st.differing, 1);
   assert.equal(st.nextOther.caseId, "c3", "the transaction that differs, before the one that does not");
   assert.equal(st.nextDiffers, true);
   let html = overviewHtml(sess);
   assert.ok(html.includes(">Review transaction 3 in Steps</button>"), html.slice(0, 600));
-  assert.ok(html.includes('<div class="ov-next-say">1 transaction differs from the reference transaction.</div>'));
+  assert.ok(html.includes('<div class="ov-next-say">1 transaction differs from transaction 1.</div>'));
   openRuns(sess, "c3");
   st = pathState(sess);
   // Transaction 2 does not differ: nothing is owed for it, so the review is
@@ -154,8 +158,7 @@ test("lane FX1: Review points at a transaction that differs, and the sentence is
 
 test("the review is owed only for a transaction that differs: one that differs and is not opened keeps it open", () => {
   const sess = session({});
-  confirmRun(sess, "c1");
-  sess.annotations.pattern_run = { case_id: "c1", confirmed_at: "2026-05-17T11:00:00Z" };
+  checkAll(sess);
   // c2 and c3 differ (other draft keys than c1's): opening c2 alone is not enough.
   openRuns(sess, "c2");
   let st = pathState(sess);
@@ -179,29 +182,27 @@ test("lane FX1: a step that happens only under a condition and was not done is n
   sess.annotations.steps = sess.annotations.steps.filter((s) => s.step_id !== "d" && s.case_id !== "c3");
   sess.stats.case_stats = sess.stats.case_stats.slice(0, 2);
   sess.annotations.steps.find((s) => s.step_id === "b").only_when = "the customer asks";
-  sess.annotations.pattern_run = { case_id: "c1", confirmed_at: "2026-05-17T11:00:00Z" };
-  confirmRun(sess, "c1");
+  checkAll(sess);
   const st = pathState(sess);
   assert.equal(st.differing, 0, "transaction 2 did not do b, which happens only when the customer asks");
   assert.equal(st.done.review, true, "no transaction differs: nothing to review");
   assert.ok(!overviewHtml(sess).includes("Review transaction 2"));
 });
 
-test("the reference run follows 'Use as reference run': run 1 is then one of the other runs", () => {
+test("a stored first run (pattern_run) still gives the order: run 1 is then one of the other runs", () => {
   const sess = session({});
-  confirmRun(sess, "c2");
-  sess.annotations.pattern_run = { case_id: "c2", confirmed_at: "2026-05-17T11:00:00Z" };
+  checkAll(sess);
+  sess.annotations.pattern_run = { case_id: "c2", confirmed_at: null };
   openRuns(sess, "c2");
   const st = pathState(sess);
   assert.equal(st.done.pattern, true);
-  assert.equal(st.nextOther.caseId, "c1", "opening the reference run itself counts for nothing");
+  assert.equal(st.nextOther.caseId, "c1", "opening the first run itself counts for nothing");
 });
 
 test("the document stage is done when every field that fills a PDD placeholder is written, trigger, result, effort and improvement included", () => {
   const sess = session({});
-  confirmRun(sess, "c1");
+  checkAll(sess);
   openRuns(sess, "c2", "c3");
-  sess.annotations.pattern_run = { case_id: "c1", confirmed_at: "2026-05-17T11:00:00Z" };
   sess.annotations.document = Object.assign({}, FULL_DOC, { exceptions: "   " });
   assert.equal(pathState(sess).next, "document", "a blank field is not written");
   for (const key of ["trigger", "result", "effort", "improvement"]) {
@@ -216,13 +217,12 @@ test("the document stage is done when every field that fills a PDD placeholder i
   assert.equal(st.done.handoff, false, "no version handed off yet");
 });
 
-test("AD-28: the acts are the transactions, the reference transaction, the other transactions, the document and the hand-off; an edited As-Is copy changes no act", () => {
+test("AD-28: the acts are the transactions, the steps, the other transactions, the document and the hand-off; an edited As-Is copy changes no act", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pdt-ov-path-"));
   try {
     const sess = session({ sessionFolder: dir });
-    confirmRun(sess, "c1");
+    checkAll(sess);
     openRuns(sess, "c2", "c3");
-    sess.annotations.pattern_run = { case_id: "c1", confirmed_at: "2026-05-17T11:00:00Z" };
     sess.annotations.document = Object.assign({}, FULL_DOC);
     const before = pathState(sess);
     fs.mkdirSync(path.join(dir, "derived_maps"));
@@ -274,12 +274,13 @@ test("the Overview leads with the Checklist and its one button; each act is word
   assert.equal((html.match(/id="btn-ov-next"/g) || []).length, 1, "one button for the next act");
   assert.ok(/<li class="ov-next-stage done" data-stage="runs" title="[^"]+"><span class="ov-next-mark" aria-hidden="true">✓<\/span>Mark the transactions<\/li>/.test(html),
     "a done act is ticked");
-  assert.ok(/<li class="ov-next-stage next" data-stage="pattern" title="[^"]+">Confirm the reference transaction<\/li>/.test(html));
-  assert.ok(html.includes(">Confirm transaction 1 in Steps</button>"));
+  assert.ok(/<li class="ov-next-stage next" data-stage="pattern" title="[^"]+">Check the steps<\/li>/.test(html));
+  assert.ok(html.includes(">Check the steps in Steps</button>"));
+  assert.ok(html.includes('<div class="ov-next-say">5 steps the recorder wrote have not been checked.</div>'));
   const items = [...html.matchAll(/<li class="ov-next-stage[^"]*" data-stage="(\w+)" title="([^"]+)">(?:<span[^>]*>✓<\/span>)?([^<]+)<\/li>/g)]
     .map((m) => [m[1], m[3], m[2].length > 20]);
   assert.deepEqual(items, [
-    ["runs", "Mark the transactions", true], ["pattern", "Confirm the reference transaction", true],
+    ["runs", "Mark the transactions", true], ["pattern", "Check the steps", true],
     ["review", "Review the other transactions", true], ["document", "Write the document", true],
     ["handoff", "Hand off", true]], "five acts, each with a tooltip that says what it means");
   assert.ok(!html.includes("Export the PDD"), "exporting the PDD alone is no act of the Checklist");
@@ -287,9 +288,8 @@ test("the Overview leads with the Checklist and its one button; each act is word
 
 test("once every stage before the hand-off is done, the line shrinks to one short line with Hand off..., and the document opens", () => {
   const sess = session({});
-  confirmRun(sess, "c1");
+  checkAll(sess);
   openRuns(sess, "c2", "c3");
-  sess.annotations.pattern_run = { case_id: "c1", confirmed_at: "2026-05-17T11:00:00Z" };
   sess.annotations.document = Object.assign({}, FULL_DOC);
   const html = overviewHtml(sess);
   assert.ok(html.startsWith('<div class="ov-next ov-next-ready" id="ov-next" data-next="handoff">'), html.slice(0, 90));
@@ -305,9 +305,8 @@ test("lane FX2: an As-Is map made before the steps changed is a Checklist item (
   const RM = require("./reference-maps.js");
   const AsIsFresh = require("./asis-freshness.js");
   const sess = session({ sessionFolder: fs.mkdtempSync(path.join(os.tmpdir(), "pdt-ov-asis-")) });
-  confirmRun(sess, "c1");
+  checkAll(sess);
   openRuns(sess, "c2", "c3");
-  sess.annotations.pattern_run = { case_id: "c1", confirmed_at: "2026-05-17T11:00:00Z" };
   sess.annotations.document = Object.assign({}, FULL_DOC);
   const e = RM.buildEntry({ map_id: "rm_1", file: "derived_maps/rm_1.bpmn", name: "As-Is map", source: { level: "step" },
     forked_from_steps: AsIsFresh.stepsMapSignature(sess.annotations, sess.stats) });
@@ -346,19 +345,19 @@ test("with no transactions, the Checklist carries the mark-transactions instruct
   assert.ok(html.includes(">Mark the transactions on the Timeline</button>"));
 });
 
-test("the project line: name, who recorded it, the transactions and the reference transaction's visible steps (not every one's)", () => {
+test("the project line: name, who recorded it, the transactions and the steps of the process, each once", () => {
   const sess = session({});
-  confirmRun(sess, "c1");
+  checkAll(sess);
   sess.annotations.steps.find((s) => s.step_id === "b").state = "hidden";
   const html = overviewHtml(sess);
   assert.ok(html.includes('<strong class="ov-summary-name">Order intake</strong>'));
   assert.ok(html.includes("recorded by w1"));
   assert.ok(html.includes('<span data-summary="runs">3 transactions</span>'));
-  assert.ok(html.includes('<span data-summary="steps">1 step in transaction 1</span>'), "hidden steps are left out");
+  assert.ok(html.includes('<span data-summary="steps">4 steps</span>'), "hidden steps are left out");
   assert.ok(!/steps confirmed|of \d+ steps/.test(html), "no count summed over every transaction");
   assert.ok(!html.includes("0s ·") && !/ · \d+m\d+s · /.test(html), "no recording length");
   sess.annotations.pattern_run = { case_id: "c2", confirmed_at: null };
-  assert.ok(overviewHtml(sess).includes('<span data-summary="steps">2 steps in transaction 2</span>'), "the reference transaction, whichever it is");
+  assert.ok(overviewHtml(sess).includes('<span data-summary="steps">4 steps</span>'), "whichever transaction gives the order");
 });
 
 test("lane FX1: the capture app's default request never names the project: the folder's name does", () => {
@@ -673,14 +672,14 @@ test("Hand off is ticked once a version exists, and the short line then names th
 
 /* ---- A recording: nothing to confirm is nothing owed ---------------------- */
 
-test("Confirm the reference transaction is done without a click when its steps hold no draft at any level", () => {
+test("Check the steps is done without a click when no step at any level is the recorder's alone", () => {
   const sess = session({});
-  for (const s of sess.annotations.steps) if (s.case_id === "c1") s.state = "edited";
+  for (const s of sess.annotations.steps) s.state = "edited";
   let st = pathState(sess);
   assert.equal(sess.annotations.pattern_run, undefined);
-  assert.equal(st.done.pattern, true, "edited steps: nothing to confirm");
+  assert.equal(st.done.pattern, true, "edited steps: nothing to check");
   assert.equal(st.next, "review");
-  // One drafted sub-step under a step: there is something to confirm again.
+  // One drafted sub-step under a step: there is something to check again.
   sess.annotations.steps[0].sub_steps = [{ step_id: "a.1", state: "auto_suggested", name: "Click OK", time_range: null }];
   assert.equal(pathState(sess).done.pattern, false);
   // ...unless that sub-step is hidden.
@@ -689,18 +688,16 @@ test("Confirm the reference transaction is done without a click when its steps h
   // One main-level draft left: owed.
   sess.annotations.steps[1].state = "auto_suggested";
   assert.equal(pathState(sess).done.pattern, false);
-  // The reference transaction must hold a step: with every step of c1
-  // hidden, the reference moves to c2, whose steps are drafts.
+  // Hidden, it is not: and the first transaction with a step gives the order.
   for (const s of sess.annotations.steps) if (s.case_id === "c1") s.state = "hidden";
   st = pathState(sess);
   assert.equal(st.pattern.caseId, "c2");
-  assert.equal(st.done.pattern, false);
+  assert.equal(st.done.pattern, true);
 });
 
-test("a confirmed reference transaction stays done as before, and a recording lists its own acts", () => {
+test("checked steps stay done, and a recording lists its own acts", () => {
   const sess = session({});
-  confirmRun(sess, "c1");
-  sess.annotations.pattern_run = { case_id: "c1", confirmed_at: "2026-05-17T11:00:00Z" };
+  checkAll(sess);
   assert.equal(pathState(sess).done.pattern, true);
   assert.deepEqual(pathState(sess).stages, ["runs", "pattern", "review", "document", "asis", "handoff"]);
 });
@@ -783,18 +780,16 @@ test("lane B-V2: a hand-off opened read only shows no such list", () => {
   assert.ok(!html.includes("will miss"));
 });
 
-test("lane B-V2: the reference transaction's drafts count on a recording once it is ready", () => {
-  // A recording whose reference transaction is confirmed: no draft, but
-  // the steps' drafted descriptions are only the recorder's narration.
+test("lane B-V2: a recording with every step checked misses no check, only what is not written", () => {
+  // Every step is checked, but the steps' drafted descriptions are only the recorder's narration.
   const sess = session({});
-  confirmRun(sess, "c1");
+  checkAll(sess);
   openRuns(sess, "c2", "c3");
-  sess.annotations.pattern_run = { case_id: "c1", confirmed_at: "2026-05-17T11:00:00Z" };
   sess.annotations.document = Object.assign({}, FULL_DOC);
   for (const s of sess.annotations.steps) s.description = "Clicked " + s.step_id + ".";
   const miss = missOf(overviewHtml(sess, null, null, Object.assign({}, ALL_THERE, { isNarration: () => true })));
-  assert.ok(miss.includes("no description: Step a, Step b"), miss);
-  assert.ok(!miss.includes("still a draft") && !miss.includes("still drafts"), "only the reference transaction is confirmed");
+  assert.ok(miss.includes("no description: Step a, Step b, Step c and 2 more"), miss);
+  assert.ok(!miss.includes("not been checked"), "nothing left to check");
 });
 
 /* ---- C24 (lane C): what the SME gives at the end ------------------------------ */

@@ -152,10 +152,10 @@ test("differences with a stretch left out: the line leads, is no difference, and
   const run = [P("Find", { draft_key: "f", time_range: T("09:01:00", "09:01:05") }),
     P("Save", { draft_key: "s", time_range: T("09:02:00", "09:02:05") })];
   const leftOut = [{ startMs: at("09:01:10"), endMs: at("09:01:50") }];
-  const d = RD.differences(ref, run, { leftOut, originMs: at("09:00:00"), reference: RD.REFERENCE_RUN, unit: RD.RUN_UNIT });
+  const d = RD.differences(ref, run, { leftOut, originMs: at("09:00:00"), reference: "Transaction 1", unit: RD.RUN_UNIT });
   assert.deepEqual(d.map((x) => x.kind), ["left_out", "skipped"]);
   assert.equal(d[0].text, "Part of this transaction was left out of the analysis (1:10 to 1:50).");
-  assert.equal(d[1].text, "Skipped: Send (step 4 of the reference transaction).", "Check falls in the stretch, Send does not");
+  assert.equal(d[1].text, "Skipped: Send (step 4 of Transaction 1).", "Check falls in the stretch, Send does not");
   assert.equal(RD.differenceCount(d), 1, "the left-out line is not counted as a difference");
   // Without the stretch, Check reads as skipped (the control).
   assert.deepEqual(RD.differences(ref, run).map((x) => x.kind), ["skipped", "skipped"]);
@@ -239,11 +239,11 @@ test("fold: without the fold, the two drafts would read as extra steps and the m
 test("differences: the Steps level's words (AD-29) name a run a transaction; the defaults stay the PDD's", () => {
   const ref = [P("Find", { draft_key: "f" }), P("Save", { draft_key: "s" }), P("Send", { draft_key: "e" })];
   const run = [P("Log", { draft_key: "l" }), P("Save", { draft_key: "s" }), P("Find", { draft_key: "f" })];
-  const words = { reference: RD.REFERENCE_RUN, unit: RD.RUN_UNIT };
+  const words = { reference: "Transaction 1", unit: RD.RUN_UNIT };
   assert.deepEqual(RD.differences(ref, run, words).map((x) => x.text), [
     "Extra step: Log (at the start of the transaction).",
     "Different order: Find (in this transaction after Save).",
-    "Skipped: Send (step 3 of the reference transaction).",
+    "Skipped: Send (step 3 of Transaction 1).",
   ]);
   assert.deepEqual(RD.differences(ref, run).map((x) => x.text), [
     "Extra step: Log (at the start of the run).",
@@ -261,4 +261,12 @@ test("differences: a step done again reads Repeated at its first time, once; an 
   assert.deepEqual(RD.differences(ref, []).map((d) => d.text),
     ["Skipped: Find (step 1 of the pattern run).", "Skipped: Save (step 2 of the pattern run)."]);
   assert.deepEqual(RD.differences([], [P("  ")]).map((d) => d.text), ["Extra step: (unnamed step) (at the start of the run)."]);
+});
+
+test("C28: with the document's numbers a skipped step is named by its number there, in the list and on the rows", () => {
+  const ref = [P("Find", { step_id: "r1", draft_key: "f" }), P("Save", { step_id: "r2", draft_key: "s" })];
+  const run = [P("Find", { step_id: "q1", draft_key: "f" })];
+  const numbers = new Map([["r1", "1"], ["r2", "4"], ["q1", "1"]]);
+  assert.deepEqual(RD.differences(ref, run, { numbers }).map((x) => x.text), ["Skipped: Save (step 4)."]);
+  assert.deepEqual(RD.rowMarks(ref, run, { numbers }).ghosts.map((g) => g.text), ["Skipped: Save (step 4)."]);
 });

@@ -164,3 +164,25 @@ test("2.0.1: a Decision's targets say where they lie, and a step another transac
     "Goes to Order from the supplier when the stock is short");
   assert.equal(F.linkPlace(LIST, LIST[2], { to: "x1" }).kind, "missing", "without the process's other steps it is missing, as before");
 });
+
+test("C28: a link reads the number the document gives the step, not its place in the list", () => {
+  const steps = [{ step_id: "a", name: "Find" }, { step_id: "b", name: "Check" }, { step_id: "c", name: "Save" }];
+  const numbers = new Map([["a", "1"], ["b", "3"], ["c", "5.2"]]);
+  const link = { to: "a", when: "the check fails" };
+  const SF = require("./step-flow.js");
+  assert.equal(SF.linkReading(steps, steps[2], { to: "b", when: "" }, null, numbers), "Goes back to step 3, Check");
+  assert.equal(SF.linkShort(steps, steps[0], { to: "c", when: "x" }, null, numbers), "Skips to step 5.2 when x");
+  assert.equal(SF.linkReading(steps, steps[1], link, null), "Goes back to step 1, Find, when the check fails", "without numbers: its place");
+});
+
+test("C28 repointLinks: a link to a step taken out goes to another time of that step, its own transaction's first; else it is left for dropLinksTo", () => {
+  const SF = require("./step-flow.js");
+  const st = (id, c, p, extra) => Object.assign({ step_id: id, case_id: c, process_step: p, state: "edited" }, extra || {});
+  const steps = [st("a1", "c1", "A"), st("x1", "c1", "X", { links: [{ to: "a1", when: "w" }] }), st("a2", "c2", "A"),
+    st("x2", "c2", "X", { links: [{ to: "a1", when: "w" }, { to: "b1", when: "" }] }), st("b1", "c1", "B"), st("a3", "c3", "A", { state: "hidden" })];
+  SF.repointLinks(steps, ["a1", "b1"]);
+  assert.deepEqual(steps[1].links, [{ to: "a2", when: "w" }]);
+  assert.deepEqual(steps[3].links, [{ to: "a2", when: "w" }, { to: "b1", when: "" }], "B was done once: nowhere to point");
+  SF.repointLinks(steps, ["a2"]);
+  assert.deepEqual(steps[1].links, [{ to: "a1", when: "w" }], "never a hidden time");
+});

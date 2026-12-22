@@ -1202,3 +1202,13 @@ Why: she asked for exceptions added to a particular step, seen on the map. The c
 - **The Technical details** (`tech_details.py`): a sheet *Exceptions* after *Information*: Step (number and name as the Information sheet writes it), When, What is done. The workbook is written, and zipped in a hand-off, whenever any sheet holds a row (extend the C26 rule and `viewer/views/handoff-ui.js`'s mirror of it so the dialog names the Technical details when a step has an exception).
 - Help (viewer/index.html, the paragraph that explains *Information*; grep "Add information"): two sentences after the Information sentences, in the same voice: what *Add exception* adds, and that the PDD prints it under the step and in Exceptions, and the map under the task.
 - SCHEMA.md: the field beside `information` in the step's field table and its prose entry beside `information`'s.
+
+## C28. The steps of the process, each stored once (piece 2 of the whole-app design, approved by the owner, 2026-12-22)
+
+Why: one step done in four transactions was four steps, each with its own text, and only the reference transaction's counted. The decision is ADR-0030; the data is in SCHEMA.md under `process_steps`.
+
+- `annotations.process_steps`: `{ id, in?, name, description?, system?, done_by?, only_when?, library_activity?, information?, exceptions?, waste?, links? }`. Each step in `steps` and `sub_steps` has `process_step` and a copy of the fields.
+- One rule, `settle`, in `normalization/process_model.py` and `viewer/process-model.js`, pinned by `shared/process-steps-golden.json`. A new field that is true of the step whoever did it goes into both FIELDS lists, SCHEMA and the golden; one that belongs to a single time does not.
+- One name on one level is one step. Never join by draft key alone: the halves of a split share it.
+- *Checked* replaces confirmed: any occurrence `confirmed`, `edited` or `manually_authored`. No verb picks a reference; texts name the transaction ("Transaction 1").
+- One number per step, the document's: `sub-process-maps.js` `stepNumbers`.

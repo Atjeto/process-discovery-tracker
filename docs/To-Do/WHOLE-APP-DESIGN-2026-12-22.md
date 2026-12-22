@@ -1,7 +1,8 @@
 # The app as a whole: a design (2026-12-22)
 
 **Status: the direction approved by the owner on 2026-12-22; piece 1 (section
-4) built the same day on branch `map-names`; pieces 2 to 6 not started.** The owner, after the
+4) and piece 2 (ADR-0030) built the same day on branch `map-names`; pieces 3
+to 6 not started.** The owner, after the
 full pass review: a recording they shared is there to show how capture works;
 the pass is about the entire app and its design. This replaces section 7 of
 [FULL-PASS-REVIEW-2026-12-22.md](FULL-PASS-REVIEW-2026-12-22.md) from P2 on;

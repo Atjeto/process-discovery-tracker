@@ -201,10 +201,10 @@ def _by_run(anno):
 
 
 def _projection(steps):
-    """The subtree as the analyst left it: every key but the two the
-    pipeline stamps (process_label, case_id)."""
+    """The subtree as the analyst left it: every key but the ones the
+    pipeline stamps (process_label, case_id, process_step, draft_description)."""
     return [{k: (_projection(v) if k == "sub_steps" else v) for k, v in s.items()
-             if k not in ("process_label", "case_id")} for s in steps]
+             if k not in ("process_label", "case_id", "process_step", "draft_description")} for s in steps]
 
 
 def _walk(steps):

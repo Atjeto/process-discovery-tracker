@@ -229,7 +229,7 @@ Transcript, Videos, Screenshots, Notes, Idle. A fresh profile shows all but
 Screenshots and Idle. The choice persists in `pdt.timelineLanes`. Under
 them, *What the marks mean* (`#lanes-legend`, `_syncLegend`) lists only the
 marks the timeline draws now, each with its tooltip: the systems' colours,
-idle, "dashed: a draft step", a screenshot, a
+idle, "dashed: a step not checked", a screenshot, a
 note, the hatch in the project's words (`LeftOut.wordsFor`), "placed
 elsewhere in the process"; the heading hides when none is drawn. The menu
 opens under its button when it fits there, else above it where there is

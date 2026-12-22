@@ -87,14 +87,15 @@
         "element": "(element)",
         "screen": "(screen)",
         "app": "(app)"
-      }
+      },
+      "process_step": "7fcacca0-e603-4e65-b47f-b20c15b5ea70"
     },
     {
       "step_id": "bf57acc9-001e-4660-a56b-881b3e4bbe6a",
       "session_id": "85c9399c-1c51-484c-a019-9240b31bf6d7",
       "case_id": "60170196-74c5-5a4b-b9e4-d37ce756df5e",
       "name": "Find the customer",
-      "description": "Entered \"Contoso\" into Customer name or number. Clicked Search. Clicked Select.",
+      "description": "Search the customer by name or customer number and select the account.",
       "time_range": {
         "start": "2026-09-27T17:59:08.113Z",
         "end": "2026-09-27T17:59:10.132Z"
@@ -135,7 +136,10 @@
           "to": "701189d1-6d6f-4efa-8324-675a14c61fef",
           "when": "the search finds no account"
         }
-      ]
+      ],
+      "draft_description": "Entered \"Contoso\" into Customer name or number. Clicked Search. Clicked Select.",
+      "process_step": "871ee61c-7a32-455d-9a36-6f1835fc0a6f",
+      "system": "Order Desk"
     },
     {
       "step_id": "1c3e03c6-9e49-4eeb-8652-387c3d99e485",
@@ -173,7 +177,7 @@
         "app": "chrome"
       },
       "draft_keys": [
-        "chrome|New order for … - Order Desk|Button:btn-save-order"
+        "chrome|New order for \u2026 - Order Desk|Button:btn-save-order"
       ],
       "name_source": "library",
       "library_activity": "od-enter-order",
@@ -216,7 +220,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Contoso Ltd - Order Desk|enter:ord-qty",
           "name_source": "action",
-          "process_label": "Enter Quantity"
+          "process_label": "Enter Quantity",
+          "draft_description": "Entered \"2\" into Quantity.",
+          "process_step": "06b174cf-5812-4728-8cd7-83b9e84341c1"
         },
         {
           "step_id": "8ca6f3f2-a455-4e3b-9d62-a6db28bd1e0b",
@@ -244,7 +250,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Contoso Ltd - Order Desk|enter:ord-date",
           "name_source": "action",
-          "process_label": "Enter Delivery date"
+          "process_label": "Enter Delivery date",
+          "draft_description": "Entered \"02.10.2026\" into Delivery date.",
+          "process_step": "535b9d55-80b0-471e-b4cf-d4a5850b1b9d"
         },
         {
           "step_id": "308d0ec2-e3b8-4c6e-bcfd-8ab3356e7cc9",
@@ -272,7 +280,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Contoso Ltd - Order Desk|click:pri-std",
           "name_source": "action",
-          "process_label": "Toggle Standard"
+          "process_label": "Toggle Standard",
+          "draft_description": "Turned Standard on.",
+          "process_step": "13723109-a0e7-46d5-b400-662b424212db"
         },
         {
           "step_id": "a226b932-815a-405d-a583-7268ced2c047",
@@ -300,7 +310,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Contoso Ltd - Order Desk|enter:ord-notes",
           "name_source": "action",
-          "process_label": "Enter Notes"
+          "process_label": "Enter Notes",
+          "draft_description": "Entered \"Deliver to the loading dock, ask for Marko.\" into Notes.",
+          "process_step": "a611db3f-4d4b-4242-8bd6-cd3eda13c688"
         },
         {
           "step_id": "126e6d65-7be4-4a5f-a9a0-0c0820121dc0",
@@ -328,9 +340,13 @@
           "phase_id": null,
           "action_key": "chrome|New order for Contoso Ltd - Order Desk|click:btn-save-order",
           "name_source": "action",
-          "process_label": "Click Save order"
+          "process_label": "Click Save order",
+          "draft_description": "Clicked Save order.",
+          "process_step": "30382a6b-f3e8-4e7c-94a1-32ea81e0d931"
         }
-      ]
+      ],
+      "draft_description": "Entered \"2\" into Quantity. Entered \"02.10.2026\" into Delivery date. Turned Standard on. Entered \"Deliver to the loading dock, ask for Marko.\" into Notes. Clicked Save order.",
+      "process_step": "74939332-aae9-4ab1-a359-f2a42d7d4274"
     },
     {
       "step_id": "a46d6270-d08e-41f2-8063-2d7e5b354d2f",
@@ -375,7 +391,8 @@
       "name_source": "library",
       "library_activity": "xl-tracking",
       "end_reason": "screen_change",
-      "process_label": "Add the order to the tracking sheet"
+      "process_label": "Add the order to the tracking sheet",
+      "process_step": "6b3a41b4-2211-4b14-afdf-c9af98cffe3f"
     },
     {
       "step_id": "9b6529b3-2f31-47a9-95f3-e29507079515",
@@ -414,7 +431,7 @@
         "app": "chrome"
       },
       "draft_keys": [
-        "chrome|New order for … - Order Desk|Button:btn-save-order"
+        "chrome|New order for \u2026 - Order Desk|Button:btn-save-order"
       ],
       "name_source": "library",
       "library_activity": "od-enter-order",
@@ -439,7 +456,7 @@
             "video_timecode_range": null,
             "manual_notes": ""
           },
-          "state": "auto_suggested",
+          "state": "confirmed",
           "canonical_step_id": null,
           "flags": {
             "waste": false
@@ -447,7 +464,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Northwind Traders - Order Desk|enter:ord-product",
           "name_source": "action",
-          "process_label": "Enter Product"
+          "process_label": "Enter Product",
+          "draft_description": "Entered \"Office chair OC-7\" into Product.",
+          "process_step": "062d8197-f212-46c5-bb02-17c5e6c517ea"
         },
         {
           "step_id": "e759d50d-7140-4f2e-b0c0-4375fa2f1f4a",
@@ -475,7 +494,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Northwind Traders - Order Desk|enter:ord-qty",
           "name_source": "action",
-          "process_label": "Enter Quantity"
+          "process_label": "Enter Quantity",
+          "draft_description": "Entered \"5\" into Quantity.",
+          "process_step": "06b174cf-5812-4728-8cd7-83b9e84341c1"
         },
         {
           "step_id": "942c1495-c953-4c3f-ad60-8687d6e217af",
@@ -495,7 +516,7 @@
             "video_timecode_range": null,
             "manual_notes": ""
           },
-          "state": "auto_suggested",
+          "state": "confirmed",
           "canonical_step_id": null,
           "flags": {
             "waste": false
@@ -503,7 +524,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Northwind Traders - Order Desk|click:pri-exp",
           "name_source": "action",
-          "process_label": "Toggle Express"
+          "process_label": "Toggle Express",
+          "draft_description": "Turned Express on.",
+          "process_step": "d01abeb5-0940-42b5-b306-1a41b1b9c0c2"
         },
         {
           "step_id": "34eb6b2d-dc93-4bd4-8420-d5f522335cef",
@@ -523,7 +546,7 @@
             "video_timecode_range": null,
             "manual_notes": ""
           },
-          "state": "auto_suggested",
+          "state": "confirmed",
           "canonical_step_id": null,
           "flags": {
             "waste": false
@@ -531,7 +554,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Northwind Traders - Order Desk|click:ord-gift",
           "name_source": "action",
-          "process_label": "Toggle Gift wrap"
+          "process_label": "Toggle Gift wrap",
+          "draft_description": "Turned Gift wrap on.",
+          "process_step": "3e5cb4a4-3e5d-40b9-85e6-4248f6b5a95c"
         },
         {
           "step_id": "dbddc506-0191-4506-a6ad-b2d9e59a4fb5",
@@ -559,7 +584,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Northwind Traders - Order Desk|enter:ord-date",
           "name_source": "action",
-          "process_label": "Enter Delivery date"
+          "process_label": "Enter Delivery date",
+          "draft_description": "Entered \"06.10.2026\" into Delivery date.",
+          "process_step": "535b9d55-80b0-471e-b4cf-d4a5850b1b9d"
         },
         {
           "step_id": "9de685a2-7107-48e6-8799-2e95c694a288",
@@ -587,7 +614,21 @@
           "phase_id": null,
           "action_key": "chrome|New order for Northwind Traders - Order Desk|click:btn-save-order",
           "name_source": "action",
-          "process_label": "Click Save order"
+          "process_label": "Click Save order",
+          "draft_description": "Clicked Save order.",
+          "process_step": "30382a6b-f3e8-4e7c-94a1-32ea81e0d931"
+        }
+      ],
+      "draft_description": "Entered \"Office chair OC-7\" into Product. Entered \"5\" into Quantity. Turned Express on. Turned Gift wrap on. Entered \"06.10.2026\" into Delivery date. Clicked Save order.",
+      "process_step": "74939332-aae9-4ab1-a359-f2a42d7d4274",
+      "links": [
+        {
+          "to": "490fb258-3afe-48a4-8fac-225dbb96268b",
+          "when": "the wrong customer was selected"
+        },
+        {
+          "to": "end",
+          "when": "the customer's credit is blocked"
         }
       ]
     },
@@ -629,7 +670,9 @@
       "library_activity": "od-print",
       "end_reason": "commit",
       "process_label": "Print the order confirmation",
-      "only_when": "the customer asks for a printed confirmation"
+      "only_when": "the customer asks for a printed confirmation",
+      "draft_description": "Followed Print confirmation.",
+      "process_step": "f8a04472-b306-494f-9f77-bf658a99d014"
     },
     {
       "step_id": "ba7f02cd-cd6c-4191-a404-95cbd3d7bc71",
@@ -668,7 +711,14 @@
       "end_reason": "commit",
       "process_label": "Find the customer",
       "system": "Order Desk",
-      "library_activity": "od-find-customer"
+      "library_activity": "od-find-customer",
+      "process_step": "871ee61c-7a32-455d-9a36-6f1835fc0a6f",
+      "links": [
+        {
+          "to": "701189d1-6d6f-4efa-8324-675a14c61fef",
+          "when": "the search finds no account"
+        }
+      ]
     },
     {
       "step_id": "0220b27f-924c-480a-9a48-7495b26eff2d",
@@ -706,7 +756,7 @@
         "app": "chrome"
       },
       "draft_keys": [
-        "chrome|New order for … - Order Desk|Button:btn-save-order"
+        "chrome|New order for \u2026 - Order Desk|Button:btn-save-order"
       ],
       "name_source": "library",
       "library_activity": "od-enter-order",
@@ -739,7 +789,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Brightline Logistics d.o.o. - Order Desk|enter:ord-product",
           "name_source": "action",
-          "process_label": "Enter Product"
+          "process_label": "Enter Product",
+          "draft_description": "Entered \"USB-C dock UD-12\" into Product.",
+          "process_step": "062d8197-f212-46c5-bb02-17c5e6c517ea"
         },
         {
           "step_id": "a5b698fd-608e-4d28-b0ef-6e6f62219567",
@@ -767,7 +819,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Brightline Logistics d.o.o. - Order Desk|enter:ord-qty",
           "name_source": "action",
-          "process_label": "Enter Quantity"
+          "process_label": "Enter Quantity",
+          "draft_description": "Entered \"6\" into Quantity.",
+          "process_step": "06b174cf-5812-4728-8cd7-83b9e84341c1"
         },
         {
           "step_id": "2d9e7543-1b1b-46eb-a891-84b7629423c0",
@@ -795,7 +849,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Brightline Logistics d.o.o. - Order Desk|enter:ord-date",
           "name_source": "action",
-          "process_label": "Enter Delivery date"
+          "process_label": "Enter Delivery date",
+          "draft_description": "Entered \"09.10.2026\" into Delivery date.",
+          "process_step": "535b9d55-80b0-471e-b4cf-d4a5850b1b9d"
         },
         {
           "step_id": "09352e59-182e-4aa4-8d70-8216d5f3f661",
@@ -823,7 +879,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Brightline Logistics d.o.o. - Order Desk|click:pri-std",
           "name_source": "action",
-          "process_label": "Toggle Standard"
+          "process_label": "Toggle Standard",
+          "draft_description": "Turned Standard on.",
+          "process_step": "13723109-a0e7-46d5-b400-662b424212db"
         },
         {
           "step_id": "009a7e02-38c6-44a6-a85f-3c4161564846",
@@ -851,7 +909,21 @@
           "phase_id": null,
           "action_key": "chrome|(screen)|click:btn-save-order",
           "name_source": "action",
-          "process_label": "Click Save order"
+          "process_label": "Click Save order",
+          "draft_description": "Clicked Save order.",
+          "process_step": "30382a6b-f3e8-4e7c-94a1-32ea81e0d931"
+        }
+      ],
+      "draft_description": "Entered \"USB-C dock UD-12\" into Product. Entered \"6\" into Quantity. Entered \"09.10.2026\" into Delivery date. Turned Standard on. Clicked Save order.",
+      "process_step": "74939332-aae9-4ab1-a359-f2a42d7d4274",
+      "links": [
+        {
+          "to": "ba7f02cd-cd6c-4191-a404-95cbd3d7bc71",
+          "when": "the wrong customer was selected"
+        },
+        {
+          "to": "end",
+          "when": "the customer's credit is blocked"
         }
       ]
     },
@@ -891,7 +963,7 @@
         "app": "chrome"
       },
       "draft_keys": [
-        "chrome|New order for … - Order Desk|Button:btn-save-order"
+        "chrome|New order for \u2026 - Order Desk|Button:btn-save-order"
       ],
       "name_source": "library",
       "library_activity": "od-enter-order",
@@ -924,7 +996,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Fabrikam Inc - Order Desk|enter:ord-product",
           "name_source": "action",
-          "process_label": "Enter Product"
+          "process_label": "Enter Product",
+          "draft_description": "Entered \"Desk lamp DL-5\" into Product.",
+          "process_step": "062d8197-f212-46c5-bb02-17c5e6c517ea"
         },
         {
           "step_id": "4763d5b2-1b3b-425c-8a28-9cef67f31e01",
@@ -952,7 +1026,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Fabrikam Inc - Order Desk|enter:ord-qty",
           "name_source": "action",
-          "process_label": "Enter Quantity"
+          "process_label": "Enter Quantity",
+          "draft_description": "Entered \"10\" into Quantity.",
+          "process_step": "06b174cf-5812-4728-8cd7-83b9e84341c1"
         },
         {
           "step_id": "cf7d5f78-2861-4662-b0e5-98e9d5527aaa",
@@ -980,7 +1056,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Fabrikam Inc - Order Desk|enter:ord-date",
           "name_source": "action",
-          "process_label": "Enter Delivery date"
+          "process_label": "Enter Delivery date",
+          "draft_description": "Entered \"10.10.2026\" into Delivery date.",
+          "process_step": "535b9d55-80b0-471e-b4cf-d4a5850b1b9d"
         },
         {
           "step_id": "e2a090df-e0d7-44ed-9ba3-964a5a38a1a9",
@@ -1008,7 +1086,9 @@
           "phase_id": null,
           "action_key": "chrome|New order for Fabrikam Inc - Order Desk|click:pri-std",
           "name_source": "action",
-          "process_label": "Toggle Standard"
+          "process_label": "Toggle Standard",
+          "draft_description": "Turned Standard on.",
+          "process_step": "13723109-a0e7-46d5-b400-662b424212db"
         },
         {
           "step_id": "a4489157-b5df-451e-9d1a-92070a47d12a",
@@ -1036,15 +1116,75 @@
           "phase_id": null,
           "action_key": "chrome|(screen)|click:btn-save-order",
           "name_source": "action",
-          "process_label": "Click Save order"
+          "process_label": "Click Save order",
+          "draft_description": "Clicked Save order.",
+          "process_step": "30382a6b-f3e8-4e7c-94a1-32ea81e0d931"
+        }
+      ],
+      "draft_description": "Entered \"Desk lamp DL-5\" into Product. Entered \"10\" into Quantity. Entered \"10.10.2026\" into Delivery date. Turned Standard on. Clicked Save order.",
+      "process_step": "74939332-aae9-4ab1-a359-f2a42d7d4274",
+      "links": [
+        {
+          "to": "42c11ae6-6ae2-46b7-84a8-47e5988bf896",
+          "when": "the wrong customer was selected"
+        },
+        {
+          "to": "end",
+          "when": "the customer's credit is blocked"
         }
       ]
+    },
+    {
+      "step_id": "701189d1-6d6f-4efa-8324-675a14c61fef",
+      "session_id": "85c9399c-1c51-484c-a019-9240b31bf6d7",
+      "case_id": "cbc06435-a3db-5bfe-b3d4-cb437f7f6ec5",
+      "name": "Create the new customer",
+      "description": "Clicked New customer. Entered \"Brightline Logistics d.o.o.\" into Company name. Entered \"orders@brightline.example\" into E-mail. Entered \"+385 1 555 0142\" into Phone. Clicked Save customer.",
+      "draft_description": "Clicked New customer. Entered \"Brightline Logistics d.o.o.\" into Company name. Entered \"orders@brightline.example\" into E-mail. Entered \"+385 1 555 0142\" into Phone. Clicked Save customer.",
+      "time_range": {
+        "start": "2026-09-27T18:00:19.827Z",
+        "end": "2026-09-27T18:00:34.256Z"
+      },
+      "evidence": {
+        "interaction_event_ids": [
+          "8380baff-e577-4b46-b6d7-173fcb4d6d5b",
+          "9060d016-bdab-4171-bb3c-3b0d9aa8a9e8",
+          "4c16c9e6-5c6a-4676-97d2-2e159cffbf0e",
+          "4f3e1c77-1518-4a58-be0f-e44d110c170a",
+          "ae855e08-b2b2-4b3b-9629-c6a5fe0bc736"
+        ],
+        "screenshot_refs": [
+          "screenshots/20260927-200021-134.jpg"
+        ],
+        "video_timecode_range": null,
+        "manual_notes": ""
+      },
+      "state": "confirmed",
+      "canonical_step_id": null,
+      "flags": {
+        "waste": false
+      },
+      "phase_id": null,
+      "grain_keys": {
+        "element": "nc-name",
+        "screen": "New customer - Order Desk - Google Chrome",
+        "app": "chrome"
+      },
+      "draft_keys": [
+        "chrome|Customer lookup - Order Desk|Button:btn-new-customer",
+        "chrome|New customer - Order Desk|Button:btn-save-customer"
+      ],
+      "name_source": "library",
+      "library_activity": "od-new-customer",
+      "end_reason": "commit",
+      "process_label": "Create the new customer",
+      "process_step": "c815f995-aa41-4d92-b4eb-3622885e175d"
     },
     {
       "step_id": "8a284cd9-1266-4158-8ae4-c13ff716cfe3",
       "session_id": "85c9399c-1c51-484c-a019-9240b31bf6d7",
       "case_id": "60170196-74c5-5a4b-b9e4-d37ce756df5e",
-      "name": "New order for … - Order Desk: New order",
+      "name": "New order for \u2026 - Order Desk: New order",
       "description": "Clicked New order.",
       "time_range": {
         "start": "2026-09-27T17:59:38.618Z",
@@ -1069,11 +1209,13 @@
         "screen": "New order for Contoso Ltd - Order Desk - Google Chrome",
         "app": "chrome"
       },
-      "draft_key": "chrome|New order for … - Order Desk|Button:btn-new-order",
+      "draft_key": "chrome|New order for \u2026 - Order Desk|Button:btn-new-order",
       "name_source": "draft",
       "end_reason": "commit",
-      "process_label": "New order for … - Order Desk: New order",
-      "_prev_state": "auto_suggested"
+      "process_label": "New order for \u2026 - Order Desk: New order",
+      "_prev_state": "auto_suggested",
+      "draft_description": "Clicked New order.",
+      "process_step": "92758a37-4b6e-479f-b5f7-0f7457f18023"
     },
     {
       "step_id": "0340ee23-e76c-4c46-843b-b58c952be95c",
@@ -1108,7 +1250,9 @@
       "name_source": "draft",
       "end_reason": "commit",
       "process_label": "Order Desk: New order",
-      "_prev_state": "auto_suggested"
+      "_prev_state": "auto_suggested",
+      "draft_description": "Clicked New order.",
+      "process_step": "9668d267-5f0c-444b-99b6-e13f7914e39d"
     },
     {
       "step_id": "c2464ccf-4615-4a26-ae07-c218d4ad8adb",
@@ -1145,7 +1289,9 @@
       "name_source": "draft",
       "end_reason": "commit",
       "process_label": "Order Desk: New order",
-      "_prev_state": "auto_suggested"
+      "_prev_state": "auto_suggested",
+      "draft_description": "Clicked New order.",
+      "process_step": "9668d267-5f0c-444b-99b6-e13f7914e39d"
     },
     {
       "step_id": "24fd4ed3-7074-4ece-99be-29789b8ceb39",
@@ -1182,14 +1328,17 @@
       "name_source": "draft",
       "end_reason": "commit",
       "process_label": "Order Desk: New order",
-      "_prev_state": "auto_suggested"
+      "_prev_state": "auto_suggested",
+      "draft_description": "Clicked New order.",
+      "process_step": "9668d267-5f0c-444b-99b6-e13f7914e39d"
     },
     {
       "step_id": "490fb258-3afe-48a4-8fac-225dbb96268b",
       "session_id": "85c9399c-1c51-484c-a019-9240b31bf6d7",
       "case_id": "b5a3135b-7aee-5378-9a54-6af1eb3fa5d8",
       "name": "Find the customer",
-      "description": "Entered \"C-1103\" into Customer name or number. Clicked Select.",
+      "description": "Search the customer by name or customer number and select the account.",
+      "draft_description": "Entered \"C-1103\" into Customer name or number. Clicked Select.",
       "time_range": {
         "start": "2026-09-27T17:59:43.521Z",
         "end": "2026-09-27T17:59:44.863Z"
@@ -1222,14 +1371,23 @@
       "name_source": "library",
       "library_activity": "od-find-customer",
       "end_reason": "commit",
-      "process_label": "Find the customer"
+      "process_step": "871ee61c-7a32-455d-9a36-6f1835fc0a6f",
+      "process_label": "Find the customer",
+      "system": "Order Desk",
+      "links": [
+        {
+          "to": "701189d1-6d6f-4efa-8324-675a14c61fef",
+          "when": "the search finds no account"
+        }
+      ]
     },
     {
       "step_id": "fb252674-1083-4368-b1a8-d72bcacea0cc",
       "session_id": "85c9399c-1c51-484c-a019-9240b31bf6d7",
       "case_id": "b5a3135b-7aee-5378-9a54-6af1eb3fa5d8",
       "name": "Add the order to the tracking sheet",
-      "description": "Entered \"SO-48220\" into A3. Entered \"Northwind Traders\" into B3. Entered \"Office chair OC-7\" into C3. Entered \"5\" into D3. Entered \"189\" into E3.",
+      "description": "Type the new order as a row of the order tracking sheet (order, customer, item, quantity, unit price) and save the sheet. The weekly sales report reads it; every value is already in Order Desk.",
+      "draft_description": "Entered \"SO-48220\" into A3. Entered \"Northwind Traders\" into B3. Entered \"Office chair OC-7\" into C3. Entered \"5\" into D3. Entered \"189\" into E3.",
       "time_range": {
         "start": "2026-09-27T18:00:05.321Z",
         "end": "2026-09-27T18:00:09.517Z"
@@ -1252,7 +1410,7 @@
       "state": "auto_suggested",
       "canonical_step_id": null,
       "flags": {
-        "waste": false
+        "waste": true
       },
       "phase_id": null,
       "grain_keys": {
@@ -1266,58 +1424,16 @@
       "name_source": "library",
       "library_activity": "xl-tracking",
       "end_reason": "screen_change",
+      "process_step": "6b3a41b4-2211-4b14-afdf-c9af98cffe3f",
       "process_label": "Add the order to the tracking sheet"
-    },
-    {
-      "step_id": "701189d1-6d6f-4efa-8324-675a14c61fef",
-      "session_id": "85c9399c-1c51-484c-a019-9240b31bf6d7",
-      "case_id": "cbc06435-a3db-5bfe-b3d4-cb437f7f6ec5",
-      "name": "Create the new customer",
-      "description": "Clicked New customer. Entered \"Brightline Logistics d.o.o.\" into Company name. Entered \"orders@brightline.example\" into E-mail. Entered \"+385 1 555 0142\" into Phone. Clicked Save customer.",
-      "time_range": {
-        "start": "2026-09-27T18:00:19.827Z",
-        "end": "2026-09-27T18:00:34.256Z"
-      },
-      "evidence": {
-        "interaction_event_ids": [
-          "8380baff-e577-4b46-b6d7-173fcb4d6d5b",
-          "9060d016-bdab-4171-bb3c-3b0d9aa8a9e8",
-          "4c16c9e6-5c6a-4676-97d2-2e159cffbf0e",
-          "4f3e1c77-1518-4a58-be0f-e44d110c170a",
-          "ae855e08-b2b2-4b3b-9629-c6a5fe0bc736"
-        ],
-        "screenshot_refs": [
-          "screenshots/20260927-200021-134.jpg"
-        ],
-        "video_timecode_range": null,
-        "manual_notes": ""
-      },
-      "state": "auto_suggested",
-      "canonical_step_id": null,
-      "flags": {
-        "waste": false
-      },
-      "phase_id": null,
-      "grain_keys": {
-        "element": "nc-name",
-        "screen": "New customer - Order Desk - Google Chrome",
-        "app": "chrome"
-      },
-      "draft_keys": [
-        "chrome|Customer lookup - Order Desk|Button:btn-new-customer",
-        "chrome|New customer - Order Desk|Button:btn-save-customer"
-      ],
-      "name_source": "library",
-      "library_activity": "od-new-customer",
-      "end_reason": "commit",
-      "process_label": "Create the new customer"
     },
     {
       "step_id": "f7ec9ea1-5309-4e56-9674-c758fedbf58e",
       "session_id": "85c9399c-1c51-484c-a019-9240b31bf6d7",
       "case_id": "cbc06435-a3db-5bfe-b3d4-cb437f7f6ec5",
       "name": "Add the order to the tracking sheet",
-      "description": "Entered \"SO-48227\" into A4. Entered \"Brightline Logistics d.o.o.\" into B4. Entered \"USB-C dock UD-12\" into C4. Entered \"6\" into D4. Entered \"129\" into E4.",
+      "description": "Type the new order as a row of the order tracking sheet (order, customer, item, quantity, unit price) and save the sheet. The weekly sales report reads it; every value is already in Order Desk.",
+      "draft_description": "Entered \"SO-48227\" into A4. Entered \"Brightline Logistics d.o.o.\" into B4. Entered \"USB-C dock UD-12\" into C4. Entered \"6\" into D4. Entered \"129\" into E4.",
       "time_range": {
         "start": "2026-09-27T18:00:57.572Z",
         "end": "2026-09-27T18:01:02.595Z"
@@ -1340,7 +1456,7 @@
       "state": "auto_suggested",
       "canonical_step_id": null,
       "flags": {
-        "waste": false
+        "waste": true
       },
       "phase_id": null,
       "grain_keys": {
@@ -1354,6 +1470,7 @@
       "name_source": "library",
       "library_activity": "xl-tracking",
       "end_reason": "screen_change",
+      "process_step": "6b3a41b4-2211-4b14-afdf-c9af98cffe3f",
       "process_label": "Add the order to the tracking sheet"
     },
     {
@@ -1361,7 +1478,8 @@
       "session_id": "85c9399c-1c51-484c-a019-9240b31bf6d7",
       "case_id": "860960ad-75a8-588b-adc7-e4e87f6b3dae",
       "name": "Find the customer",
-      "description": "Entered \"Fabrikam\" into Customer name or number. Clicked Search. Clicked Select.",
+      "description": "Search the customer by name or customer number and select the account.",
+      "draft_description": "Entered \"Fabrikam\" into Customer name or number. Clicked Search. Clicked Select.",
       "time_range": {
         "start": "2026-09-27T18:01:18.609Z",
         "end": "2026-09-27T18:01:20.356Z"
@@ -1394,14 +1512,23 @@
       "name_source": "library",
       "library_activity": "od-find-customer",
       "end_reason": "commit",
-      "process_label": "Find the customer"
+      "process_step": "871ee61c-7a32-455d-9a36-6f1835fc0a6f",
+      "process_label": "Find the customer",
+      "system": "Order Desk",
+      "links": [
+        {
+          "to": "701189d1-6d6f-4efa-8324-675a14c61fef",
+          "when": "the search finds no account"
+        }
+      ]
     },
     {
       "step_id": "b9e0948e-71ad-482e-b778-a6a42a4c1da6",
       "session_id": "85c9399c-1c51-484c-a019-9240b31bf6d7",
       "case_id": "860960ad-75a8-588b-adc7-e4e87f6b3dae",
       "name": "Add the order to the tracking sheet",
-      "description": "Entered \"SO-48234\" into A5. Entered \"Fabrikam Inc\" into B5. Entered \"Desk lamp DL-5\" into C5. Entered \"10\" into D5. Entered \"22,4\" into E5.",
+      "description": "Type the new order as a row of the order tracking sheet (order, customer, item, quantity, unit price) and save the sheet. The weekly sales report reads it; every value is already in Order Desk.",
+      "draft_description": "Entered \"SO-48234\" into A5. Entered \"Fabrikam Inc\" into B5. Entered \"Desk lamp DL-5\" into C5. Entered \"10\" into D5. Entered \"22,4\" into E5.",
       "time_range": {
         "start": "2026-09-27T18:01:34.623Z",
         "end": "2026-09-27T18:01:38.096Z"
@@ -1423,7 +1550,7 @@
       "state": "auto_suggested",
       "canonical_step_id": null,
       "flags": {
-        "waste": false
+        "waste": true
       },
       "phase_id": null,
       "grain_keys": {
@@ -1437,10 +1564,11 @@
       "name_source": "library",
       "library_activity": "xl-tracking",
       "end_reason": "screen_change",
+      "process_step": "6b3a41b4-2211-4b14-afdf-c9af98cffe3f",
       "process_label": "Add the order to the tracking sheet"
     }
   ],
-  "last_modified": "2026-09-27T18:24:27.793610+00:00",
+  "last_modified": "2026-12-22T12:42:40.875833+00:00",
   "external_video": {
     "path": "video/Order to cash demo.webm",
     "offset_ms": -37,
@@ -1537,6 +1665,110 @@
       "handed_off_at": "2026-09-27T18:24:27.228Z",
       "by": "Process team",
       "note": "First version for the team's review"
+    }
+  ],
+  "process_steps": [
+    {
+      "id": "871ee61c-7a32-455d-9a36-6f1835fc0a6f",
+      "name": "Find the customer",
+      "library_activity": "od-find-customer",
+      "description": "Search the customer by name or customer number and select the account.",
+      "system": "Order Desk",
+      "links": [
+        {
+          "to": "c815f995-aa41-4d92-b4eb-3622885e175d",
+          "when": "the search finds no account"
+        }
+      ]
+    },
+    {
+      "id": "74939332-aae9-4ab1-a359-f2a42d7d4274",
+      "name": "Enter the order",
+      "library_activity": "od-enter-order",
+      "links": [
+        {
+          "to": "871ee61c-7a32-455d-9a36-6f1835fc0a6f",
+          "when": "the wrong customer was selected"
+        },
+        {
+          "to": "end",
+          "when": "the customer's credit is blocked"
+        }
+      ]
+    },
+    {
+      "id": "6b3a41b4-2211-4b14-afdf-c9af98cffe3f",
+      "name": "Add the order to the tracking sheet",
+      "library_activity": "xl-tracking",
+      "waste": true,
+      "description": "Type the new order as a row of the order tracking sheet (order, customer, item, quantity, unit price) and save the sheet. The weekly sales report reads it; every value is already in Order Desk."
+    },
+    {
+      "id": "7fcacca0-e603-4e65-b47f-b20c15b5ea70",
+      "name": "Look up the SAP material",
+      "system": "Notepad",
+      "only_when": "the item is new in the tracking sheet",
+      "library_activity": "np-mapping",
+      "description": "Find the item's SAP material number in the material mapping file."
+    },
+    {
+      "id": "f8a04472-b306-494f-9f77-bf658a99d014",
+      "name": "Print the order confirmation",
+      "only_when": "the customer asks for a printed confirmation",
+      "library_activity": "od-print"
+    },
+    {
+      "id": "c815f995-aa41-4d92-b4eb-3622885e175d",
+      "name": "Create the new customer",
+      "library_activity": "od-new-customer"
+    },
+    {
+      "id": "92758a37-4b6e-479f-b5f7-0f7457f18023",
+      "name": "New order for \u2026 - Order Desk: New order"
+    },
+    {
+      "id": "9668d267-5f0c-444b-99b6-e13f7914e39d",
+      "name": "Order Desk: New order"
+    },
+    {
+      "id": "06b174cf-5812-4728-8cd7-83b9e84341c1",
+      "in": "74939332-aae9-4ab1-a359-f2a42d7d4274",
+      "name": "Enter Quantity"
+    },
+    {
+      "id": "535b9d55-80b0-471e-b4cf-d4a5850b1b9d",
+      "in": "74939332-aae9-4ab1-a359-f2a42d7d4274",
+      "name": "Enter Delivery date"
+    },
+    {
+      "id": "13723109-a0e7-46d5-b400-662b424212db",
+      "in": "74939332-aae9-4ab1-a359-f2a42d7d4274",
+      "name": "Toggle Standard"
+    },
+    {
+      "id": "a611db3f-4d4b-4242-8bd6-cd3eda13c688",
+      "in": "74939332-aae9-4ab1-a359-f2a42d7d4274",
+      "name": "Enter Notes"
+    },
+    {
+      "id": "30382a6b-f3e8-4e7c-94a1-32ea81e0d931",
+      "in": "74939332-aae9-4ab1-a359-f2a42d7d4274",
+      "name": "Click Save order"
+    },
+    {
+      "id": "062d8197-f212-46c5-bb02-17c5e6c517ea",
+      "in": "74939332-aae9-4ab1-a359-f2a42d7d4274",
+      "name": "Enter Product"
+    },
+    {
+      "id": "d01abeb5-0940-42b5-b306-1a41b1b9c0c2",
+      "in": "74939332-aae9-4ab1-a359-f2a42d7d4274",
+      "name": "Toggle Express"
+    },
+    {
+      "id": "3e5cb4a4-3e5d-40b9-85e6-4248f6b5a95c",
+      "in": "74939332-aae9-4ab1-a359-f2a42d7d4274",
+      "name": "Toggle Gift wrap"
     }
   ]
 }
